@@ -3,12 +3,10 @@
 import { useOutletContext } from 'react-router';
 import PageHeader from '../components/PageHeader';
 import LedgerSection from '../features/ledger/components/LedgerSection';
-import useRules from '../features/automation/hooks/useRules';
 import { useAppData } from '../app/appData';
 
 export default function TransactionsPage() {
   const { accountNameMap, categories, holidays, fetchHolidays } = useAppData();
-  const { createRuleFromTransaction } = useRules();
   const { importCount } = useOutletContext();
 
   return (
@@ -23,7 +21,6 @@ export default function TransactionsPage() {
         holidays={holidays}
         // Ledger edits can change holiday totals (e.g. bulk "assign holiday").
         triggerGlobalRefresh={fetchHolidays}
-        createRuleFromTransaction={createRuleFromTransaction}
         className="sectionCard--primary"
       />
     </>

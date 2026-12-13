@@ -2,7 +2,7 @@
 import hashlib
 import logging
 from typing import Optional, List, Tuple
-from sqlalchemy import func
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.expense import Expense as ExpenseModel
@@ -34,10 +34,8 @@ class ExpenseService:
         return items
 
     @staticmethod
-    def get_filtered_expenses_with_count(
+    def _filtered_query(
         db: Session,
-        skip: int = 0,
-        limit: int = 100,
         category: Optional[str] = None,
         account_id: Optional[int] = None,
         is_income: Optional[bool] = None,
@@ -46,13 +44,11 @@ class ExpenseService:
         q: Optional[str] = None,
         min_amount: Optional[float] = None,
         max_amount: Optional[float] = None,
-        sort_date: Optional[str] = "desc",
         holiday_id: Optional[int] = None,
-    ) -> Tuple[List[ExpenseModel], int]:
-        query = db.query(ExpenseModel).options(
-            joinedload(ExpenseModel.category_rel).joinedload(CategoryModel.parent),
-            joinedload(ExpenseModel.holiday_rel),
-        )
+    ):
+        """The expenses matching the ledger's filters, as an unordered query. Shared by the
+        paged list and the totals so both always describe the same set of rows."""
+        query = db.query(ExpenseModel)
 
         if category:
             cat_values = [c.strip() for c in category.split(',') if c.strip()]
@@ -109,7 +105,57 @@ class ExpenseService:
             else:
                 query = query.filter(ExpenseModel.holiday_id == holiday_id)
 
+        return query
+
+    @staticmethod
+    def get_filtered_totals(
+        db: Session,
+        category: Optional[str] = None,
+        account_id: Optional[int] = None,
+        is_income: Optional[bool] = None,
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None,
+        q: Optional[str] = None,
+        min_amount: Optional[float] = None,
+        max_amount: Optional[float] = None,
+        holiday_id: Optional[int] = None,
+    ) -> dict:
+        """Money in and out across every row matching the filters (not just one page)."""
+        query = ExpenseService._filtered_query(
+            db, category, account_id, is_income, start_date, end_date,
+            q, min_amount, max_amount, holiday_id,
+        )
+        income, expenses = query.with_entities(
+            func.coalesce(func.sum(case((ExpenseModel.is_income.is_(True), ExpenseModel.amount), else_=0.0)), 0.0),
+            func.coalesce(func.sum(case((ExpenseModel.is_income.is_(True), 0.0), else_=ExpenseModel.amount)), 0.0),
+        ).one()
+        return {"total_income": round(float(income), 2), "total_expenses": round(float(expenses), 2)}
+
+    @staticmethod
+    def get_filtered_expenses_with_count(
+        db: Session,
+        skip: int = 0,
+        limit: int = 100,
+        category: Optional[str] = None,
+        account_id: Optional[int] = None,
+        is_income: Optional[bool] = None,
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None,
+        q: Optional[str] = None,
+        min_amount: Optional[float] = None,
+        max_amount: Optional[float] = None,
+        sort_date: Optional[str] = "desc",
+        holiday_id: Optional[int] = None,
+    ) -> Tuple[List[ExpenseModel], int]:
+        query = ExpenseService._filtered_query(
+            db, category, account_id, is_income, start_date, end_date,
+            q, min_amount, max_amount, holiday_id,
+        )
         total_count = query.count()
+        query = query.options(
+            joinedload(ExpenseModel.category_rel).joinedload(CategoryModel.parent),
+            joinedload(ExpenseModel.holiday_rel),
+        )
         date_order = ExpenseModel.date.asc() if sort_date == "asc" else ExpenseModel.date.desc()
         items = query.order_by(date_order).offset(skip).limit(limit).all()
         return items, total_count

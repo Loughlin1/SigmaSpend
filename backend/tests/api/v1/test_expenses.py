@@ -160,6 +160,22 @@ class TestExpensesEndpoints:
         assert data["total_count"] == 5
         assert len(data["items"]) == 5
 
+    def test_list_includes_totals_for_all_matching_rows(self, client, sample_expense_data):
+        """total_income / total_expenses cover every filtered row, not just the page."""
+        for i, (amount, is_income) in enumerate([(20.0, False), (30.0, False), (500.0, True)]):
+            expense = sample_expense_data.copy()
+            expense.update(amount=amount, is_income=is_income, description=f"Totals Item {i}")
+            client.post("/api/v1/expenses/", json=expense)
+
+        data = client.get("/api/v1/expenses/", params={"limit": 1}).json()
+        assert len(data["items"]) == 1
+        assert data["total_income"] == 500.0
+        assert data["total_expenses"] == 50.0
+
+        spending = client.get("/api/v1/expenses/", params={"is_income": False}).json()
+        assert spending["total_income"] == 0.0
+        assert spending["total_expenses"] == 50.0
+
     def test_bulk_classify(self, client, sample_expense_data):
         """Test bulk category assignment."""
         ids = []

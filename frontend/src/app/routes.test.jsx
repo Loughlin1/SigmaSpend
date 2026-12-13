@@ -15,9 +15,7 @@ vi.mock('../features/analytics/components/AnalyticsSection', () => ({
 }));
 vi.mock('../features/dashboard/components/Dashboard', () => ({ default: () => <div>Dashboard</div> }));
 vi.mock('../features/ledger/components/LedgerSection', () => ({
-  default: ({ createRuleFromTransaction }) => (
-    <div data-testid="ledger-can-create-rule">{String(typeof createRuleFromTransaction === 'function')}</div>
-  ),
+  default: () => <div data-testid="ledger">Ledger</div>,
 }));
 vi.mock('../features/holidays/components/HolidayAnalyticsSection', () => ({
   default: ({ onViewTransactions }) => (
@@ -149,9 +147,9 @@ describe('app routes', () => {
     expect(router.state.location.pathname).toBe('/holidays');
   });
 
-  it('can create rules from the Transactions page', () => {
+  it('shows the ledger on the Transactions page', () => {
     renderAt('/transactions');
-    expect(screen.getByTestId('ledger-can-create-rule')).toHaveTextContent('true');
+    expect(screen.getByTestId('ledger')).toBeInTheDocument();
   });
 
   it('redirects unknown paths to Overview', () => {

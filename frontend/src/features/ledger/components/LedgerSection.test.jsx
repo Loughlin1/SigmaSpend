@@ -2,8 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import LedgerSection from './LedgerSection';
-import { expenseApi } from '../../../api/client';
+import { expenseApi, rulesApi } from '../../../api/client';
 
+
+// The rule preview waits 300ms after typing; allow for a busy test run.
+const PREVIEW_WAIT = { timeout: 4000 };
 vi.mock('../../../api/client', () => ({
   expenseApi: {
     getAll: vi.fn(),
@@ -11,6 +14,7 @@ vi.mock('../../../api/client', () => ({
     update: vi.fn(),
     delete: vi.fn(),
   },
+  rulesApi: { create: vi.fn(), preview: vi.fn() },
 }));
 
 const HOLIDAYS = [
@@ -25,7 +29,6 @@ function renderLedger(url = '/transactions') {
     categories: [],
     holidays: HOLIDAYS,
     triggerGlobalRefresh: vi.fn(),
-    createRuleFromTransaction: vi.fn(),
   };
   return render(
     <MemoryRouter initialEntries={[url]}>
@@ -69,12 +72,140 @@ describe('LedgerSection', () => {
     await waitFor(() => expect(lastFetch()).toMatchObject({ page: 2 }));
   });
 
-  it('collapses and expands the section from its header', async () => {
+  it('offers Add transaction and Refresh beside the search', async () => {
+    renderLedger();
+    await waitFor(() => expect(expenseApi.getAll).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add transaction' }));
+    expect(screen.getByRole('dialog', { name: 'New transaction' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh transactions' }));
+    await waitFor(() => expect(expenseApi.getAll).toHaveBeenCalledTimes(2));
+  });
+
+  it('shows money in, out and net for everything matching the filters', async () => {
+    expenseApi.getAll.mockResolvedValue({
+      items: [{ id: 1, date: '29/09/2026', description: 'Coffee', amount: 3.5, is_income: false, account_id: 1, category_id: null }],
+      total_count: 40,
+      total_income: 1200,
+      total_expenses: 950.25,
+    });
+    renderLedger('/transactions?q=coffee');
+    await screen.findByText('Money out');
+    expect(screen.getByText('Money out').nextSibling).toHaveTextContent('£950.25');
+    expect(screen.getByText('Money in').nextSibling).toHaveTextContent('£1,200.00');
+    expect(screen.getByText('Net').nextSibling).toHaveTextContent('+£249.75');
+    expect(screen.getByText('Across all 40 transactions matching your filters')).toBeInTheDocument();
+  });
+
+  it('focuses the search box when "/" is pressed', async () => {
     renderLedger();
     await waitFor(() => expect(expenseApi.getAll).toHaveBeenCalled());
-    fireEvent.click(screen.getByText('Transaction Ledger'));
-    expect(screen.queryByTitle('Refresh transactions')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText('Transaction Ledger'));
-    expect(screen.getByTitle('Refresh transactions')).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: '/' });
+    expect(screen.getByRole('searchbox', { name: 'Search transactions' })).toHaveFocus();
+  });
+
+  describe('transaction panel', () => {
+    const CATEGORIES = [{ id: 7, name: 'Groceries', icon: '🛒', subcategories: [] }, { id: 8, name: 'Eating Out', icon: '🍽️', subcategories: [] }];
+    const ROWS = [
+      { id: 1, date: '29/09/2026', description: 'Tesco', amount: 40, is_income: false, account_id: 1, category_id: null, holiday_id: 1, holiday_name: 'Paris', transaction_hash: 'abc123' },
+      { id: 2, date: '28/09/2026', description: 'Pret', amount: 6.5, is_income: false, account_id: 1, category_id: 8, transaction_hash: 'def456' },
+    ];
+
+    function renderWithRows() {
+      expenseApi.getAll.mockResolvedValue({ items: ROWS, total_count: 2 });
+      return render(
+        <MemoryRouter initialEntries={['/transactions']}>
+          <LedgerSection
+            accountNameMap={{ 1: 'Current Account' }}
+            categories={CATEGORIES}
+            holidays={HOLIDAYS}
+            triggerGlobalRefresh={vi.fn()}
+          />
+        </MemoryRouter>,
+      );
+    }
+
+    it('opens a row in the panel and steps to the next one', async () => {
+      renderWithRows();
+      fireEvent.click(await screen.findByText('Tesco'));
+      const dialog = screen.getByRole('dialog', { name: 'Transaction' });
+      expect(dialog).toHaveTextContent('1 of 2');
+      expect(dialog).toHaveTextContent('£40.00');
+      fireEvent.click(screen.getByRole('button', { name: 'Next transaction' }));
+      expect(screen.getByRole('dialog')).toHaveTextContent('Pret');
+      expect(screen.getByRole('button', { name: 'Next transaction' })).toBeDisabled();
+    });
+
+    it('edits from the row, saves every field and stays open', async () => {
+      expenseApi.update.mockResolvedValue({ ...ROWS[0], description: 'Tesco Extra' });
+      renderWithRows();
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit Tesco' }));
+      const description = screen.getByRole('textbox', { name: 'Description' });
+      fireEvent.change(description, { target: { value: 'Tesco Extra' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+      await waitFor(() => expect(expenseApi.update).toHaveBeenCalledWith(1, {
+        account_id: 1, date: '2026-09-29', amount: 40, is_income: false,
+        description: 'Tesco Extra', notes: null, category_id: null, holiday_id: 1,
+      }));
+      expect(await screen.findByText(/Changes saved/)).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Transaction' })).toBeInTheDocument();
+    });
+
+    it('changes a category from the chip and can undo it', async () => {
+      expenseApi.update.mockResolvedValue({});
+      renderWithRows();
+      fireEvent.click(await screen.findByRole('button', { name: /Change category for Tesco/ }));
+      fireEvent.mouseDown(screen.getByRole('option', { name: /Groceries/ }));
+
+      await waitFor(() => expect(expenseApi.update).toHaveBeenCalledWith(1, expect.objectContaining({ category_id: 7 })));
+      expect(expenseApi.update.mock.calls[0][1]).not.toHaveProperty('holiday_id');
+      fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(expenseApi.update).toHaveBeenLastCalledWith(1, expect.objectContaining({ category_id: null })));
+    });
+
+    it('creates the rule after saving and reports how many it filed', async () => {
+      expenseApi.update.mockResolvedValue({ ...ROWS[1] });
+      rulesApi.preview.mockResolvedValue({
+        keyword: 'pret', match_count: 4, uncategorised_count: 2, same_category_count: 2,
+        other_category_count: 0, duplicate: false, examples: [],
+      });
+      rulesApi.create.mockResolvedValue({ id: 1, applied_count: 2 });
+      renderWithRows();
+      fireEvent.click(await screen.findByText('Pret'));
+      fireEvent.click(screen.getByRole('button', { name: 'Make a rule' }));
+      await screen.findByRole('checkbox', { name: /Also file the 2 uncategorised/ }, PREVIEW_WAIT);
+      fireEvent.click(screen.getByRole('button', { name: 'Create rule' }));
+
+      await waitFor(() => expect(rulesApi.create).toHaveBeenCalledWith({
+        keyword: 'pret', match_field: 'description', category_id: 8, apply_to_uncategorised: true,
+      }));
+      expect(await screen.findByText(/Rule added and 2 more transactions filed/)).toBeInTheDocument();
+    });
+
+    it('keeps the saved transaction and explains when the rule fails', async () => {
+      expenseApi.update.mockResolvedValue({ ...ROWS[1] });
+      rulesApi.preview.mockResolvedValue({
+        keyword: 'pret', match_count: 1, uncategorised_count: 0, same_category_count: 1,
+        other_category_count: 0, duplicate: false, examples: [],
+      });
+      rulesApi.create.mockRejectedValue({ response: { data: { detail: 'A rule for this keyword already exists.' } } });
+      renderWithRows();
+      fireEvent.click(await screen.findByText('Pret'));
+      fireEvent.click(screen.getByRole('button', { name: 'Make a rule' }));
+      await screen.findByText(/1 already filed there/, {}, PREVIEW_WAIT);
+      fireEvent.click(screen.getByRole('button', { name: 'Create rule' }));
+      expect(await screen.findByText(/Changes saved, but the rule wasn’t created: A rule for this keyword already exists/)).toBeInTheDocument();
+    });
+
+    it('"See all" swaps the ledger to a search for similar transactions', async () => {
+      renderWithRows();
+      fireEvent.click(await screen.findByText('Tesco'));
+      fireEvent.click(await screen.findByRole('link', { name: /See all 2 on the Transactions page/ }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await waitFor(() => expect(lastFetch()).toMatchObject({ q: 'tesco' }));
+    });
   });
 });

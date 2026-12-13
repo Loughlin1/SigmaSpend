@@ -3,7 +3,9 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api import deps
-from app.schemas.category_rules import CategoryRuleCreate, CategoryRuleResponse, PaginatedCategoryRuleResponse
+from app.schemas.category_rules import (
+    CategoryRuleCreate, CategoryRuleResponse, PaginatedCategoryRuleResponse, RulePreviewResponse,
+)
 from app.services.rule import RuleService
 
 import logging
@@ -28,6 +30,17 @@ def read_rules(
         "page_size": page_size,
         "pages": (total_count + page_size - 1) // page_size if total_count > 0 else 1,
     }
+
+
+@router.get("/preview", response_model=RulePreviewResponse)
+def preview_rule(
+    db: Session = Depends(deps.get_db),
+    keyword: str = Query(..., min_length=1, max_length=200),
+    match_field: str = Query("description", pattern="^(description|notes)$"),
+    category_id: Optional[int] = Query(None),
+):
+    """What a rule with this keyword would match, without creating it."""
+    return RuleService.preview(db, keyword, match_field, category_id)
 
 
 @router.post("/", response_model=CategoryRuleResponse, status_code=201)

@@ -186,6 +186,48 @@ class TestGetFilteredExpensesWithCount:
         assert items == []
 
 
+class TestGetFilteredTotals:
+
+    def test_sums_money_in_and_out(self, db_session):
+        acc = _seed_account(db_session)
+        _seed_expense(db_session, acc, "Coffee", 5.25)
+        _seed_expense(db_session, acc, "Groceries", 80.0)
+        _seed_expense(db_session, acc, "Salary", 3000.0, is_income=True)
+
+        totals = ExpenseService.get_filtered_totals(db_session)
+        assert totals == {"total_income": 3000.0, "total_expenses": 85.25}
+
+    def test_uses_the_same_filters_as_the_list(self, db_session):
+        acc = _seed_account(db_session)
+        _seed_expense(db_session, acc, "Tesco Jan", 40.0, date=datetime.date(2024, 1, 10))
+        _seed_expense(db_session, acc, "Tesco Feb", 60.0, date=datetime.date(2024, 2, 10))
+        _seed_expense(db_session, acc, "Netflix Feb", 10.0, date=datetime.date(2024, 2, 12))
+        _seed_expense(db_session, acc, "Refund Feb", 15.0, is_income=True, date=datetime.date(2024, 2, 14))
+
+        filters = dict(start_date="2024-02-01", end_date="2024-02-29", q="tesco")
+        _, count = ExpenseService.get_filtered_expenses_with_count(db_session, **filters)
+        totals = ExpenseService.get_filtered_totals(db_session, **filters)
+        assert count == 1
+        assert totals == {"total_income": 0.0, "total_expenses": 60.0}
+
+    def test_covers_every_matching_row_not_just_one_page(self, db_session):
+        acc = _seed_account(db_session)
+        for i in range(5):
+            _seed_expense(db_session, acc, f"Item {i}", 10.0)
+
+        items, count = ExpenseService.get_filtered_expenses_with_count(db_session, limit=2)
+        totals = ExpenseService.get_filtered_totals(db_session)
+        assert len(items) == 2 and count == 5
+        assert totals["total_expenses"] == 50.0
+
+    def test_zero_when_nothing_matches(self, db_session):
+        acc = _seed_account(db_session)
+        _seed_expense(db_session, acc, "Coffee", 5.0)
+
+        totals = ExpenseService.get_filtered_totals(db_session, q="no such thing")
+        assert totals == {"total_income": 0.0, "total_expenses": 0.0}
+
+
 class TestCreateManualExpense:
 
     def test_creates_expense_with_correct_fields(self, db_session):

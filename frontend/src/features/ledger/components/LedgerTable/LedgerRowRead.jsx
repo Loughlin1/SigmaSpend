@@ -1,27 +1,24 @@
 // src/features/ledger/components/LedgerTable/LedgerRowRead.jsx
-
-import { formatTransactionDate, getGoogleCalendarDayUrl, getGmailReceiptSearchUrl } from '../../../../utils/calendarUtils';
-
-function parseDMY(str) {
-  if (!str) return null;
-  const [d, m, y] = str.split('/');
-  return new Date(`${y}-${m}-${d}`);
-}
+import { useState } from 'react';
+import CategoryPicker from '../../../../components/ui/CategoryPicker/CategoryPicker';
+import { formatLedgerDate, formatMoney, parseLedgerDate, toIsoDate } from '../../utils/ledgerFormat';
 
 export default function LedgerRowRead({
   expense,
   isChecked,
   onSelectRow,
-  displayAccountName,
-  fullAccountName,
+  accountName,
   displayCategory,
   onStartEdit,
   onDelete,
   onRowClick,
   rowPadding = '0.75rem 1rem',
   holidays = [],
+  categories = [],
+  onQuickCategorize,        // (expense, categoryId|null) => void
 }) {
-  const tdStyle = { fontSize: '0.85rem', padding: rowPadding, cursor: onRowClick ? 'pointer' : 'default' };
+  const tdStyle = { padding: rowPadding };
+  const [pickingCategory, setPickingCategory] = useState(false);
 
   // Clicking anywhere on the row opens the detail sidebar, except on controls
   // (checkbox, links, buttons) that have their own behaviour.
@@ -31,103 +28,128 @@ export default function LedgerRowRead({
     onRowClick(expense);
   };
 
+  // Enter on a focused row opens it too.
+  const handleRowKeyDown = (e) => {
+    if (e.key === 'Enter' && e.target === e.currentTarget && onRowClick) onRowClick(expense);
+  };
+
   // The checkbox cell is a generous click target; shift-click selects a range.
   const handleSelectCellClick = (e) => {
     if (e.target.tagName === 'INPUT') return; // the checkbox handles its own click
     onSelectRow(e.shiftKey);
   };
 
-  // Find a holiday whose date range covers this expense, only if not already assigned
-  const expDate = parseDMY(expense.date);
+  // Suggest a holiday whose dates cover this transaction, if it isn't assigned to one.
+  const expDate = parseLedgerDate(expense.date);
   const suggestedHoliday = !expense.holiday_id && expDate
     ? holidays.find(h => {
         if (!h.start_date || !h.end_date) return false;
-        const start = new Date(h.start_date);
-        const end = new Date(h.end_date);
-        return expDate >= start && expDate <= end;
+        const start = parseLedgerDate(h.start_date);
+        const end = parseLedgerDate(h.end_date);
+        return start && end && expDate >= start && expDate <= end;
       })
     : null;
   const assignedHoliday = expense.holiday_id ? holidays.find(h => h.id === expense.holiday_id) : null;
+
+  const date = formatLedgerDate(expense.date);
+  const isUncategorised = !expense.category_id;
+  const label = expense.description || 'transaction';
 
   return (
     <tr
       className={`ledger-row${isChecked ? ' ledger-row--selected' : ''}`}
       onClick={handleRowClick}
+      onKeyDown={handleRowKeyDown}
+      tabIndex={onRowClick ? 0 : undefined}
       aria-selected={isChecked}
     >
-      <td
-        className="ledger-row__select"
-        style={{ textAlign: 'center', verticalAlign: 'middle', padding: rowPadding, cursor: 'pointer' }}
-        onClick={handleSelectCellClick}
-      >
+      <td className="ledger-row__select" style={tdStyle} onClick={handleSelectCellClick}>
         <input
           type="checkbox"
           checked={isChecked}
-          aria-label={`Select ${expense.description || 'transaction'}`}
+          aria-label={`Select ${label}`}
           onChange={() => {}}
           onClick={(e) => onSelectRow(e.shiftKey)}
         />
       </td>
-      <td className="ledger-table-date" style={tdStyle}>
-        <span>{formatTransactionDate(expense.date)}</span>
-        <a
-          href={getGoogleCalendarDayUrl(expense.date)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="calendar-icon-btn"
-          title="View in Google Calendar"
-          style={{ marginLeft: '6px', textDecoration: 'none' }}
-        >
-          📅
-        </a>
-        <a
-          href={getGmailReceiptSearchUrl(expense.date, expense.description)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="calendar-icon-btn"
-          title="Search Gmail for receipts"
-          style={{ marginLeft: '4px', textDecoration: 'none' }}
-        >
-          ✉️
-        </a>
+
+      <td className="ledger-cell-date" style={tdStyle}>
+        <time dateTime={expDate ? toIsoDate(expDate) : undefined} title={date.full}>{date.short}</time>
       </td>
-      <td
-        style={{ ...tdStyle, textDecoration: 'underline dotted', textDecorationColor: '#cbd5e0' }}
-        title="Click to view details"
-      >
-        {expense.description}
-        {expense.holiday_name && (
-          <span title={expense.holiday_name} style={{ marginLeft: '0.4rem', fontSize: '0.72rem', background: '#ebf8ff', color: '#2b6cb0', borderRadius: '4px', padding: '0.1rem 0.35rem', fontWeight: 500, whiteSpace: 'nowrap' }}>
-            {assignedHoliday?.flag || '✈️'} {expense.holiday_name}
-          </span>
-        )}
-        {suggestedHoliday && (
-          <span
-            title={`Date falls within "${suggestedHoliday.name}" — click to assign`}
-            style={{ marginLeft: '0.4rem', fontSize: '0.72rem', background: '#fffff0', color: '#b7791f', border: '1px dashed #f6e05e', borderRadius: '4px', padding: '0.1rem 0.35rem', fontWeight: 500, whiteSpace: 'nowrap', cursor: 'pointer' }}
+
+      <td className="ledger-cell-desc" style={tdStyle}>
+        <div className="ledger-cell-desc__main">
+          <span className="ledger-cell-desc__text" title={expense.description}>{expense.description}</span>
+          {expense.holiday_name && (
+            <span className="ledger-tag ledger-tag--holiday" title={`Part of ${expense.holiday_name}`}>
+              {assignedHoliday?.flag || '✈️'} {expense.holiday_name}
+            </span>
+          )}
+          {suggestedHoliday && (
+            <span
+              className="ledger-tag ledger-tag--suggested"
+              title={`Dated during "${suggestedHoliday.name}". Tick it and use Holiday in the selection bar to add it.`}
+            >
+              {suggestedHoliday.flag || '✈️'} {suggestedHoliday.name}?
+            </span>
+          )}
+        </div>
+        {expense.notes && <div className="ledger-cell-desc__notes" title={expense.notes}>{expense.notes}</div>}
+      </td>
+
+      <td className="ledger-cell-account" style={tdStyle} title={accountName}>{accountName}</td>
+
+      <td className="ledger-cell-category" style={tdStyle}>
+        {pickingCategory ? (
+          <CategoryPicker
+            categories={categories}
+            value={expense.category_id != null ? String(expense.category_id) : ''}
+            onChange={(val) => {
+              setPickingCategory(false);
+              const next = val ? Number(val) : null;
+              if (next !== (expense.category_id ?? null)) onQuickCategorize(expense, next);
+            }}
+            onDismiss={() => setPickingCategory(false)}
+            autoFocus
+            compact
+            ariaLabel={`Category for ${label}`}
+            placeholder="Uncategorised"
+          />
+        ) : (
+          <button
+            type="button"
+            className={`ledger-cat ledger-cat--button${isUncategorised ? ' ledger-cat--none' : ''}`}
+            title={`${expense.category_metadata?.full_path || displayCategory.name}. Click to change`}
+            aria-label={`Category: ${displayCategory.name}. Change category for ${label}`}
+            onClick={() => onQuickCategorize && setPickingCategory(true)}
+            disabled={!onQuickCategorize}
           >
-            {suggestedHoliday.flag || '✈️'} {suggestedHoliday.name}?
-          </span>
+            {!isUncategorised && <span aria-hidden="true">{displayCategory.icon} </span>}
+            {displayCategory.name}
+            {onQuickCategorize && <span className="ledger-cat__caret" aria-hidden="true">▾</span>}
+          </button>
         )}
       </td>
-      <td style={tdStyle} title={fullAccountName}>{displayAccountName}</td>
-      <td style={tdStyle}>{displayCategory.icon} {displayCategory.name}</td>
-      <td style={tdStyle}>{expense.notes || <span style={{ color: '#ccc' }}>—</span>}</td>
-      <td style={tdStyle}>
-        <span className={`ledger-type-pill ledger-type-pill--${expense.is_income ? 'income' : 'expense'}`}>
-          {expense.is_income ? 'Income' : 'Expense'}
-        </span>
+
+      <td className={`ledger-cell-amount${expense.is_income ? ' ledger-cell-amount--income' : ''}`} style={tdStyle}>
+        <span className="visually-hidden">{expense.is_income ? 'Income' : 'Expense'}: </span>
+        {expense.is_income ? '+' : ''}{formatMoney(expense.amount)}
       </td>
-      <td
-        className="ledger-table-amount"
-        style={{ ...tdStyle, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: expense.is_income ? '#276749' : '#2d3748', fontWeight: expense.is_income ? 600 : 400 }}
-      >
-        {expense.is_income ? '+' : ''}£{Number(expense.amount).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-      </td>
-      <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: rowPadding }}>
-        <div style={{ display: 'flex', gap: '0.25rem', justifyContent: 'center', fontSize: '0.85rem' }}>
-          <button type="button" onClick={onStartEdit} className="inlineButton table-icon-btn" title="Edit Transaction">✏️</button>
-          <button type="button" onClick={() => onDelete && onDelete(expense.id)} className="inlineButton table-icon-btn table-icon-btn--delete" style={{ background: '#fff5f5', color: '#c53030', borderColor: '#fed7d7' }} title="Delete Transaction">🗑️</button>
+
+      <td className="ledger-cell-actions" style={tdStyle}>
+        <div className="ledger-row__actions">
+          <button type="button" onClick={() => onStartEdit?.(expense)} className="ledger-row__action" title="Edit" aria-label={`Edit ${label}`}>
+            ✏️
+          </button>
+          <button
+            type="button"
+            onClick={() => onDelete && onDelete(expense.id)}
+            className="ledger-row__action ledger-row__action--delete"
+            title="Delete"
+            aria-label={`Delete ${label}`}
+          >
+            🗑️
+          </button>
         </div>
       </td>
     </tr>

@@ -111,3 +111,102 @@ class TestRulesEndpoints:
         """DELETE on a non-existent rule returns 404."""
         response = client.delete("/api/v1/rules/9999")
         assert response.status_code == status.HTTP_404_NOT_FOUND
+
+
+class TestRulePreviewAndApply:
+    """Previewing what a rule would match, and filing uncategorised matches on create."""
+
+    @pytest.fixture
+    def setup(self, db_session):
+        import datetime
+        from app.models.bank_account import BankAccount
+        from app.models.expense import Expense
+
+        acc = BankAccount(
+            account_name="Rules Test", bank_name="Test Bank", amount_style="single_column",
+            invert_amounts=False, mappings={"date_column": "Date"},
+        )
+        groceries = CategoryModel(name="Groceries")
+        eating = CategoryModel(name="Eating Out")
+        db_session.add_all([acc, groceries, eating])
+        db_session.flush()
+
+        def add(desc, day, category=None, notes=None):
+            e = Expense(
+                account_id=acc.id, description=desc, notes=notes, amount=10.0, is_income=False,
+                date=datetime.date(2026, 9, day), transaction_hash=f"h-{desc}-{day}",
+                category_id=category.id if category else None,
+            )
+            db_session.add(e)
+            return e
+
+        rows = {
+            "weekly": add("TESCO STORES 3297", 1),
+            "extra": add("Tesco Extra", 5, groceries),
+            "cafe": add("Tesco Cafe", 9, eating),
+            "partial": add("Tescom Electronics", 12),       # not a whole-word match
+            "noted": add("Card payment", 14, notes="tesco"),  # only in notes
+        }
+        db_session.flush()
+        return {"groceries": groceries, "eating": eating, "rows": rows}
+
+    def test_preview_counts_whole_word_matches_by_category(self, client, setup):
+        resp = client.get("/api/v1/rules/preview", params={
+            "keyword": " Tesco ", "match_field": "description", "category_id": setup["groceries"].id,
+        })
+        assert resp.status_code == status.HTTP_200_OK
+        data = resp.json()
+        assert data["keyword"] == "tesco"
+        assert data["match_count"] == 3
+        assert data["uncategorised_count"] == 1
+        assert data["same_category_count"] == 1
+        assert data["other_category_count"] == 1
+        assert data["duplicate"] is False
+        # Newest first, with category names
+        assert [e["description"] for e in data["examples"]] == ["Tesco Cafe", "Tesco Extra", "TESCO STORES 3297"]
+        assert data["examples"][0]["category_name"] == "Eating Out"
+        assert data["examples"][0]["date"] == "09/09/2026"
+
+    def test_preview_matches_notes_when_asked(self, client, setup):
+        data = client.get("/api/v1/rules/preview", params={"keyword": "tesco", "match_field": "notes"}).json()
+        assert data["match_count"] == 1
+        assert data["examples"][0]["description"] == "Card payment"
+
+    def test_preview_treats_like_wildcards_literally(self, client, setup):
+        data = client.get("/api/v1/rules/preview", params={"keyword": "%"}).json()
+        assert data["match_count"] == 0
+
+    def test_preview_flags_an_existing_rule(self, client, setup):
+        client.post("/api/v1/rules/", json={
+            "keyword": "tesco", "match_field": "description", "category_id": setup["groceries"].id,
+        })
+        data = client.get("/api/v1/rules/preview", params={"keyword": "TESCO"}).json()
+        assert data["duplicate"] is True
+
+    def test_preview_rejects_an_unknown_field(self, client, setup):
+        resp = client.get("/api/v1/rules/preview", params={"keyword": "tesco", "match_field": "amount"})
+        assert resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+    def test_create_can_file_uncategorised_matches_only(self, client, db_session, setup):
+        resp = client.post("/api/v1/rules/", json={
+            "keyword": "tesco", "match_field": "description",
+            "category_id": setup["groceries"].id, "apply_to_uncategorised": True,
+        })
+        assert resp.status_code == status.HTTP_201_CREATED
+        assert resp.json()["applied_count"] == 1
+
+        rows = setup["rows"]
+        for row in rows.values():
+            db_session.refresh(row)
+        assert rows["weekly"].category_id == setup["groceries"].id
+        assert rows["cafe"].category_id == setup["eating"].id   # hand-sorted: left alone
+        assert rows["partial"].category_id is None
+        assert rows["noted"].category_id is None
+
+    def test_create_without_apply_changes_nothing(self, client, db_session, setup):
+        resp = client.post("/api/v1/rules/", json={
+            "keyword": "tesco", "match_field": "description", "category_id": setup["groceries"].id,
+        })
+        assert resp.json()["applied_count"] == 0
+        db_session.refresh(setup["rows"]["weekly"])
+        assert setup["rows"]["weekly"].category_id is None

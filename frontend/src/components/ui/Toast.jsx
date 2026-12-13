@@ -5,7 +5,8 @@
 import { useEffect } from 'react';
 import '../../styles/toast.css';
 
-export default function Toast({ message, variant = 'success', duration = 4000, onDismiss }) {
+// `action` adds a button such as { label: 'Undo', onClick }; clicking it also dismisses.
+export default function Toast({ message, variant = 'success', duration = 4000, onDismiss, action = null }) {
   useEffect(() => {
     if (!message || !duration) return undefined;
     const timer = setTimeout(() => onDismiss?.(), duration);
@@ -18,6 +19,11 @@ export default function Toast({ message, variant = 'success', duration = 4000, o
     <div className={`toast toast--${variant}`} role={variant === 'danger' ? 'alert' : 'status'}>
       <span className="toast__icon" aria-hidden="true">{variant === 'danger' ? '⚠️' : '✓'}</span>
       <span className="toast__message">{message}</span>
+      {action && (
+        <button type="button" className="toast__action" onClick={() => { action.onClick(); onDismiss?.(); }}>
+          {action.label}
+        </button>
+      )}
       <button type="button" className="toast__close" aria-label="Dismiss notification" onClick={() => onDismiss?.()}>
         ×
       </button>

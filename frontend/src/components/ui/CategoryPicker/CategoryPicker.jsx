@@ -32,6 +32,9 @@ function Highlighted({ text, query }) {
  * @param {string}   [props.className]         extra class for the control (e.g. form-inline-input)
  * @param {Object}   [props.style]             style for the outer wrapper
  * @param {string}   [props.id]                id for the input (for <label htmlFor>)
+ * @param {boolean}  [props.autoFocus]         focus (and so open) the picker when it mounts
+ * @param {Function} [props.onDismiss]         called when the menu closes without a pick
+ *                                             (Escape, Tab, or a click outside)
  */
 export default function CategoryPicker({
   categories = [],
@@ -49,6 +52,8 @@ export default function CategoryPicker({
   className = '',
   style,
   id,
+  autoFocus = false,
+  onDismiss,
 }) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
@@ -79,9 +84,21 @@ export default function CategoryPicker({
 
   const close = () => { setOpen(false); setQuery(''); setActiveIndex(-1); };
 
+  // The outside-click listener is registered once, so it reads the latest onDismiss from a ref.
+  const onDismissRef = useRef(onDismiss);
+  useEffect(() => { onDismissRef.current = onDismiss; }, [onDismiss]);
+  const dismiss = () => { close(); onDismissRef.current?.(); };
+
+  useEffect(() => {
+    if (autoFocus) inputRef.current?.focus();
+  }, [autoFocus]);
+
   useEffect(() => {
     const handler = (e) => {
-      if (rootRef.current && !rootRef.current.contains(e.target)) close();
+      if (rootRef.current && !rootRef.current.contains(e.target)) {
+        setOpen(false); setQuery(''); setActiveIndex(-1);
+        onDismissRef.current?.();
+      }
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
@@ -144,9 +161,9 @@ export default function CategoryPicker({
         e.preventDefault();
       }
     } else if (e.key === 'Escape') {
-      if (open) { e.preventDefault(); close(); }
+      if (open) { e.preventDefault(); dismiss(); }
     } else if (e.key === 'Tab') {
-      close();
+      dismiss();
     } else if (e.key === 'Backspace' && multiple && !query && selected.length) {
       remove(selected[selected.length - 1]);
     }

@@ -41,7 +41,17 @@ def read_expenses(
         db, skip, limit, category, account_id, is_income, start_date, end_date,
         q, min_amount, max_amount, sort_date, parsed_holiday_id,
     )
-    return {"items": items, "total_count": total_count, "page": (skip // limit) + 1, "limit": limit}
+    totals = ExpenseService.get_filtered_totals(
+        db, category, account_id, is_income, start_date, end_date,
+        q, min_amount, max_amount, parsed_holiday_id,
+    )
+    return {
+        "items": items,
+        "total_count": total_count,
+        "page": (skip // limit) + 1,
+        "limit": limit,
+        **totals,
+    }
 
 
 @router.post("/", response_model=ExpenseResponse, status_code=201)

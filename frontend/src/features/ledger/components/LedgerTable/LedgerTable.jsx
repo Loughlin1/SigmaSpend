@@ -2,12 +2,12 @@
 import { useCallback, useMemo, useState } from 'react';
 import { expenseApi } from '../../../../api/client';
 import BulkActionsPanel, { BULK_UNCATEGORIZED } from './BulkActionsPanel';
-import LedgerRowEdit from './LedgerRowEdit';
 import LedgerRowRead from './LedgerRowRead';
 import ConfirmationModal from '../../../../components/ui/ConfirmationModal';
 import CustomModal from '../../../../components/ui/CustomModal';
 import Toast from '../../../../components/ui/Toast';
-import { getAccountAbbreviation, getCategoryDisplay } from '../../../../utils/formatters';
+import { getCategoryDisplay } from '../../../../utils/formatters';
+import { formatMoney, parseLedgerDate, toIsoDate } from '../../utils/ledgerFormat';
 
 import '../../../../styles/lists.css';
 import '../../../../styles/forms.css';
@@ -33,12 +33,13 @@ export default function LedgerTable({
   holidays = [],
   onExpenseSaved,
   onDelete,
-  onCreateRuleFromTransaction,
   onBulkUpdateSuccess,
   onRowClick,
+  onEditRow,
   page = 1,
   limit = 50,
   totalCount = 0,
+  totals = null,
   onPageChange,
   onLimitChange,
   loading = false,
@@ -47,7 +48,6 @@ export default function LedgerTable({
   sortDate = 'desc',
   onSortDateChange,
 }) {
-  const [editingId, setEditingId] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkCategory, setBulkCategory] = useState("");
   const [bulkUpdating, setBulkUpdating] = useState(false);
@@ -85,7 +85,7 @@ export default function LedgerTable({
   const allSelected = expenses.length > 0 && selectedExpenses.length === expenses.length;
   const someSelected = selectedExpenses.length > 0 && !allSelected;
 
-  const showToast = (message, variant = 'success') => setToast({ message, variant, id: Date.now() });
+  const showToast = (message, variant = 'success', action = null) => setToast({ message, variant, action, id: Date.now() });
   const dismissToast = useCallback(() => setToast(null), []);
 
   const triggerErrorModal = (title, message) => {
@@ -223,16 +223,35 @@ export default function LedgerTable({
     showToast(`Exported ${plural(selectedExpenses.length)} to CSV.`);
   };
 
-  const handleRowSave = async (payload) => {
+  // Change one row's category straight from its chip, with Undo in the toast.
+  // The update endpoint only changes the fields it is sent, so the holiday and notes stay.
+  const saveCategory = async (expense, categoryId) => {
+    const date = parseLedgerDate(expense.date);
+    await onExpenseSaved({
+      id: expense.id,
+      account_id: expense.account_id,
+      date: date ? toIsoDate(date) : expense.date,
+      amount: expense.amount,
+      is_income: expense.is_income,
+      description: expense.description,
+      category_id: categoryId,
+    });
+  };
+
+  const handleQuickCategorize = async (expense, categoryId) => {
+    const previous = expense.category_id ?? null;
+    const name = categoryId === null ? 'Uncategorised' : getCategoryDisplay(categoryId, categories).name;
     try {
-      if (typeof onExpenseSaved === 'function') await onExpenseSaved(payload);
-      setEditingId(null);
+      await saveCategory(expense, categoryId);
+      showToast(`Moved “${expense.description}” to ${name}.`, 'success', {
+        label: 'Undo',
+        onClick: () => {
+          saveCategory(expense, previous).catch(() => showToast('Couldn’t undo that change.', 'danger'));
+        },
+      });
     } catch (err) {
-      console.error("[SigmaSpend UI] Network thread halted inside handleRowSave:", err);
-      triggerErrorModal(
-        "Save Interrupted",
-        "Could not save transaction modifications. Please check your local network connections and verify the backend service port."
-      );
+      console.error('[SigmaSpend UI] Quick categorise failed:', err);
+      showToast('Couldn’t change the category. Check the backend is running.', 'danger');
     }
   };
 
@@ -243,7 +262,7 @@ export default function LedgerTable({
     setDeleteTargetId(null);
   };
 
-  const rowPadding = density === 'compact' ? '0.3rem 0.6rem' : '0.75rem 1rem';
+  const rowPadding = density === 'compact' ? '0.45rem 0.6rem' : '0.75rem 0.8rem';
   const totalPages = Math.max(1, Math.ceil(totalCount / limit));
   const rangeStart = expenses.length ? (page - 1) * limit + 1 : 0;
   const rangeEnd = (page - 1) * limit + expenses.length;
@@ -266,7 +285,7 @@ export default function LedgerTable({
         {totalCount > 0 ? (
           <>Showing <strong>{rangeStart}–{rangeEnd}</strong> of <strong>{totalCount.toLocaleString('en-GB')}</strong></>
         ) : (
-          <>No records</>
+          <>No transactions</>
         )}
       </div>
       <div className="ledger-pagination-strip__controls">
@@ -316,12 +335,32 @@ export default function LedgerTable({
       style={{ position: 'relative', paddingBottom: selectedIds.length ? '5rem' : undefined }}
       aria-busy={loading}
     >
+      {totals && totalCount > 0 && (
+        <dl className="ledger-summary" aria-label={`Totals for all ${plural(totalCount)} matching`}>
+          <div className="ledger-summary__item">
+            <dt>Money out</dt>
+            <dd>{formatMoney(totals.expenses)}</dd>
+          </div>
+          <div className="ledger-summary__item ledger-summary__item--in">
+            <dt>Money in</dt>
+            <dd>{formatMoney(totals.income)}</dd>
+          </div>
+          <div className="ledger-summary__item">
+            <dt>Net</dt>
+            <dd>{formatMoney(totals.income - totals.expenses, { signed: true })}</dd>
+          </div>
+          <p className="ledger-summary__note">
+            Across all {plural(totalCount)}{hasActiveFilters ? ' matching your filters' : ''}
+          </p>
+        </dl>
+      )}
+
       {paginationStrip(true)}
 
-      <table className="table ledger-table-view" style={{ width: '100%', fontSize: density === 'compact' ? '0.82rem' : '0.875rem' }}>
+      <table className={`table ledger-table-view ledger-table-view--${density}`}>
         <thead>
           <tr>
-            <th style={{ width: '4%', textAlign: 'center', padding: rowPadding }}>
+            <th style={{ width: '40px', textAlign: 'center', padding: rowPadding }}>
               <input
                 ref={headerCheckboxRef}
                 type="checkbox"
@@ -333,7 +372,7 @@ export default function LedgerTable({
               />
             </th>
             <th
-              style={{ width: '10%', padding: rowPadding }}
+              style={{ width: '132px', padding: rowPadding }}
               aria-sort={sortDate === 'asc' ? 'ascending' : 'descending'}
             >
               {onSortDateChange ? (
@@ -347,19 +386,17 @@ export default function LedgerTable({
                 </button>
               ) : 'Date'}
             </th>
-            <th style={{ width: '20%', padding: rowPadding }}>Description</th>
-            <th style={{ width: '9%', padding: rowPadding }}>Account</th>
-            <th style={{ width: '14%', padding: rowPadding }}>Category</th>
-            <th style={{ width: '16%', padding: rowPadding }}>Notes</th>
-            <th style={{ width: '8%', padding: rowPadding }}>Type</th>
-            <th style={{ width: '11%', padding: rowPadding, textAlign: 'right' }}>Amount</th>
-            <th style={{ width: '7%', textAlign: 'center', padding: rowPadding }}>Actions</th>
+            <th style={{ padding: rowPadding }}>Description</th>
+            <th className="ledger-col-account" style={{ width: '14%', padding: rowPadding }}>Account</th>
+            <th style={{ width: '18%', padding: rowPadding }}>Category</th>
+            <th style={{ width: '12%', padding: rowPadding, textAlign: 'right' }}>Amount</th>
+            <th style={{ width: '8%', padding: rowPadding }}><span className="visually-hidden">Actions</span></th>
           </tr>
         </thead>
         <tbody>
           {expenses.length === 0 && (
             <tr>
-              <td colSpan={9} style={{ textAlign: 'center', padding: '3rem 1rem', color: '#718096' }}>
+              <td colSpan={7} style={{ textAlign: 'center', padding: '3rem 1rem', color: '#718096' }}>
                 {loading ? (
                   <div>Loading transactions…</div>
                 ) : (
@@ -384,21 +421,6 @@ export default function LedgerTable({
             </tr>
           )}
           {expenses.map((exp, index) => {
-            if (editingId === exp.id) {
-              return (
-                <LedgerRowEdit
-                  key={exp.id}
-                  expense={exp}
-                  accountNameMap={accountNameMap}
-                  categories={categories}
-                  onSave={handleRowSave}
-                  onCancel={() => setEditingId(null)}
-                  onCreateRuleFromTransaction={onCreateRuleFromTransaction}
-                  rowPadding={rowPadding}
-                />
-              );
-            }
-
             return (
               <LedgerRowRead
                 key={exp.id}
@@ -406,10 +428,11 @@ export default function LedgerTable({
                 isChecked={selectedSet.has(exp.id)}
                 onSelectRow={(shiftKey) => handleSelectRow(exp.id, index, shiftKey)}
                 rowPadding={rowPadding}
-                displayAccountName={getAccountAbbreviation(accountNameMap[exp.account_id] || exp.account_id)}
-                fullAccountName={accountNameMap[exp.account_id]}
+                accountName={accountNameMap[exp.account_id] || `Account ${exp.account_id}`}
                 displayCategory={getCategoryDisplay(exp.category_id, categories)}
-                onStartEdit={() => setEditingId(exp.id)}
+                onStartEdit={onEditRow}
+                categories={categories}
+                onQuickCategorize={onExpenseSaved ? handleQuickCategorize : undefined}
                 onDelete={setDeleteTargetId}
                 onRowClick={onRowClick}
                 holidays={holidays}
@@ -460,6 +483,8 @@ export default function LedgerTable({
         key={toast?.id}
         message={toast?.message}
         variant={toast?.variant}
+        action={toast?.action}
+        duration={toast?.action ? 8000 : 4000}
         onDismiss={dismissToast}
       />
 

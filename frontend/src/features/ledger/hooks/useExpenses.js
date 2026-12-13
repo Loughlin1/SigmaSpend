@@ -11,6 +11,8 @@ export default function useExpenses() {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
   const [totalCount, setTotalCount] = useState(0); 
+  // Money in/out across every row matching the filters (from the API), not just this page.
+  const [totals, setTotals] = useState(null);
 
   // Each fetch gets a sequence number so a slow, older response (e.g. from an earlier
   // keystroke in the search box) can never overwrite the results of a newer one.
@@ -39,10 +41,16 @@ export default function useExpenses() {
       if (envelope && Array.isArray(envelope.items)) {
         setExpenses(envelope.items);
         setTotalCount(envelope.total_count || 0);
+        setTotals(
+          envelope.total_income != null || envelope.total_expenses != null
+            ? { income: Number(envelope.total_income) || 0, expenses: Number(envelope.total_expenses) || 0 }
+            : null,
+        );
       } else {
         // Safe structural fallback if the network payload lands unexpectedly
         setExpenses([]);
         setTotalCount(0);
+        setTotals(null);
         console.warn("[SigmaSpend UI] API returned unexpected non-envelope structural data format:", response);
       }
       setError(null);
@@ -103,6 +111,7 @@ export default function useExpenses() {
     page,
     limit,
     totalCount,
+    totals,
     changePage,
     changeLimit,
     setPage,

@@ -1,26 +1,22 @@
 // src/features/ledger/components/LedgerSection.jsx
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import LedgerFilters from './LedgerFilters';
 import { countActiveFilters } from '../utils/ledgerFilters';
-import ExpenseForm from './ExpenseForm';
 import LedgerTable from './LedgerTable/LedgerTable';
-import ExpenseDetailSidebar from './ExpenseDetailSidebar';
+import TransactionPanel from './TransactionPanel';
+import { expenseApi, rulesApi } from '../../../api/client';
 
 // Custom Hooks
 import useExpenses from '../hooks/useExpenses';
 import useExpenseFilters from '../hooks/useExpenseFilters';
-import useExpenseForm from '../hooks/useExpenseForm';
 
 export default function LedgerSection({
   accountNameMap,
   categories,
   holidays = [],
   triggerGlobalRefresh,
-  createRuleFromTransaction,
   className = '',
 }) {
-
-  const [isCollapsed, setIsCollapsed] = useState(false);
 
   // 1. Fully isolated features states
   const {
@@ -29,9 +25,9 @@ export default function LedgerSection({
     error: expensesError,
     limit,
     totalCount,
+    totals,
     setLimit,
     fetchExpenses,
-    createExpense,
     updateExpense,
     deleteExpense
   } = useExpenses();
@@ -40,16 +36,11 @@ export default function LedgerSection({
   // into the ledger simply by linking to /transactions?<filters>.
   // Changing any filter also resets the page to 1.
   const { filters, page, handleFilterChange: updateFilter, setPage } = useExpenseFilters();
-  const [sidebarExpense, setSidebarExpense] = useState(null);
+  // The transaction panel: which transaction, and whether we're viewing, editing or adding.
+  // `snapshot` keeps a transaction showing if it drops off the current page (e.g. a new one).
+  const [panel, setPanel] = useState(null); // { mode, id, snapshot, saved }
 
   const hasActiveFilters = countActiveFilters(filters) > 0 || Boolean(filters.q);
-
-  // 2. Consume form lifecycle here instead of pulling from App.jsx
-  const {
-    showExpenseForm,
-    closeExpenseForm,
-    handleActionChange,
-  } = useExpenseForm();
 
   // 3. React automatically to filter and pagination page bounds changes
   const cleanParams = useMemo(() => Object.fromEntries(
@@ -73,111 +64,140 @@ export default function LedgerSection({
     await triggerGlobalRefresh(); 
   };
 
+  const panelIndex = panel?.id != null ? expenses.findIndex(e => e.id === panel.id) : -1;
+  const panelExpense = panelIndex >= 0 ? expenses[panelIndex] : panel?.snapshot ?? null;
+
+  const openPanel = useCallback((expense, mode = 'view') => {
+    setPanel({ mode, id: expense.id, snapshot: expense, saved: '' });
+  }, []);
+  const closePanel = () => setPanel(null);
+  const stepPanel = (delta) => {
+    const next = expenses[panelIndex + delta];
+    if (next) openPanel(next);
+  };
+
+  const handlePanelSave = async (payload, { rule }) => {
+    const saved = panel.mode === 'create'
+      ? await expenseApi.create(payload)
+      : await expenseApi.update(panel.id, payload);
+
+    // The transaction is saved by now, so a failed rule is reported, not thrown.
+    let message = panel.mode === 'create' ? 'Transaction added' : 'Changes saved';
+    if (rule) {
+      try {
+        const created = await rulesApi.create(rule);
+        const filed = created?.applied_count || 0;
+        message += filed
+          ? `. Rule added and ${filed} more transaction${filed === 1 ? '' : 's'} filed`
+          : '. Rule added';
+      } catch (err) {
+        const detail = err?.response?.data?.detail;
+        message += `, but the rule wasn’t created${typeof detail === 'string' ? `: ${detail}` : ''}`;
+      }
+    }
+
+    await handleLocalRefresh();
+    setPanel({ mode: 'view', id: saved.id, snapshot: saved, saved: message });
+  };
+
+  const handlePanelDelete = async (id) => {
+    await deleteExpense(id, cleanParams);
+    await handleLocalRefresh();
+    setPanel(null);
+  };
+
+  const toolbarActions = (
+    <>
+      <button
+        type="button"
+        onClick={handleLocalRefresh}
+        className="inlineButton ledger-toolbar__icon-btn"
+        disabled={expensesLoading}
+        title="Refresh transactions"
+        aria-label="Refresh transactions"
+      >
+        <span aria-hidden="true" className={expensesLoading ? 'ledger-toolbar__spin' : undefined}>↻</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => setPanel({ mode: 'create', id: null, snapshot: null, saved: '' })}
+        className="button ledger-toolbar__add"
+        aria-haspopup="dialog"
+      >
+        + Add transaction
+      </button>
+    </>
+  );
+
   return (
-    <section className={`sectionCard ${className}`}>
-      <div className="account-list__header" onClick={() => setIsCollapsed(!isCollapsed)} style={{ cursor: 'pointer' }}>
-        <h3 style={{ margin: 0 }}>Transaction Ledger</h3>
-        <button className="collapse-button">{isCollapsed ? '▸' : '▾'}</button>
-      </div>
+    <section className={`sectionCard ledger-page ${className}`} aria-label="Transactions">
+      <LedgerFilters
+        filters={filters}
+        onFilterChange={updateFilter}
+        accountNameMap={accountNameMap}
+        categories={categories}
+        holidays={holidays}
+        actions={toolbarActions}
+      />
 
-      {!isCollapsed && (
-        <>
-          <div style={{ marginTop: '1rem' }}>
-            <div className="actionsRow" style={{ marginBottom: '0.75rem' }}>
-              <button
-                type="button"
-                onClick={handleLocalRefresh}
-                className="inlineButton"
-                disabled={expensesLoading}
-                title="Refresh transactions"
-              >
-                {expensesLoading ? '...' : '↻ Refresh'}
-              </button>
-              <button
-                type="button"
-                onClick={() => showExpenseForm ? closeExpenseForm() : handleActionChange('add_manual')}
-                className="inlineButton"
-                title={showExpenseForm ? 'Close form' : 'Add manual transaction'}
-                style={{ fontSize: '1.1rem', lineHeight: 1, padding: '0.3rem 0.65rem' }}
-              >
-                {showExpenseForm ? '✕' : '+'}
-              </button>
-            </div>
+      {expensesError && <p className="errorText">Error loading ledger data: {expensesError.message}</p>}
 
-            <LedgerFilters
-              filters={filters}
-              onFilterChange={updateFilter}
-              accountNameMap={accountNameMap}
-              categories={categories}
-              holidays={holidays}
-            />
-          </div>
+      {/* The table stays mounted while refreshing (it dims instead), so selection,
+          density and scroll position survive a filter change or refresh. */}
+      <LedgerTable
+        expenses={expenses}
+        loading={expensesLoading}
+        hasActiveFilters={hasActiveFilters}
+        onClearFilters={() => updateFilter('reset', null)}
+        sortDate={filters.sort_date}
+        onSortDateChange={(dir) => updateFilter('sort_date', dir)}
+        accountNameMap={accountNameMap}
+        categories={categories}
+        holidays={holidays}
+        onExpenseSaved={async (payload) => {
+          await updateExpense(payload.id, payload, cleanParams);
+          await handleLocalRefresh();
+        }}
+        onDelete={async (id) => {
+          await deleteExpense(id, cleanParams);
+          await handleLocalRefresh();
+        }}
+        onBulkUpdateSuccess={handleLocalRefresh}
+        onRowClick={openPanel}
+        onEditRow={(expense) => openPanel(expense, 'edit')}
+        page={page}
+        limit={limit}
+        totalCount={totalCount}
+        totals={totals}
+        onPageChange={setPage}
+        onLimitChange={(newLimit) => { setLimit(newLimit); setPage(1); }}
+      />
 
-          {showExpenseForm && (
-            <div className="formPanel">
-              <ExpenseForm
-                categories={categories}
-                accountNameMap={accountNameMap}
-                initialData={null}
-                onExpenseAdded={async (data) => {
-                  const allCats = categories.flatMap(c => [c, ...(c.subcategories || [])]);
-                  const matched = allCats.find(c => c.name === data.category);
-                  const payload = { ...data, category_id: matched?.id ?? null };
-                  delete payload.category;
-                  await createExpense(payload, cleanParams);
-                  await handleLocalRefresh();
-                  closeExpenseForm();
-                }}
-                onCancel={closeExpenseForm}
-              />
-            </div>
-          )}
-
-          {expensesError && <p className="errorText">Error loading ledger data: {expensesError.message}</p>}
-
-          {/* The table stays mounted while refreshing (it dims instead), so selection,
-              density and scroll position survive a filter change or refresh. */}
-          <LedgerTable
-              expenses={expenses}
-              loading={expensesLoading}
-              hasActiveFilters={hasActiveFilters}
-              onClearFilters={() => updateFilter('reset', null)}
-              sortDate={filters.sort_date}
-              onSortDateChange={(dir) => updateFilter('sort_date', dir)}
-              accountNameMap={accountNameMap}
-              categories={categories}
-              holidays={holidays}
-              onExpenseSaved={async (payload) => {
-                await updateExpense(payload.id, payload, cleanParams);
-                await handleLocalRefresh();
-              }}
-              onDelete={async (id) => {
-                await deleteExpense(id, cleanParams);
-                await handleLocalRefresh();
-              }}
-              onCreateRuleFromTransaction={createRuleFromTransaction}
-              onBulkUpdateSuccess={handleLocalRefresh}
-              onRowClick={(expense) => setSidebarExpense(expense)}
-              page={page}
-              limit={limit}
-              totalCount={totalCount}
-              onPageChange={setPage}
-              onLimitChange={(newLimit) => { setLimit(newLimit); setPage(1); }}
-            />
-
-          {sidebarExpense && (
-            <ExpenseDetailSidebar
-              expense={sidebarExpense}
-              accountNameMap={accountNameMap}
-              holidays={holidays}
-              onClose={() => setSidebarExpense(null)}
-              onUpdated={() => {
-                handleLocalRefresh();
-                setSidebarExpense(null);
-              }}
-            />
-          )}
-        </>
+      {panel && (panel.mode === 'create' || panelExpense) && (
+        <TransactionPanel
+          key={`${panel.mode}-${panel.id ?? 'new'}`}
+          mode={panel.mode}
+          expense={panelExpense}
+          categories={categories}
+          accountNameMap={accountNameMap}
+          holidays={holidays}
+          position={panel.mode === 'view' && panelIndex >= 0 ? { index: panelIndex, total: expenses.length } : null}
+          onPrev={panelIndex > 0 ? () => stepPanel(-1) : undefined}
+          onNext={panelIndex >= 0 && panelIndex < expenses.length - 1 ? () => stepPanel(1) : undefined}
+          onEdit={({ withRule = false } = {}) => setPanel(p => ({ ...p, mode: 'edit', saved: '', withRule }))}
+          onCancelEdit={() => setPanel(p => ({ ...p, mode: 'view' }))}
+          onClose={closePanel}
+          onSave={handlePanelSave}
+          onDelete={handlePanelDelete}
+          savedMessage={panel.saved}
+          startWithRule={!!panel.withRule}
+          onOpenTransaction={(e) => openPanel(e)}
+          onSeeAll={(term) => {
+            setPanel(null);
+            updateFilter('reset', null);
+            updateFilter('q', term);
+          }}
+        />
       )}
     </section>
   );

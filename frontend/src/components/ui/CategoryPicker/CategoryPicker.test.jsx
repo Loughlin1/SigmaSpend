@@ -139,3 +139,22 @@ describe('CategoryPicker (multiple)', () => {
     ]);
   });
 });
+
+describe('CategoryPicker (in place, e.g. a table chip)', () => {
+  it('opens on mount with autoFocus and reports a dismiss without a pick', () => {
+    const onChange = vi.fn();
+    const onDismiss = vi.fn();
+    render(<CategoryPicker categories={CATEGORIES} value="" onChange={onChange} onDismiss={onDismiss} autoFocus />);
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' });
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('reports a click outside as a dismiss', () => {
+    const onDismiss = vi.fn();
+    render(<><CategoryPicker categories={CATEGORIES} value="" onChange={vi.fn()} onDismiss={onDismiss} autoFocus /><p>elsewhere</p></>);
+    fireEvent.mouseDown(screen.getByText('elsewhere'));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+});

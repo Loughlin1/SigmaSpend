@@ -91,6 +91,9 @@ class PaginatedExpenseResponse(BaseModel):
     total_count: int
     page: int
     limit: int
+    # Money in and out across every row matching the filters, not just this page.
+    total_income: float = 0.0
+    total_expenses: float = 0.0
 
     class Config:
         from_attributes = True

@@ -46,6 +46,19 @@
   padding: 0 0.25rem;
 }
 
+.toast__action {
+  padding: 0.2rem 0.55rem;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toast__action:hover { background: rgba(0, 0, 0, 0.05); }
+
 .toast__close:hover {
   opacity: 1;
 }

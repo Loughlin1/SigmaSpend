@@ -1,5 +1,5 @@
 // src/features/ledger/components/LedgerFilters.jsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import CategoryPicker from '../../../components/ui/CategoryPicker/CategoryPicker';
 import { countActiveFilters, getDatePresets, isFilterActive as isActive } from '../utils/ledgerFilters';
 import '../../../styles/filters.css';
@@ -12,9 +12,23 @@ const formatShortDate = (iso) => {
 
 const formatAmount = (v) => `£${Number(v).toLocaleString('en-GB', { maximumFractionDigits: 2 })}`;
 
-export default function LedgerFilters({ filters, onFilterChange, accountNameMap = {}, categories = [], holidays = [] }) {
+export default function LedgerFilters({ filters, onFilterChange, accountNameMap = {}, categories = [], holidays = [], actions = null }) {
   const [localSearch, setLocalSearch] = useState(filters.q || '');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const searchRef = useRef(null);
+
+  // "/" jumps to the search box from anywhere on the page (unless you're already typing).
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = document.activeElement;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      e.preventDefault();
+      searchRef.current?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -113,14 +127,17 @@ export default function LedgerFilters({ filters, onFilterChange, accountNameMap 
         <div className="ledger-filterbar__search">
           <span className="ledger-filterbar__search-icon" aria-hidden="true">🔍</span>
           <input
+            ref={searchRef}
             type="search"
             aria-label="Search transactions"
-            placeholder="Search description or notes..."
+            aria-keyshortcuts="/"
+            placeholder="Search description or notes…"
             value={localSearch}
             onChange={(e) => setLocalSearch(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Escape' && localSearch) { e.preventDefault(); clearSearch(); } }}
             className="ledger-filters__input ledger-filterbar__search-input"
           />
+          {!localSearch && <kbd className="ledger-filterbar__kbd" aria-hidden="true">/</kbd>}
           {localSearch && (
             <button type="button" className="ledger-filterbar__search-clear" onClick={clearSearch} aria-label="Clear search">
               ×
@@ -140,6 +157,8 @@ export default function LedgerFilters({ filters, onFilterChange, accountNameMap 
             <span className="ledger-filterbar__badge" aria-label={`${activeCount} active`}>{activeCount}</span>
           )}
         </button>
+
+        {actions && <div className="ledger-filterbar__actions">{actions}</div>}
       </div>
 
       {/* Active filter chips */}

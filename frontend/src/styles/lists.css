@@ -140,26 +140,39 @@
 }
 
 
-/* Container that shields the parent card box layout from breaking */
+/* The table's frame. Side-scrolls on narrower screens; on desktop it doesn't need to, which
+   lets the column headers stick to the top of the window as you scroll (see below). */
 .ledger-table-container {
   width: 100%;
-  max-width: 1100px;
-  margin-left: auto;  /* Centers the table inside the parent sectionCard if it's smaller */
-  margin-right: auto; /* Centers the table inside the parent sectionCard if it's smaller */
-
   overflow-x: auto;
-  -webkit-overflow-scrolling: touch; /* Butter-smooth inertia scrolling on iOS/Android */
-  border-radius: 6px;
-  border: 1px solid var(--border-divider, #e0e0e0);
+  -webkit-overflow-scrolling: touch;
+  border-radius: 8px;
+  border: 1px solid var(--border-divider, #e2e8f0);
   margin-top: 1rem;
 }
 
 /* Base table presentation overrides */
 .ledger-table-view {
   width: 100%;
-  border-collapse: collapse;
-  min-width: 950px; /* Forces enough breathing room so headers don't squish during desktop scrolling */
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 720px;
   table-layout: fixed;
+  margin: 0;
+}
+
+.ledger-table-view--compact { font-size: 0.84rem; }
+.ledger-table-view--comfortable { font-size: 0.9rem; }
+
+@media (min-width: 1025px) {
+  .ledger-table-container { overflow: visible; }
+
+  .ledger-table-view thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    box-shadow: inset 0 -1px 0 #e2e8f0;
+  }
 }
 
 .ledger-table-view th,
@@ -202,25 +215,6 @@
 
 .ledger-row--selected td:first-child {
   box-shadow: inset 3px 0 0 #3182ce;
-}
-
-.ledger-type-pill {
-  display: inline-block;
-  padding: 0.05rem 0.45rem;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.ledger-type-pill--expense {
-  background: #edf2f7;
-  color: #4a5568;
-}
-
-.ledger-type-pill--income {
-  background: #c6f6d5;
-  color: #22543d;
 }
 
 .ledger-sort-btn {
@@ -480,4 +474,279 @@
     overflow-wrap: break-word;
     white-space: normal; /* Disables standard table line-freezing */
   }
+}
+/* ─────────────────────────────────────────────────────────────
+   Transactions table: cells, summary and row actions
+   ───────────────────────────────────────────────────────────── */
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ledger-table-view td { vertical-align: middle; }
+
+.ledger-row { cursor: pointer; }
+.ledger-row:focus-visible { outline: 2px solid #63b3ed; outline-offset: -2px; }
+
+.ledger-table-view td.ledger-row__select { text-align: center; cursor: pointer; }
+
+.ledger-cell-date {
+  white-space: nowrap;
+  color: #4a5568;
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger-cell-desc { min-width: 0; }
+
+.ledger-cell-desc__main {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.ledger-cell-desc__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #1a202c;
+  font-weight: 500;
+}
+
+.ledger-cell-desc__notes {
+  margin-top: 0.1rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  color: #718096;
+}
+
+.ledger-tag {
+  flex-shrink: 0;
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.ledger-tag--holiday { background: #ebf8ff; color: #2b6cb0; }
+.ledger-tag--suggested { background: #fffff0; color: #975a16; border: 1px dashed #ecc94b; }
+
+.ledger-cell-account {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #4a5568;
+}
+
+.ledger-cat {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #2d3748;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.ledger-cat--none {
+  background: #fffaf0;
+  color: #975a16;
+  box-shadow: inset 0 0 0 1px #fbd38d;
+}
+
+/* The chip in the table is a button that opens a category picker in place. */
+.ledger-cat--button {
+  border: none;
+  font: inherit;
+  font-size: inherit;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ledger-cat--button:hover:not(:disabled) { background: #e2e8f0; }
+.ledger-cat--none.ledger-cat--button:hover:not(:disabled) { background: #feebc8; }
+.ledger-cat--button:disabled { cursor: default; }
+.ledger-cat--button:focus-visible { outline: 2px solid #63b3ed; outline-offset: 1px; }
+
+.ledger-cat__caret {
+  margin-left: 0.3rem;
+  font-size: 0.7em;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.ledger-cat--button:hover .ledger-cat__caret,
+.ledger-cat--button:focus-visible .ledger-cat__caret { opacity: 0.7; }
+
+@media (hover: none) {
+  .ledger-cat__caret { opacity: 0.6; }
+}
+
+.ledger-cell-category .cat-picker { min-width: 180px; }
+
+.ledger-table-view td.ledger-cell-amount {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: #1a202c;
+}
+
+.ledger-cell-amount--income { color: #276749; font-weight: 600; }
+
+/* Row actions: shown on hover / keyboard focus where hovering is possible,
+   always visible on touch screens. */
+.ledger-row__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.ledger-row__action {
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ledger-row__action:hover { background: #edf2f7; border-color: #e2e8f0; }
+.ledger-row__action--delete:hover { background: #fff5f5; border-color: #fed7d7; }
+.ledger-row__action:focus-visible { outline: 2px solid #63b3ed; outline-offset: 1px; }
+
+@media (hover: hover) {
+  .ledger-row__actions { opacity: 0; transition: opacity 0.1s ease; }
+  .ledger-row:hover .ledger-row__actions,
+  .ledger-row:focus-within .ledger-row__actions,
+  .ledger-row--selected .ledger-row__actions { opacity: 1; }
+}
+
+.ledger-row__edit-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.ledger-row__edit-actions .button,
+.ledger-row__edit-actions .inlineButton { width: 100%; justify-content: center; }
+
+/* Totals for everything matching the filters */
+.ledger-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1.75rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #edf2f7;
+  background: #fff;
+}
+
+.ledger-summary__item { display: flex; align-items: baseline; gap: 0.5rem; }
+
+.ledger-summary__item dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #718096;
+}
+
+.ledger-summary__item dd {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #1a202c;
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger-summary__item--in dd { color: #276749; }
+
+.ledger-summary__note {
+  margin: 0 0 0 auto;
+  font-size: 0.78rem;
+  color: #718096;
+}
+
+/* Toolbar buttons beside the search */
+.ledger-toolbar__icon-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 1.05rem;
+  justify-content: center;
+}
+
+.ledger-toolbar__add { white-space: nowrap; }
+
+.ledger-toolbar__spin {
+  display: inline-block;
+  animation: ledger-spin 0.8s linear infinite;
+}
+
+@keyframes ledger-spin { to { transform: rotate(360deg); } }
+
+/* Phones: the table becomes cards (see the 768px block above). */
+@media (max-width: 768px) {
+  .ledger-summary { padding: 0.5rem 0 0.75rem; border-bottom: none; }
+  .ledger-summary__note { margin-left: 0; width: 100%; }
+  /* A compact three-line card per transaction:
+       ☐  Description ............ £12.34
+          Tue 29 Sept ......... [Category]
+          Account ................ ✏️ 🗑️          */
+  .ledger-table-view tr.ledger-row {
+    display: grid;
+    grid-template-columns: 24px auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "sel desc    desc    amount"
+      "sel date    cat     cat"
+      "sel account account actions";
+    align-items: center;
+    gap: 0.2rem 0.6rem;
+    padding: 0.7rem 0.8rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .ledger-table-view tr.ledger-row > td {
+    display: block;
+    width: auto !important;
+    padding: 0 !important;
+    border: none;
+    min-width: 0;
+  }
+
+  .ledger-table-view tr.ledger-row > td.ledger-row__select { grid-area: sel; align-self: start; padding-top: 0.15rem !important; }
+  .ledger-table-view tr.ledger-row > td.ledger-cell-desc { grid-area: desc; }
+  .ledger-table-view tr.ledger-row > td.ledger-cell-amount { grid-area: amount; font-size: 1rem; }
+  .ledger-table-view tr.ledger-row > td.ledger-cell-date { grid-area: date; font-size: 0.8rem; color: #718096; }
+  .ledger-table-view tr.ledger-row > td.ledger-cell-category { grid-area: cat; justify-self: end; font-size: 0.8rem; }
+  .ledger-table-view tr.ledger-row > td.ledger-cell-account { grid-area: account; font-size: 0.8rem; color: #718096; }
+  .ledger-table-view tr.ledger-row > td.ledger-cell-actions { grid-area: actions; justify-self: end; }
+
+  /* Undo the generic card rule that right-aligns and narrows cell contents. */
+  .ledger-table-view tr.ledger-row > td > .ledger-cell-desc__main,
+  .ledger-table-view tr.ledger-row > td > .ledger-row__actions {
+    max-width: none;
+    text-align: left;
+  }
+
+  .ledger-cell-desc__main { flex-wrap: wrap; }
+  .ledger-cell-desc__text { white-space: normal; }
 }

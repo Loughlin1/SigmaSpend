@@ -1,5 +1,5 @@
 // src/features/ledger/components/LedgerSection.jsx
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import LedgerFilters from './LedgerFilters';
 import { countActiveFilters } from '../utils/ledgerFilters';
 import ExpenseForm from './ExpenseForm';
@@ -17,22 +17,18 @@ export default function LedgerSection({
   holidays = [],
   triggerGlobalRefresh,
   createRuleFromTransaction,
-  focusRequest,
   className = '',
 }) {
 
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const sectionRef = useRef(null);
 
   // 1. Fully isolated features states
-  const { 
-    expenses, 
-    loading: expensesLoading, 
-    error: expensesError, 
-    page, 
-    limit, 
+  const {
+    expenses,
+    loading: expensesLoading,
+    error: expensesError,
+    limit,
     totalCount,
-    setPage,
     setLimit,
     fetchExpenses,
     createExpense,
@@ -40,15 +36,11 @@ export default function LedgerSection({
     deleteExpense
   } = useExpenses();
 
-  const { filters, handleFilterChange } = useExpenseFilters();
+  // Filters, sort and page come from the URL query string. Other pages "drill down"
+  // into the ledger simply by linking to /transactions?<filters>.
+  // Changing any filter also resets the page to 1.
+  const { filters, page, handleFilterChange: updateFilter, setPage } = useExpenseFilters();
   const [sidebarExpense, setSidebarExpense] = useState(null);
-
-  // Any change to the filters starts again from page 1; otherwise narrowing the results
-  // while on, say, page 5 lands on an empty page. Sort order counts too.
-  const updateFilter = useCallback((key, value) => {
-    handleFilterChange(key, value);
-    setPage(1);
-  }, [handleFilterChange, setPage]);
 
   const hasActiveFilters = countActiveFilters(filters) > 0 || Boolean(filters.q);
 
@@ -68,18 +60,13 @@ export default function LedgerSection({
     fetchExpenses(cleanParams, page, limit);
   }, [fetchExpenses, cleanParams, page, limit]);
 
-  // 4. Jump here and apply filters when requested by a sibling section (e.g. Holiday Summaries,
-  // Financial Summaries, Budget Planner "drill down" into the underlying transactions)
+  // A page number from the URL (bookmark, or after deleting rows) can point past the end:
+  // send it to the last page that exists rather than showing an empty table.
   useEffect(() => {
-    if (!focusRequest) return;
-    Object.entries(focusRequest.filters || {}).forEach(([key, value]) => {
-      updateFilter(key, value);
-    });
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setIsCollapsed(false);
-    sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusRequest]);
+    if (expensesLoading || expensesError || totalCount === 0) return;
+    const lastPage = Math.max(1, Math.ceil(totalCount / limit));
+    if (page > lastPage) setPage(lastPage);
+  }, [expensesLoading, expensesError, totalCount, limit, page, setPage]);
 
   const handleLocalRefresh = async () => {
     await fetchExpenses(cleanParams, page, limit);
@@ -87,7 +74,7 @@ export default function LedgerSection({
   };
 
   return (
-    <section ref={sectionRef} className={`sectionCard ${className}`}>
+    <section className={`sectionCard ${className}`}>
       <div className="account-list__header" onClick={() => setIsCollapsed(!isCollapsed)} style={{ cursor: 'pointer' }}>
         <h3 style={{ margin: 0 }}>Transaction Ledger</h3>
         <button className="collapse-button">{isCollapsed ? '▸' : '▾'}</button>

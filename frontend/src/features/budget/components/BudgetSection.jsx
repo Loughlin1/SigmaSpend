@@ -8,8 +8,8 @@ import BudgetPieChart from './BudgetPieChart';
 import RulesSummary from './RulesSummary';
 import { getLastMonthBounds } from '../../../utils/calendarUtils';
 
-const BudgetSection = forwardRef(({ categories = [], onCategoryUpdated, onDrillDown, className = '' }, ref) => {
-  const [isCollapsed, setIsCollapsed] = useState(true);
+const BudgetSection = forwardRef(({ categories = [], onCategoryUpdated, onDrillDown, className = '', defaultCollapsed = true }, ref) => {
+  const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
   const {
     budgets, updateBudget,
     bucketBudgets, updateBucketBudget,

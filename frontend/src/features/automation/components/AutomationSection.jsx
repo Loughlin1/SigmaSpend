@@ -3,7 +3,7 @@ import { useEffect, useImperativeHandle, forwardRef } from 'react';
 import RuleManager from './RuleManager/RuleManager';
 import useRules from '../hooks/useRules';
 
-const AutomationSection = forwardRef(({ categories, triggerGlobalRefresh }, ref) => {
+const AutomationSection = forwardRef(({ categories, triggerGlobalRefresh, defaultCollapsed = true }, ref) => {
   const {
     rules,
     pagination,
@@ -54,6 +54,7 @@ const AutomationSection = forwardRef(({ categories, triggerGlobalRefresh }, ref)
       fetchRules={fetchRules}
       loading={rulesLoading}
       error={rulesError}
+      defaultCollapsed={defaultCollapsed}
     />
   );
 });

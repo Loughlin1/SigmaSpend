@@ -159,8 +159,8 @@ function HolidayCard({ holiday, onViewTransactions }) {
   );
 }
 
-export default function HolidayAnalyticsSection({ holidays = [], loading = false, onViewTransactions }) {
-  const [isCollapsed, setIsCollapsed] = useState(true);
+export default function HolidayAnalyticsSection({ holidays = [], loading = false, onViewTransactions, defaultCollapsed = true }) {
+  const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
 
   const withExpenses = holidays.filter(h => h.expense_count > 0);
 

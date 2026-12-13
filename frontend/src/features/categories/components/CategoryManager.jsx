@@ -3,11 +3,11 @@ import { useState } from 'react';
 import '../../../styles/lists.css';
 import '../../../styles/forms.css';
 
-export default function CategoryManager({ categories = [], onCreateCategory, loading, error }) {
+export default function CategoryManager({ categories = [], onCreateCategory, loading, error, defaultCollapsed = true }) {
   const [newName, setNewName] = useState('');
   const [targetParentId, setTargetParentId] = useState(''); // Empty string means Root Category
   const [showForm, setShowForm] = useState(false);
-  const [isCollapsed, setIsCollapsed] = useState(true);
+  const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
 

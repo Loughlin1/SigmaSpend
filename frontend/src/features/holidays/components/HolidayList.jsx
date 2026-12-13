@@ -198,8 +198,8 @@ function HolidayRow({ holiday, onEdit, onDelete }) {
   );
 }
 
-export default function HolidayList({ holidays, loading, error, onCreateHoliday, onUpdateHoliday, onDeleteHoliday }) {
-  const [isCollapsed, setIsCollapsed] = useState(true);
+export default function HolidayList({ holidays, loading, error, onCreateHoliday, onUpdateHoliday, onDeleteHoliday, defaultCollapsed = true }) {
+  const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
   const [showForm, setShowForm] = useState(false);
   const [editingHoliday, setEditingHoliday] = useState(null);
 

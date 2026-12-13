@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import LedgerSection from './LedgerSection';
 import { expenseApi } from '../../../api/client';
 
@@ -18,54 +19,62 @@ const HOLIDAYS = [
 
 const EMPTY_ENVELOPE = { items: [], total_count: 0 };
 
-function baseProps(overrides = {}) {
-  return {
+function renderLedger(url = '/transactions') {
+  const props = {
     accountNameMap: {},
     categories: [],
     holidays: HOLIDAYS,
     triggerGlobalRefresh: vi.fn(),
     createRuleFromTransaction: vi.fn(),
-    focusRequest: null,
-    ...overrides,
   };
+  return render(
+    <MemoryRouter initialEntries={[url]}>
+      <LedgerSection {...props} />
+    </MemoryRouter>,
+  );
 }
+
+const lastFetch = () => expenseApi.getAll.mock.calls.at(-1)[0];
 
 describe('LedgerSection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     expenseApi.getAll.mockResolvedValue(EMPTY_ENVELOPE);
-    Element.prototype.scrollIntoView = vi.fn();
   });
 
   it('fetches expenses without a holiday filter by default', async () => {
-    render(<LedgerSection {...baseProps()} />);
+    renderLedger();
     await waitFor(() => expect(expenseApi.getAll).toHaveBeenCalled());
-    const lastCallParams = expenseApi.getAll.mock.calls.at(-1)[0];
-    expect(lastCallParams.holiday_id).toBeUndefined();
+    expect(lastFetch().holiday_id).toBeUndefined();
+    expect(lastFetch().skip).toBe(0);
   });
 
-  it('applies the holiday_id filter and scrolls into view when a focusRequest arrives', async () => {
-    const { rerender } = render(<LedgerSection {...baseProps()} />);
+  it('applies filters from the URL (e.g. a drill-down link)', async () => {
+    renderLedger('/transactions?holiday_id=1&category=Food');
     await waitFor(() => expect(expenseApi.getAll).toHaveBeenCalled());
-
-    rerender(<LedgerSection {...baseProps({ focusRequest: { filters: { holiday_id: '1' }, ts: Date.now() } })} />);
-
-    await waitFor(() => {
-      const lastCallParams = expenseApi.getAll.mock.calls.at(-1)[0];
-      expect(lastCallParams.holiday_id).toBe('1');
-    });
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    expect(lastFetch()).toMatchObject({ holiday_id: '1', category: 'Food' });
+    expect(screen.getByText('Holiday: 🇫🇷 Paris')).toBeInTheDocument();
   });
 
-  it('re-expands the section when a focusRequest arrives while collapsed', async () => {
-    const { rerender } = render(<LedgerSection {...baseProps()} />);
+  it('fetches the page given in the URL', async () => {
+    expenseApi.getAll.mockResolvedValue({ items: [], total_count: 100 });
+    renderLedger('/transactions?page=3');
     await waitFor(() => expect(expenseApi.getAll).toHaveBeenCalled());
+    expect(expenseApi.getAll.mock.calls[0][0]).toMatchObject({ page: 3, skip: 50 });
+  });
 
+  it('moves a page number past the end back to the last page', async () => {
+    expenseApi.getAll.mockResolvedValue({ items: [], total_count: 30 }); // 2 pages of 25
+    renderLedger('/transactions?page=9');
+    await waitFor(() => expect(lastFetch()).toMatchObject({ page: 2 }));
+  });
+
+  it('collapses and expands the section from its header', async () => {
+    renderLedger();
+    await waitFor(() => expect(expenseApi.getAll).toHaveBeenCalled());
     fireEvent.click(screen.getByText('Transaction Ledger'));
     expect(screen.queryByTitle('Refresh transactions')).not.toBeInTheDocument();
-
-    rerender(<LedgerSection {...baseProps({ focusRequest: { filters: { holiday_id: '1' }, ts: Date.now() } })} />);
-
-    await waitFor(() => expect(screen.getByTitle('Refresh transactions')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('Transaction Ledger'));
+    expect(screen.getByTitle('Refresh transactions')).toBeInTheDocument();
   });
 });

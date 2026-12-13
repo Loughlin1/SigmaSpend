@@ -1,0 +1,110 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import ImportStatementDialog from './ImportStatementDialog';
+import { ingestionApi } from '../api/client';
+
+vi.mock('../api/client', () => ({
+  ingestionApi: { uploadStatement: vi.fn() },
+}));
+
+const ACCOUNTS = [{ id: 7, account_name: 'Current Account', bank_name: 'Revolut' }];
+
+function renderDialog(props = {}) {
+  const onClose = vi.fn();
+  const onImported = vi.fn();
+  render(
+    <MemoryRouter>
+      <ImportStatementDialog isOpen onClose={onClose} onImported={onImported} accounts={ACCOUNTS} {...props} />
+    </MemoryRouter>,
+  );
+  return { onClose, onImported };
+}
+
+const chooseAccount = () => fireEvent.change(screen.getByRole('combobox'), { target: { value: '7' } });
+const chooseFile = () => {
+  const file = new File(['date,desc,amount'], 'statement.csv', { type: 'text/csv' });
+  fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [file] } });
+  return file;
+};
+
+describe('ImportStatementDialog', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('renders nothing when closed', () => {
+    render(<MemoryRouter><ImportStatementDialog isOpen={false} onClose={vi.fn()} /></MemoryRouter>);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('is an accessible dialog that focuses the account field', () => {
+    renderDialog();
+    expect(screen.getByRole('dialog', { name: 'Import bank statement' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox')).toHaveFocus();
+  });
+
+  it('asks for an account and a file before uploading', () => {
+    renderDialog();
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+    expect(screen.getByText('Please select an account')).toBeInTheDocument();
+    expect(screen.getByText('Please select at least one file')).toBeInTheDocument();
+    expect(ingestionApi.uploadStatement).not.toHaveBeenCalled();
+  });
+
+  it('uploads, shows the results and links to the imported transactions', async () => {
+    ingestionApi.uploadStatement.mockResolvedValueOnce({ added: 12, skipped: 3, categorized: 9, uncategorized: 3, errors: 0 });
+    const { onImported } = renderDialog();
+    chooseAccount();
+    const file = chooseFile();
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Import complete' })).toBeInTheDocument());
+    expect(ingestionApi.uploadStatement).toHaveBeenCalledWith([file], '7');
+    expect(onImported).toHaveBeenCalledOnce();
+    expect(screen.getByText(/into/)).toHaveTextContent('Imported 1 file into Current Account.');
+    expect(screen.getByText('Added').nextSibling).toHaveTextContent('12');
+
+    expect(screen.getByRole('link', { name: 'View transactions' })).toHaveAttribute('href', '/transactions?account_id=7');
+    expect(screen.getByRole('link', { name: 'Review 3 uncategorised' }))
+      .toHaveAttribute('href', '/transactions?account_id=7&category=Uncategorized');
+  });
+
+  it('hides the review link when everything was categorised', async () => {
+    ingestionApi.uploadStatement.mockResolvedValueOnce({ added: 5, skipped: 0, categorized: 5, uncategorized: 0, errors: 0 });
+    renderDialog();
+    chooseAccount();
+    chooseFile();
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+    await waitFor(() => expect(screen.getByRole('link', { name: 'View transactions' })).toBeInTheDocument());
+    expect(screen.queryByRole('link', { name: /Review/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the server error and stays open when the upload fails', async () => {
+    ingestionApi.uploadStatement.mockRejectedValueOnce({ response: { data: { detail: 'Unrecognised CSV format' } } });
+    const { onClose, onImported } = renderDialog();
+    chooseAccount();
+    chooseFile();
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Unrecognised CSV format'));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onImported).not.toHaveBeenCalled();
+  });
+
+  it('closes on Escape and from the close button', () => {
+    const { onClose } = renderDialog();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('"Import another" returns to the form', async () => {
+    ingestionApi.uploadStatement.mockResolvedValueOnce({ added: 1, skipped: 0, categorized: 1, uncategorized: 0, errors: 0 });
+    renderDialog();
+    chooseAccount();
+    chooseFile();
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Import another' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Import another' }));
+    expect(screen.getByRole('dialog', { name: 'Import bank statement' })).toBeInTheDocument();
+  });
+});

@@ -17,11 +17,12 @@ export default function RuleManager({
   onUpdateRule,
   onDeleteRule, 
   fetchRules, 
-  loading, 
-  error 
+  loading,
+  error,
+  defaultCollapsed = true,
 }) {
   const [showForm, setShowForm] = useState(false);
-  const [isCollapsed, setIsCollapsed] = useState(true);
+  const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
   const [searchQuery, setSearchQuery] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [deleteTargetId, setDeleteTargetId] = useState(null);

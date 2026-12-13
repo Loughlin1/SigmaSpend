@@ -376,7 +376,7 @@ export default function LedgerTable({
                         )}
                       </div>
                     ) : (
-                      <div style={{ fontSize: '0.85rem' }}>Upload a statement above, or add a transaction manually to get started.</div>
+                      <div style={{ fontSize: '0.85rem' }}>Use “Import statement” in the sidebar, or add a transaction manually with “+”, to get started.</div>
                     )}
                   </>
                 )}

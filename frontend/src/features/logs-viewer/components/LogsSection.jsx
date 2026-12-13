@@ -5,8 +5,8 @@ import LogTable from './LogTable';
 import LogDetailSidebar from './LogDetailSidebar';
 import '../../../styles/lists.css';
 
-export default function LogsSection({ className = '' }) {
-  const [isCollapsed, setIsCollapsed] = useState(true);
+export default function LogsSection({ className = '', defaultCollapsed = true }) {
+  const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
   const [selectedEntry, setSelectedEntry] = useState(null);
 
   const {

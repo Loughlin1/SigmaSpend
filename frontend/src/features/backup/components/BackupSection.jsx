@@ -1,12 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { backupApi } from '../../../api/client';
 
-export default function BackupSection() {
+export default function BackupSection({ defaultCollapsed = true }) {
   const [backups, setBackups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [triggering, setTriggering] = useState(false);
   const [message, setMessage] = useState(null);
-  const [isCollapsed, setIsCollapsed] = useState(true);
+  const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
 
   const load = useCallback(() => {
     setLoading(true);

@@ -37,9 +37,7 @@ body {
 
 /* Fluid Shell Container Overrides Hard Pixel Limits */
 #root {
-  width: 100%;
-  max-width: 1200px; /* Fluid maximum bound limits */
-  margin: 0 auto;
+  width: 100%; /* full width: the app shell owns the layout; .page limits content width */
   min-height: 100svh;
   display: flex;
   flex-direction: column;

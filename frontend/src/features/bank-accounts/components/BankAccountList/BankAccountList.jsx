@@ -6,9 +6,9 @@ import AccountRowEdit from './AccountRowEdit';
 
 import '../../../../styles/lists.css';
 
-export default function BankAccountList({ accounts = [], loading, error, onAccountUpdated, onAccountCreated }) {
+export default function BankAccountList({ accounts = [], loading, error, onAccountUpdated, onAccountCreated, defaultCollapsed = true }) {
   const [editingAccountId, setEditingAccountId] = useState(null);
-  const [isCollapsed, setIsCollapsed] = useState(true);
+  const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
   const [showAccountForm, setShowAccountForm] = useState(false); // Fully isolated local state!
 
   return (

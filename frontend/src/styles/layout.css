@@ -1,0 +1,239 @@
+/* src/styles/layout.css — app shell: sidebar navigation + page area */
+
+.app-shell {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.app-sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 1.25rem 0.85rem;
+  background: #1a202c;
+  color: #e2e8f0;
+  box-sizing: border-box;
+}
+
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0 0.4rem;
+  color: #fff;
+  text-decoration: none;
+}
+
+.app-brand__logo {
+  border-radius: 8px;
+  background: #fff;
+}
+
+.app-brand__name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+.app-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.app-import-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #fff;
+  background: #3182ce;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.app-import-btn:hover {
+  background: #2b6cb0;
+}
+
+.app-import-btn:focus-visible {
+  outline: 2px solid #90cdf4;
+  outline-offset: 2px;
+}
+
+.app-nav__link {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  color: #cbd5e0;
+  text-decoration: none;
+  font-size: 0.92rem;
+  font-weight: 500;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.app-nav__link:hover {
+  background: #2d3748;
+  color: #fff;
+}
+
+.app-nav__link:focus-visible {
+  outline: 2px solid #63b3ed;
+  outline-offset: 1px;
+}
+
+.app-nav__link--active,
+.app-nav__link--active:hover {
+  background: #2b6cb0;
+  color: #fff;
+}
+
+.app-nav__icon {
+  width: 1.25rem;
+  text-align: center;
+}
+
+.app-sidebar__tagline {
+  margin: auto 0 0;
+  padding: 0 0.4rem;
+  font-size: 0.75rem;
+  color: #718096;
+}
+
+.app-main {
+  min-width: 0;
+}
+
+/* Content column: comfortable reading width on very wide screens */
+.app-main .page {
+  max-width: 1280px;
+}
+
+/* Page header (title + description + optional actions) */
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 0.25rem 0 1.25rem;
+}
+
+.page-header__title {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: #1a202c;
+}
+
+.page-header__description {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+  color: #718096;
+}
+
+.page-header__actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+/* Settings tabs */
+.settings-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid #e2e8f0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.settings-tabs__tab {
+  padding: 0.55rem 0.9rem;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: #4a5568;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.settings-tabs__tab:hover {
+  color: #2b6cb0;
+}
+
+.settings-tabs__tab:focus-visible {
+  outline: 2px solid #63b3ed;
+  outline-offset: -2px;
+}
+
+.settings-tabs__tab--active,
+.settings-tabs__tab--active:hover {
+  color: #2b6cb0;
+  border-bottom-color: #3182ce;
+  font-weight: 600;
+}
+
+/* Narrow screens: the sidebar becomes a top bar with a scrollable row of links */
+@media (max-width: 900px) {
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr); /* plain 1fr would let wide tables stretch the page */
+  }
+
+  .app-sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .app-brand__name,
+  .app-sidebar__tagline,
+  .app-import-btn__label {
+    display: none;
+  }
+
+  /* Icon-only import button, kept at the right of the top bar */
+  .app-import-btn {
+    order: 3;
+    width: auto;
+    flex-shrink: 0;
+    padding: 0.4rem 0.6rem;
+  }
+
+  .app-brand__logo {
+    width: 30px;
+    height: 30px;
+  }
+
+  .app-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 0.25rem;
+    scrollbar-width: none;
+  }
+
+  .app-nav__link {
+    white-space: nowrap;
+    padding: 0.4rem 0.65rem;
+    font-size: 0.85rem;
+  }
+}

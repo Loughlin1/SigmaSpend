@@ -8,13 +8,15 @@ A modern local personal finance tracker.
 
 ## Features
 
-- **Transaction Ledger** — import CSV/PDF bank statements, manually add transactions, bulk categorise, bulk delete, bulk export to CSV
-- **Automation Rules** — keyword-based rules that auto-categorise transactions on import; re-run rules on existing data
+- **Overview** — the month at a glance: spent, income, net and uncategorised count, a 12-month spending chart, where the money went, budgets and the latest transactions; every figure links through to the matching transactions
+- **Import** — import CSV/PDF bank statements from any page via the sidebar's *Import statement* button
+- **Transactions** — search (press `/`), filter and sort, with filters kept in the URL so views can be bookmarked and shared; money in / out / net totals for everything matching the filters; change a category straight from its chip (with Undo); bulk categorise, delete, export to CSV, re-run rules or assign a holiday
+- **Transaction panel** — open any transaction to view, edit or add it in one side panel: step through the page with ←/→, assign a holiday (with a suggestion when the date falls within a trip), and see *More like this* — the newest similar transactions, the last 12 months' total and monthly average
+- **Automation Rules** — keyword rules that auto-categorise transactions on import. Make one from the transaction panel with a suggested, editable keyword and a live preview of what it would match, optionally filing the matching uncategorised transactions straight away; re-running rules only fills in uncategorised transactions
 - **Budget Planner** — set monthly budgets per category; view actuals vs limits across month, year, and custom date ranges grouped by Needs / Wants / Savings buckets
-- **Analytics** — income vs expense summaries by month or year with category breakdowns
-- **Holidays & Trips** — create holiday records, assign expenses to trips, view per-holiday spend breakdowns with category pie charts; ledger highlights expenses that fall within a holiday's date range
-- **Expense Detail Sidebar** — click any transaction description to open a detail panel; assign a holiday directly from the sidebar
-- **Database Backups** — automatic daily SQLite backups via APScheduler; manual trigger from the UI; keeps last 30 copies
+- **Holidays & Trips** — create holiday records, assign expenses to trips, view per-holiday spend breakdowns with category pie charts
+- **Settings** — accounts, categories, rules, backups and logs in one tabbed page
+- **Database Backups** — automatic daily SQLite backups via APScheduler; manual trigger from Settings → Backup; keeps last 30 copies
 - **Logs Viewer** — structured log browser with level and module filters
 
 
@@ -24,18 +26,23 @@ A modern local personal finance tracker.
 *Data shown in these screenshots is fictional and for illustrative purposes only.*
 
 <p>
-  <img src="docs/screenshots/00-import.png" width="49%" alt="Import Bank Statement" />
-  <img src="docs/screenshots/01-analytics.png" width="49%" alt="Financial Summaries" />
+  <img src="docs/screenshots/01-overview.png" width="49%" alt="Overview: the month's spending, income and net, a 12-month spending chart and where the money went" />
+  <img src="docs/screenshots/04-ledger.png" width="49%" alt="Transactions: search, filters, money in and out totals and the transaction table" />
 </p>
 
 <p>
-  <img src="docs/screenshots/02-budget-planner.png" width="49%" alt="Budget Planner" />
-  <img src="docs/screenshots/03-holiday-analytics.png" width="49%" alt="Holiday Analytics" />
+  <img src="docs/screenshots/05-transaction-panel.png" width="49%" alt="Transaction panel: a coffee purchase with its details and More like Starbucks, showing the 12-month total and recent visits" />
+  <img src="docs/screenshots/06-rule-builder.png" width="49%" alt="Editing a transaction and making a rule, with a live preview of the transactions the keyword matches" />
 </p>
 
 <p>
-  <img src="docs/screenshots/04-ledger.png" width="49%" alt="Transaction Ledger" />
-  <img src="docs/screenshots/05-expense-sidebar.png" width="49%" alt="Expense Detail Sidebar" />
+  <img src="docs/screenshots/02-budget-planner.png" width="49%" alt="Budget planner: Needs, Wants and Savings targets against September's spending" />
+  <img src="docs/screenshots/03-holiday-analytics.png" width="49%" alt="Holidays: spending per trip with category pie charts" />
+</p>
+
+<p>
+  <img src="docs/screenshots/00-import.png" width="49%" alt="Import bank statement dialog" />
+  <img src="docs/screenshots/07-settings-rules.png" width="49%" alt="Settings: the automation rules tab" />
 </p>
 
 ---
@@ -65,16 +72,19 @@ sigmaspend/
 ├── frontend/                         # React (Vite) application
 │   └── src/
 │       ├── api/                      # Centralised Axios API client
-│       ├── components/               # Shared UI components (modals, upload)
+│       ├── app/                      # Routes, layout (sidebar), shared app data
+│       ├── pages/                    # Overview, Transactions, Budget, Holidays, Settings
+│       ├── components/               # Shared UI components (modals, category picker, toasts)
 │       ├── features/
 │       │   ├── analytics/            # Charts and summary views
+│       │   ├── dashboard/            # Overview dashboard cards and charts
 │       │   ├── automation/           # Category rule management
 │       │   ├── backup/               # Database backup UI
 │       │   ├── bank-accounts/        # Account creation and management
 │       │   ├── budget/               # Budget planner (month / year / months views)
 │       │   ├── categories/           # Category manager
 │       │   ├── holidays/             # Holiday CRUD, analytics, and pie charts
-│       │   ├── ledger/               # Transaction ledger, filters, bulk actions, sidebar
+│       │   ├── ledger/               # Transactions table, filters, bulk actions, transaction panel, rule builder
 │       │   └── logs-viewer/          # Structured log browser
 │       ├── styles/                   # Global CSS
 │       └── utils/                    # Date formatters, category helpers
@@ -222,7 +232,7 @@ All endpoints are prefixed with `/api/v1`.
 ### Expenses — `/expenses`
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/expenses/` | Paginated + filtered list |
+| `GET` | `/expenses/` | Paginated + filtered list, with `total_income` / `total_expenses` across all matching rows |
 | `POST` | `/expenses/` | Create manual transaction |
 | `PUT` | `/expenses/{id}` | Update transaction |
 | `DELETE` | `/expenses/{id}` | Delete transaction |
@@ -267,7 +277,8 @@ All endpoints are prefixed with `/api/v1`.
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/rules/` | List rules (paginated) |
-| `POST` | `/rules/` | Create rule |
+| `GET` | `/rules/preview?keyword=…&match_field=description` | What a rule would match before it's created: counts by category, a duplicate flag and examples |
+| `POST` | `/rules/` | Create rule; `apply_to_uncategorised: true` also files matching uncategorised transactions (reported as `applied_count`) |
 | `DELETE` | `/rules/{id}` | Delete rule |
 
 ### Income — `/income`
@@ -357,7 +368,7 @@ Backups run automatically every day at **02:00** while the server is running, us
 
 Backups are stored alongside the database file in a `backups/` subdirectory.
 
-A manual backup can be triggered from the **Configuration → Database Backups** panel in the UI, or via:
+A manual backup can be triggered from **Settings → Backup** in the UI, or via:
 ```bash
 curl -X POST http://localhost:8100/api/v1/backup/trigger
 ```
@@ -366,7 +377,7 @@ curl -X POST http://localhost:8100/api/v1/backup/trigger
 
 ## Testing
 
-### Backend (pytest) — 195 tests
+### Backend (pytest) — 255 tests
 
 ```bash
 cd backend
@@ -386,13 +397,13 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_backup.py` | Backup endpoints |
 | `test_backup_service.py` | `run_backup()`, `list_backups()`, pruning |
 | `test_logs.py` | Log filtering |
-| `test_rules.py` | Rule CRUD |
+| `test_rules.py` | Rule CRUD, match preview, filing uncategorised matches |
 | `test_upload.py` | CSV/PDF statement upload |
 | `test_analytics.py` | Aggregation queries |
 | `test_expense_service.py` | Core business logic |
 | `test_utilities.py` | Date parsing |
 
-### Frontend (Vitest + React Testing Library) — 225 tests
+### Frontend (Vitest + React Testing Library) — 374 tests
 
 ```bash
 cd frontend
@@ -401,9 +412,9 @@ npm run test:watch   # watch mode
 npm run test:coverage
 ```
 
-Hooks tested: `useExpenses`, `useExpenseAnalytics`, `useRules`, `useAccounts`, `useBanks`, `useBudget`, `useCategories`, `useHolidays`, `useExpenseFilters`, `useExpenseForm`, `useLogs`
+Hooks tested: `useExpenses`, `useExpenseAnalytics`, `useRules`, `useAccounts`, `useBanks`, `useBudget`, `useCategories`, `useHolidays`, `useExpenseFilters`, `useLogs`
 
-Components tested: `BulkActionsPanel`, `ConfirmationModal`, `ExpenseDetailSidebar`, `ExpenseForm`, `LedgerFilters`, `HolidayList`, `HolidayAnalyticsSection`, `BackupSection`
+Components tested: `TransactionPanel`, `SimilarTransactions`, `LedgerSection`, `LedgerTable`, `LedgerRowRead`, `LedgerFilters`, `BulkActionsPanel`, `CategoryPicker`, `ConfirmationModal`, `ImportStatementDialog`, `Dashboard`, `HolidayList`, `HolidayAnalyticsSection`, `BackupSection`, plus the app routes
 
 ---
 

@@ -1,5 +1,6 @@
 // src/features/automation/components/RuleRowEdit.jsx
 import { useState } from 'react';
+import CategoryPicker from '../../../../components/ui/CategoryPicker/CategoryPicker';
 
 export default function RuleRowEdit({ rule, categories, onSave, onCancel }) {
   const [keyword, setKeyword] = useState(rule.keyword || '');
@@ -53,22 +54,17 @@ export default function RuleRowEdit({ rule, categories, onSave, onCancel }) {
         </select>
       </td>
       <td style={{ verticalAlign: 'middle' }}>
-        <select 
-          value={categoryId} 
-          onChange={(e) => setCategoryId(e.target.value)}
+        <CategoryPicker
+          compact
+          value={categoryId}
+          onChange={setCategoryId}
+          categories={categories}
           disabled={saving}
-          className="form-inline-input"
-          style={{ width: '100%', padding: '0.35rem', fontSize: '0.85rem', margin: 0 }}
-        >
-          {categories.map(cat => (
-            <optgroup key={cat.id} label={`${cat.icon || '📁'} ${cat.name}`}>
-              <option value={cat.id}>{cat.name} (General)</option>
-              {cat.subcategories?.map(sub => (
-                <option key={sub.id} value={sub.id}>{sub.name}</option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+          uncategorizedValue={null}
+          parentTag="General"
+          placeholder="-- Choose Target --"
+          ariaLabel="Target Destination Category"
+        />
       </td>
       <td style={{ textAlign: 'center', verticalAlign: 'middle' }}>
         <div style={{ display: 'flex', gap: '0.35rem', justifyContent: 'center', alignItems: 'center' }}>

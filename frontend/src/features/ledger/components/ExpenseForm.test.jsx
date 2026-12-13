@@ -67,6 +67,7 @@ describe('ExpenseForm', () => {
 
   it('renders category options including subcategories', () => {
     render(<ExpenseForm {...baseProps} />);
+    fireEvent.focus(screen.getByRole('combobox', { name: 'Category' }));
     expect(screen.getByRole('option', { name: /Food/i })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: /Groceries/i })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: /Transport/i })).toBeInTheDocument();

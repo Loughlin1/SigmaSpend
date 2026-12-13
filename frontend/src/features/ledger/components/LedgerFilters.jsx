@@ -1,5 +1,6 @@
 // src/components/LedgerFilters.jsx
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
+import CategoryPicker from '../../../components/ui/CategoryPicker/CategoryPicker';
 import '../../../styles/filters.css';
 
 const INITIAL_FILTERS_DEFAULTS = {
@@ -19,103 +20,6 @@ function countActiveFilters(filters) {
     const current = filters[key];
     return current !== undefined && String(current) !== String(defaultVal) && current !== '';
   }).length;
-}
-
-function CategoryCombobox({ value, onChange, categories }) {
-  // value is a comma-separated string of selected category values
-  const selected = value ? value.split(',').filter(Boolean) : [];
-  const [inputVal, setInputVal] = useState('');
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-
-  const allOptions = [
-    { label: '❓ Uncategorized', value: 'Uncategorized' },
-    ...categories.flatMap(cat => {
-      const hasSubs = cat.subcategories?.length > 0;
-      const icon = cat.icon || '📁';
-      if (hasSubs) {
-        return [
-          { label: `${icon} ${cat.name} (All)`, value: cat.name, isParent: true },
-          { label: `${icon} ${cat.name} (Direct)`, value: `${cat.name}::direct`, isParent: true },
-          ...cat.subcategories.map(sub => ({ label: `  ${icon} ${sub.name}`, value: sub.name })),
-        ];
-      }
-      return [{ label: `${icon} ${cat.name}`, value: cat.name, isParent: true }];
-    }),
-  ];
-
-  const filtered = (inputVal
-    ? allOptions.filter(o => o.label.toLowerCase().includes(inputVal.toLowerCase()))
-    : allOptions
-  ).filter(o => !selected.includes(o.value));
-
-  useEffect(() => {
-    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
-
-  const toggle = (optValue) => {
-    const next = selected.includes(optValue)
-      ? selected.filter(v => v !== optValue)
-      : [...selected, optValue];
-    onChange(next.join(','));
-    setInputVal('');
-  };
-
-  const remove = (optValue) => {
-    onChange(selected.filter(v => v !== optValue).join(','));
-  };
-
-  const labelFor = (val) => allOptions.find(o => o.value === val)?.label.trim() || val;
-
-  return (
-    <div ref={ref} style={{ position: 'relative' }}>
-      {/* Chips + input */}
-      <div
-        className="ledger-filters__select"
-        onClick={() => setOpen(true)}
-        style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', alignItems: 'center', cursor: 'text', minHeight: '2rem', height: 'auto', padding: '0.25rem 0.5rem' }}
-      >
-        {selected.map(val => (
-          <span key={val} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', background: '#ebf8ff', border: '1px solid #bee3f8', borderRadius: '4px', padding: '0.1rem 0.4rem', fontSize: '0.78rem', color: '#2b6cb0', whiteSpace: 'nowrap' }}>
-            {labelFor(val)}
-            <button type="button" onMouseDown={e => { e.stopPropagation(); remove(val); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#2b6cb0', padding: 0, lineHeight: 1, fontSize: '0.85rem' }}>×</button>
-          </span>
-        ))}
-        <input
-          type="text"
-          value={inputVal}
-          onChange={e => { setInputVal(e.target.value); setOpen(true); }}
-          onFocus={() => setOpen(true)}
-          placeholder={selected.length === 0 ? 'All Categories' : ''}
-          style={{ border: 'none', outline: 'none', flex: 1, minWidth: '80px', fontSize: '0.85rem', background: 'transparent', padding: 0 }}
-        />
-      </div>
-
-      {/* Dropdown */}
-      {open && filtered.length > 0 && (
-        <ul style={{
-          position: 'absolute', zIndex: 100, top: '100%', left: 0, right: 0,
-          background: '#fff', border: '1px solid #cbd5e0', borderRadius: '6px',
-          margin: '2px 0 0', padding: 0, listStyle: 'none',
-          maxHeight: '220px', overflowY: 'auto', boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-        }}>
-          {filtered.map(opt => (
-            <li
-              key={opt.value}
-              onMouseDown={e => { e.preventDefault(); toggle(opt.value); }}
-              style={{ padding: '0.45rem 0.75rem', cursor: 'pointer', fontSize: '0.85rem', fontWeight: opt.isParent ? 600 : 400, color: '#2d3748', whiteSpace: 'nowrap' }}
-              onMouseEnter={e => e.currentTarget.style.background = '#ebf8ff'}
-              onMouseLeave={e => e.currentTarget.style.background = ''}
-            >
-              {opt.label}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
 }
 
 export default function LedgerFilters({ filters, onFilterChange, accountNameMap, categories = [], holidays = [] }) {
@@ -218,11 +122,17 @@ export default function LedgerFilters({ filters, onFilterChange, accountNameMap,
           </div>
 
           <div className="ledger-filters__field">
-            <label className="ledger-filters__label">Category</label>
-            <CategoryCombobox
+            <label className="ledger-filters__label" htmlFor="filter_category">Category</label>
+            <CategoryPicker
+              id="filter_category"
+              multiple
               value={filters.category}
               onChange={(val) => onFilterChange('category', val)}
               categories={categories}
+              valueType="name"
+              includeDirect
+              uncategorizedValue="Uncategorized"
+              placeholder="All Categories"
             />
           </div>
 

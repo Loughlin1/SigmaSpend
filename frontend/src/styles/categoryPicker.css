@@ -1,0 +1,237 @@
+/* src/styles/categoryPicker.css — shared searchable category picker */
+
+.cat-picker {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+/* ── Single-select input ─────────────────────────────────────────── */
+.cat-picker__single {
+  position: relative;
+}
+
+.cat-picker__input {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0.45rem 1.75rem 0.45rem 0.6rem;
+  font-size: 0.9rem;
+  border: 1px solid #cbd5e0;
+  border-radius: 6px;
+  background: #fff;
+  color: #2d3748;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.cat-picker__input:focus {
+  outline: none;
+  border-color: #4299e1;
+  box-shadow: 0 0 0 1px #4299e1;
+  cursor: text;
+}
+
+.cat-picker__input:disabled {
+  background: #f7fafc;
+  color: #a0aec0;
+  cursor: not-allowed;
+}
+
+.cat-picker__caret {
+  position: absolute;
+  right: 0.6rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.75rem;
+  color: #718096;
+  pointer-events: none;
+}
+
+.cat-picker--compact .cat-picker__input {
+  padding: 0.35rem 1.5rem 0.35rem 0.45rem;
+  font-size: 0.85rem;
+}
+
+/* ── Multi-select control with chips ─────────────────────────────── */
+.cat-picker__control {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid #cbd5e0;
+  border-radius: 6px;
+  background: #fff;
+  cursor: text;
+}
+
+.cat-picker__control:focus-within {
+  border-color: #4299e1;
+  box-shadow: 0 0 0 1px #4299e1;
+}
+
+.cat-picker__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 100%;
+  padding: 0.15rem 0.45rem;
+  background: #ebf8ff;
+  border: 1px solid #bee3f8;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  color: #2b6cb0;
+  white-space: nowrap;
+}
+
+.cat-picker__chip-remove {
+  background: none;
+  border: none;
+  padding: 0 0 0 0.1rem;
+  line-height: 1;
+  font-size: 0.95rem;
+  color: #2b6cb0;
+  cursor: pointer;
+}
+
+.cat-picker__chip-input {
+  flex: 1;
+  min-width: 90px;
+  border: none;
+  outline: none;
+  padding: 0.15rem 0;
+  font-size: 0.9rem;
+  background: transparent;
+  color: #2d3748;
+}
+
+/* ── Dropdown menu ───────────────────────────────────────────────── */
+.cat-picker__menu {
+  position: absolute;
+  z-index: 1000;
+  top: calc(100% + 4px);
+  left: 0;
+  /* Never narrower than the control, but wide enough to read every option. */
+  min-width: max(100%, 280px);
+  width: max-content;
+  max-width: min(420px, calc(100vw - 16px));
+  max-height: min(360px, 60vh);
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.25rem 0;
+  list-style: none;
+  background: #fff;
+  border: 1px solid #cbd5e0;
+  border-radius: 8px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
+  text-align: left;
+}
+
+.cat-picker__menu--right {
+  left: auto;
+  right: 0;
+}
+
+.cat-picker__group + .cat-picker__group {
+  border-top: 1px solid #edf2f7;
+  margin-top: 0.2rem;
+  padding-top: 0.2rem;
+}
+
+.cat-picker__group-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cat-picker__option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.85rem;
+  font-size: 0.92rem;
+  line-height: 1.3;
+  color: #2d3748;
+  cursor: pointer;
+}
+
+.cat-picker__option--parent,
+.cat-picker__option--special {
+  font-weight: 600;
+}
+
+.cat-picker__option--direct {
+  font-weight: 500;
+  color: #4a5568;
+}
+
+.cat-picker__option--sub {
+  padding-left: 2rem;
+}
+
+/* Sibling subcategories shown because a related option matched */
+.cat-picker__option--related {
+  color: #718096;
+}
+
+.cat-picker__option--active {
+  background: #ebf8ff;
+}
+
+.cat-picker__option--selected {
+  color: #2b6cb0;
+}
+
+.cat-picker__icon {
+  flex: none;
+  width: 1.25rem;
+  text-align: center;
+}
+
+.cat-picker__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cat-picker__mark {
+  background: #fefcbf;
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+.cat-picker__tag {
+  flex: none;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #718096;
+  background: #edf2f7;
+  border-radius: 999px;
+  padding: 0.05rem 0.45rem;
+}
+
+.cat-picker__check {
+  flex: none;
+  font-weight: 700;
+  color: #3182ce;
+}
+
+.cat-picker__related-label {
+  padding: 0.35rem 0.85rem 0.15rem 2rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #a0aec0;
+}
+
+.cat-picker__empty {
+  padding: 0.6rem 0.85rem;
+  font-size: 0.9rem;
+  color: #a0aec0;
+}

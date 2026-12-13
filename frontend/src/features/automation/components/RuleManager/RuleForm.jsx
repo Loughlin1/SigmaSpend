@@ -1,5 +1,6 @@
 // src/features/automation/components/RuleForm.jsx
 import { useState } from 'react';
+import CategoryPicker from '../../../../components/ui/CategoryPicker/CategoryPicker';
 
 export default function RuleForm({ categories, onCreateRule, onCancel }) {
   const [keyword, setKeyword] = useState('');
@@ -64,23 +65,17 @@ export default function RuleForm({ categories, onCreateRule, onCancel }) {
         
         <label className="form-field-wrapper">
           Target Destination Category
-          <select 
-            value={categoryId} 
-            onChange={(e) => setCategoryId(e.target.value)}
-            required
+          <CategoryPicker
+            value={categoryId}
+            onChange={setCategoryId}
+            categories={categories}
             disabled={saving}
-            className="form-inline-input"
-          >
-            <option value="" disabled>-- Choose Target --</option>
-            {categories.map(cat => (
-              <optgroup key={cat.id} label={`${cat.icon || '📁'} ${cat.name}`}>
-                <option value={cat.id}>{cat.name} (General)</option>
-                {cat.subcategories?.map(sub => (
-                  <option key={sub.id} value={sub.id}>{sub.name}</option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
+            uncategorizedValue={null}
+            parentTag="General"
+            placeholder="-- Choose Target --"
+            ariaLabel="Target Destination Category"
+            style={{ marginTop: '0.25rem' }}
+          />
         </label>
 
         <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'center', gap: '0.5rem', width: '100%', marginTop: '1rem' }}>

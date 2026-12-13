@@ -1,5 +1,6 @@
 // src/features/legdger/components/ExpenseForm.jsx
 import { useState, useEffect } from 'react';
+import CategoryPicker from '../../../components/ui/CategoryPicker/CategoryPicker';
 
 export default function ExpenseForm({ 
   categories = [], 
@@ -71,21 +72,14 @@ export default function ExpenseForm({
           className='form-inline-input'
         />
 
-        <select 
-          value={formData.category} 
-          onChange={e => setFormData({ ...formData, category: e.target.value })}
-          className='form-inline-input'
-        >
-          <option value="Uncategorized">❓ Uncategorized</option>
-          {categories.map(cat => (
-            <optgroup key={cat.id} label={`${cat.icon || '📁'} ${cat.name}`}>
-              <option value={cat.name}>{cat.icon || '📁'} {cat.name} (All)</option>
-              {cat.subcategories?.map(sub => (
-                <option key={sub.id} value={sub.name}>🔹 {sub.name}</option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+        <CategoryPicker
+          value={formData.category}
+          onChange={val => setFormData({ ...formData, category: val })}
+          categories={categories}
+          valueType="name"
+          uncategorizedValue="Uncategorized"
+          style={{ marginTop: '0.25rem' }}
+        />
 
         <select
           value={formData.account_id}

@@ -1,6 +1,6 @@
 // src/features/ledger/components/LedgerTable/LedgerRowEdit.jsx
 import { useState } from 'react';
-import CategorySearchSelect from '../CategorySearchSelect';
+import CategoryPicker from '../../../../components/ui/CategoryPicker/CategoryPicker';
 
 export default function LedgerRowEdit({ 
   expense, 
@@ -81,7 +81,8 @@ export default function LedgerRowEdit({
         </select>
       </td>
       <td style={{ verticalAlign: 'top' }}>
-        <CategorySearchSelect
+        <CategoryPicker
+          compact
           value={editFormData.category_id}
           onChange={val => setEditFormData({ ...editFormData, category_id: val })}
           categories={categories}

@@ -1,6 +1,6 @@
 // src/features/ledger/components/LedgerTable/BulkActionsPanel.jsx
 import { useState } from 'react';
-import CategorySearchSelect from '../CategorySearchSelect';
+import CategoryPicker from '../../../../components/ui/CategoryPicker/CategoryPicker';
 
 const ACTION_CATEGORIZE = 'categorize';
 const ACTION_DELETE     = 'delete';
@@ -38,12 +38,13 @@ export default function BulkActionsPanel({
       case ACTION_CATEGORIZE:
         return (
           <>
-            <CategorySearchSelect
+            <CategoryPicker
+              compact
               value={bulkCategory}
               onChange={setBulkCategory}
               categories={categories}
               disabled={bulkUpdating}
-              style={{ width: '200px' }}
+              style={{ width: '240px' }}
             />
             <button
               onClick={onBulkCategorize}

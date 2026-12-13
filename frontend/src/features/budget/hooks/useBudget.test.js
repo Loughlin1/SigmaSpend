@@ -143,7 +143,7 @@ describe('useBudget', () => {
     // The hook auto-fetches on mount (first call returns []), then we call again
     expenseApi.getSummary
       .mockResolvedValueOnce([])  // mount auto-fetch
-      .mockResolvedValueOnce([{ type: 'category', category_name: 'Food', net: '-200' }]);
+      .mockResolvedValueOnce([{ type: 'category', category_name: 'Food', total_income: 0, total_expenses: 200, net: -200 }]);
 
     const { result } = renderHook(() => useBudget());
     await waitFor(() => expect(result.current.loading).toBe(false));
@@ -153,5 +153,34 @@ describe('useBudget', () => {
     });
 
     expect(result.current.actuals['Food']).toBe(200);
+  });
+
+  it('counts money out as spending, so income never shows as negative spend', async () => {
+    expenseApi.getSummary
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        { type: 'category', category_name: 'Income', total_income: 4715, total_expenses: 0, net: 4715 },
+        { type: 'subcategory', category_name: 'Emergency Fund', total_income: 500, total_expenses: 500, net: 0 },
+        { type: 'category', category_name: 'Groceries', total_income: 10, total_expenses: 174, net: -164 },
+      ]);
+    const { result } = renderHook(() => useBudget());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => { await result.current.fetchActuals(); });
+
+    expect(result.current.actuals.Income).toBe(0);
+    expect(result.current.subActuals['Emergency Fund']).toBe(500);
+    expect(result.current.actuals.Groceries).toBe(174);
+  });
+
+  it('counts money out per month for the year and range views', async () => {
+    expenseApi.getSummary.mockResolvedValue([
+      { type: 'category', category_name: 'Income', period: '2026-09', total_income: 4715, total_expenses: 0, net: 4715 },
+      { type: 'subcategory', category_name: 'Coffee', period: '2026-09', total_income: 0, total_expenses: 44, net: -44 },
+    ]);
+    const { result } = renderHook(() => useBudget());
+    let maps;
+    await act(async () => { maps = await result.current.fetchYearActuals(2026); });
+    expect(maps.catMap.Income['2026-09']).toBe(0);
+    expect(maps.subMap.Coffee['2026-09']).toBe(44);
   });
 });

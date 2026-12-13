@@ -3,6 +3,12 @@ import { useState, useCallback, useEffect } from 'react';
 import { expenseApi, budgetApi, bucketBudgetApi, incomeApi, categoryApi } from '../../../api/client';
 import { getLastMonthBounds } from '../../../utils/calendarUtils';
 
+// What a summary row counts as spending: its money out. Using net (in − out) made
+// categories that hold income, such as a salary, show as negative spending, and let a
+// transfer into a savings account cancel out the transfer that funded it. The Overview
+// counts spending the same way, so the two pages agree.
+export const spentFrom = (row) => parseFloat(row.total_expenses || 0);
+
 export default function useBudget() {
   const [budgets, setBudgets] = useState({});
   const [bucketBudgets, setBucketBudgets] = useState({});
@@ -103,7 +109,7 @@ export default function useBudget() {
       const type = String(row.type).toLowerCase();
       const name = row.category_name || 'Uncategorized';
       const period = row.period; // "YYYY-MM"
-      const spent = -parseFloat(row.net || 0);
+      const spent = spentFrom(row);
       if (type === 'category') {
         if (!catMap[name]) catMap[name] = {};
         catMap[name][period] = (catMap[name][period] || 0) + spent;
@@ -136,7 +142,7 @@ export default function useBudget() {
       (data || []).forEach(row => {
         const type = String(row.type).toLowerCase();
         const name = row.category_name || 'Uncategorized';
-        const spent = -parseFloat(row.net || 0);
+        const spent = spentFrom(row);
         if (type === 'category') {
           map[name] = (map[name] || 0) + spent;
         } else if (type === 'subcategory') {

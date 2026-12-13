@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import LedgerFilters from './LedgerFilters';
+import { getDatePresets } from '../utils/ledgerFilters';
 
 // filters.css import would fail in jsdom — stub it
 vi.mock('../../../styles/filters.css', () => ({}));
@@ -64,17 +65,81 @@ describe('LedgerFilters', () => {
     expect(screen.getByText('2')).toBeInTheDocument();
   });
 
-  it('shows Clear button when there are active filters', () => {
+  it('shows Clear all button when there are active filters', () => {
     const filtersWithActive = { ...DEFAULT_FILTERS, start_date: '2024-01-01' };
     render(<LedgerFilters filters={filtersWithActive} onFilterChange={onFilterChange} accountNameMap={{}} categories={[]} />);
-    expect(screen.getByRole('button', { name: 'Clear' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Clear all' })).toBeInTheDocument();
   });
 
-  it('calls onFilterChange with reset when Clear is clicked', () => {
+  it('calls onFilterChange with reset when Clear all is clicked', () => {
     const filtersWithActive = { ...DEFAULT_FILTERS, start_date: '2024-01-01' };
     render(<LedgerFilters filters={filtersWithActive} onFilterChange={onFilterChange} accountNameMap={{}} categories={[]} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
     expect(onFilterChange).toHaveBeenCalledWith('reset', null);
+  });
+
+  it('does not count sort order as an active filter', () => {
+    render(<LedgerFilters filters={{ ...DEFAULT_FILTERS, sort_date: 'asc' }} onFilterChange={onFilterChange} accountNameMap={{}} categories={[]} />);
+    expect(screen.queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
+  });
+
+  it('shows a removable chip for each active filter while the drawer is closed', () => {
+    const filters = { ...DEFAULT_FILTERS, account_id: '1', holiday_id: '1', category: 'Food,Uncategorized' };
+    render(<LedgerFilters filters={filters} onFilterChange={onFilterChange} accountNameMap={{ 1: 'Barclays' }} categories={[]} holidays={HOLIDAYS} />);
+
+    expect(screen.getByText('Account: Barclays')).toBeInTheDocument();
+    expect(screen.getByText('Holiday: 🇫🇷 Paris')).toBeInTheDocument();
+    expect(screen.getByText('Category: Food')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter Category: Food' }));
+    expect(onFilterChange).toHaveBeenCalledWith('category', 'Uncategorized');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter Account: Barclays' }));
+    expect(onFilterChange).toHaveBeenCalledWith('account_id', '');
+  });
+
+  it('shows one chip for a date range and clears both ends together', () => {
+    const filters = { ...DEFAULT_FILTERS, start_date: '2024-01-01', end_date: '2024-01-31' };
+    render(<LedgerFilters filters={filters} onFilterChange={onFilterChange} accountNameMap={{}} categories={[]} />);
+    expect(screen.getByText(/Date: 1 Jan 2024 – 31 Jan 2024/)).toBeInTheDocument();
+    expect(screen.getByText('1')).toBeInTheDocument(); // badge counts the range once
+
+    fireEvent.click(screen.getByRole('button', { name: /Remove filter Date/ }));
+    expect(onFilterChange).toHaveBeenCalledWith('start_date', '');
+    expect(onFilterChange).toHaveBeenCalledWith('end_date', '');
+  });
+
+  it('applies a date preset from the drawer', () => {
+    render(<LedgerFilters filters={DEFAULT_FILTERS} onFilterChange={onFilterChange} accountNameMap={{}} categories={[]} />);
+    fireEvent.click(screen.getByRole('button', { name: /Filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'This month' }));
+
+    const presets = getDatePresets();
+    const thisMonth = presets.find(p => p.key === 'this_month');
+    expect(onFilterChange).toHaveBeenCalledWith('start_date', thisMonth.start);
+    expect(onFilterChange).toHaveBeenCalledWith('end_date', thisMonth.end);
+  });
+
+  it('computes calendar-correct preset ranges', () => {
+    const presets = getDatePresets(new Date(2024, 2, 15)); // 15 Mar 2024 (leap year)
+    const byKey = Object.fromEntries(presets.map(p => [p.key, p]));
+    expect(byKey.this_month).toMatchObject({ start: '2024-03-01', end: '2024-03-31' });
+    expect(byKey.last_month).toMatchObject({ start: '2024-02-01', end: '2024-02-29' });
+    expect(byKey.last_3_months).toMatchObject({ start: '2024-01-01', end: '2024-03-31' });
+    expect(byKey.last_year).toMatchObject({ start: '2023-01-01', end: '2023-12-31' });
+  });
+
+  it('clears the search box with its clear button', () => {
+    render(<LedgerFilters filters={{ ...DEFAULT_FILTERS, q: 'coffee' }} onFilterChange={onFilterChange} accountNameMap={{}} categories={[]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(onFilterChange).toHaveBeenCalledWith('q', '');
+    expect(screen.getByPlaceholderText(/Search description/i)).toHaveValue('');
+  });
+
+  it('warns when the amount range cannot match anything', () => {
+    render(<LedgerFilters filters={{ ...DEFAULT_FILTERS, min_amount: '50', max_amount: '10' }} onFilterChange={onFilterChange} accountNameMap={{}} categories={[]} />);
+    fireEvent.click(screen.getByRole('button', { name: /Filters/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/Min amount is greater than max amount/);
   });
 
   it('debounces search input and calls onFilterChange with q', async () => {
@@ -117,11 +182,4 @@ describe('LedgerFilters', () => {
     expect(onFilterChange).toHaveBeenCalledWith('is_income', true);
   });
 
-  it('calls onFilterChange when sort_date changes', () => {
-    render(<LedgerFilters filters={DEFAULT_FILTERS} onFilterChange={onFilterChange} accountNameMap={{}} categories={[]} />);
-    fireEvent.click(screen.getByRole('button', { name: /Filters/i }));
-
-    fireEvent.change(screen.getByLabelText(/Date Order/i), { target: { value: 'asc' } });
-    expect(onFilterChange).toHaveBeenCalledWith('sort_date', 'asc');
-  });
 });

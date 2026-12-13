@@ -204,14 +204,36 @@ class ExpenseService:
         return updated
 
     @staticmethod
-    def bulk_reclassify(db: Session, expense_ids: List[int]) -> int:
+    def bulk_reclassify(db: Session, expense_ids: List[int]) -> dict:
+        """Re-run automation rules on the uncategorised expenses among those given.
+
+        Expenses that already have a category are never touched: it may have been set by
+        hand, and re-running rules must not overwrite it. Uncategorised expenses get the
+        category of the first matching rule, or stay uncategorised if none matches.
+
+        Returns counts: ``updated`` (uncategorised, now categorised by a rule),
+        ``no_match`` (uncategorised, no rule matched), ``skipped`` (already categorised,
+        left alone).
+        """
         from app.services.ingestion.parser import StatementParserService
         expenses = db.query(ExpenseModel).filter(ExpenseModel.id.in_(expense_ids)).all()
+
+        counts = {"updated": 0, "no_match": 0, "skipped": 0}
+        uncategorised = [e for e in expenses if e.category_id is None]
+        counts["skipped"] = len(expenses) - len(uncategorised)
+        if not uncategorised:
+            return counts
+
         all_rules = db.query(CategoryRuleModel).all()
         _, category_map = StatementParserService._get_category_cache(db)
 
-        for expense in expenses:
-            expense.category_id = StatementParserService._assign_category(expense, all_rules, category_map)
+        for expense in uncategorised:
+            matched_category_id = StatementParserService._assign_category(expense, all_rules, category_map)
+            if matched_category_id is None:
+                counts["no_match"] += 1
+            else:
+                expense.category_id = matched_category_id
+                counts["updated"] += 1
 
         db.commit()
-        return len(expenses)
+        return counts

@@ -1,16 +1,26 @@
 // src/features/ledger/components/LedgerTable/BulkActionsPanel.jsx
-import { useState } from 'react';
+//
+// Floating action bar shown while transactions are selected. Every action is one click
+// away; actions that need a choice (category, holiday, type) open a small drawer above
+// the bar with an explicit Apply, so nothing is changed by accident.
+import { useEffect, useRef, useState } from 'react';
 import CategoryPicker from '../../../../components/ui/CategoryPicker/CategoryPicker';
+import '../../../../styles/bulkActions.css';
 
 const ACTION_CATEGORIZE = 'categorize';
-const ACTION_DELETE     = 'delete';
 const ACTION_TYPE       = 'type';
-const ACTION_RECLASSIFY = 'reclassify';
-const ACTION_EXPORT     = 'export';
 const ACTION_HOLIDAY    = 'holiday';
+
+// Value the bulk category picker uses for "Uncategorized", so it can be told apart
+// from "nothing chosen yet" ('').
+export const BULK_UNCATEGORIZED = 'none';
+const HOLIDAY_UNLINK = 'none';
+
+const formatGBP = (n) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function BulkActionsPanel({
   selectedCount,
+  selectedTotals = { spent: 0, received: 0 },
   bulkCategory,
   setBulkCategory,
   bulkUpdating,
@@ -26,31 +36,67 @@ export default function BulkActionsPanel({
 }) {
   const [activeAction, setActiveAction] = useState('');
   const [bulkHolidayId, setBulkHolidayId] = useState('');
+  const barRef = useRef(null);
+
+  const clearAll = () => {
+    setActiveAction('');
+    setBulkHolidayId('');
+    onClearSelection();
+  };
+
+  // Escape closes the open drawer, or clears the selection when no drawer is open.
+  // Only when focus is on the page itself or inside this bar, so it never fights
+  // with modals, the category picker or text inputs elsewhere.
+  useEffect(() => {
+    if (selectedCount === 0) return undefined;
+    const handler = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || bulkUpdating) return;
+      const inBar = barRef.current?.contains(e.target);
+      if (!inBar && e.target !== document.body) return;
+      if (activeAction) setActiveAction('');
+      else onClearSelection();
+    };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, [selectedCount, activeAction, bulkUpdating, onClearSelection]);
 
   if (selectedCount === 0) return null;
 
-  const handleActionSelect = (e) => {
-    setActiveAction(e.target.value);
-  };
+  const toggleAction = (action) => setActiveAction(prev => (prev === action ? '' : action));
 
-  const renderActionControls = () => {
+  const drawerButton = (action, icon, label) => (
+    <button
+      type="button"
+      className={`bulk-bar__btn${activeAction === action ? ' bulk-bar__btn--active' : ''}`}
+      aria-expanded={activeAction === action}
+      onClick={() => toggleAction(action)}
+      disabled={bulkUpdating}
+    >
+      <span aria-hidden="true">{icon}</span> {label}
+    </button>
+  );
+
+  const renderDrawer = () => {
     switch (activeAction) {
       case ACTION_CATEGORIZE:
         return (
           <>
+            <span className="bulk-bar__drawer-label">Set category to</span>
             <CategoryPicker
               compact
               value={bulkCategory}
               onChange={setBulkCategory}
               categories={categories}
+              uncategorizedValue={BULK_UNCATEGORIZED}
+              placeholder="Choose a category…"
               disabled={bulkUpdating}
-              style={{ width: '240px' }}
+              style={{ width: '260px' }}
             />
             <button
+              type="button"
               onClick={onBulkCategorize}
-              className="inlineButton"
-              style={{ background: '#3182ce', color: 'white', padding: '0.35rem 1rem' }}
-              disabled={bulkUpdating}
+              className="bulk-bar__apply"
+              disabled={bulkUpdating || bulkCategory === ''}
             >
               {bulkUpdating ? 'Updating...' : 'Apply Category'}
             </button>
@@ -60,87 +106,44 @@ export default function BulkActionsPanel({
       case ACTION_TYPE:
         return (
           <>
-            <button
-              onClick={() => onBulkUpdateType(false)}
-              className="inlineButton"
-              style={{ background: '#2d3748', color: 'white', padding: '0.35rem 1rem' }}
-              disabled={bulkUpdating}
-            >
-              {bulkUpdating ? 'Updating...' : '🔴 Mark as Expense'}
+            <span className="bulk-bar__drawer-label">Mark as</span>
+            <button type="button" onClick={() => onBulkUpdateType(false)} className="bulk-bar__apply bulk-bar__apply--dark" disabled={bulkUpdating}>
+              {bulkUpdating ? 'Updating...' : 'Mark as Expense'}
             </button>
-            <button
-              onClick={() => onBulkUpdateType(true)}
-              className="inlineButton"
-              style={{ background: '#276749', color: 'white', padding: '0.35rem 1rem' }}
-              disabled={bulkUpdating}
-            >
-              {bulkUpdating ? 'Updating...' : '🟢 Mark as Income'}
+            <button type="button" onClick={() => onBulkUpdateType(true)} className="bulk-bar__apply bulk-bar__apply--green" disabled={bulkUpdating}>
+              {bulkUpdating ? 'Updating...' : 'Mark as Income'}
             </button>
           </>
-        );
-
-      case ACTION_RECLASSIFY:
-        return (
-          <button
-            onClick={onBulkReclassify}
-            className="inlineButton"
-            style={{ background: '#6b46c1', color: 'white', padding: '0.35rem 1rem' }}
-            disabled={bulkUpdating}
-          >
-            {bulkUpdating ? 'Reclassifying...' : '⚡ Re-run Automation Rules'}
-          </button>
-        );
-
-      case ACTION_EXPORT:
-        return (
-          <button
-            onClick={onBulkExport}
-            className="inlineButton"
-            style={{ background: '#276749', color: 'white', padding: '0.35rem 1rem' }}
-            disabled={bulkUpdating}
-          >
-            📥 Export to CSV
-          </button>
         );
 
       case ACTION_HOLIDAY:
         return (
           <>
+            <span className="bulk-bar__drawer-label">Assign to</span>
             <select
+              aria-label="Holiday"
               value={bulkHolidayId}
               onChange={e => setBulkHolidayId(e.target.value)}
-              className="form-inline-input"
-              style={{ margin: 0, padding: '0.35rem', width: '200px', fontSize: '0.85rem' }}
+              className="bulk-bar__select"
               disabled={bulkUpdating}
             >
-              <option value="">— None (unlink) —</option>
+              <option value="">Choose a holiday…</option>
               {holidays.map(h => (
                 <option key={h.id} value={h.id}>
-                  {h.flag} {h.name}{h.destination ? ` · ${h.destination}` : ''}
+                  {h.flag || '✈️'} {h.name}{h.destination ? ` · ${h.destination}` : ''}
                 </option>
               ))}
+              <option value={HOLIDAY_UNLINK}>— Remove from holiday</option>
             </select>
             <button
-              onClick={() => onBulkAssignHoliday(bulkHolidayId === '' ? null : parseInt(bulkHolidayId, 10))}
-              className="inlineButton"
-              style={{ background: '#2b6cb0', color: 'white', padding: '0.35rem 1rem' }}
-              disabled={bulkUpdating}
+              type="button"
+              onClick={() => onBulkAssignHoliday(bulkHolidayId === HOLIDAY_UNLINK ? null : parseInt(bulkHolidayId, 10))}
+              className="bulk-bar__apply"
+              disabled={bulkUpdating || bulkHolidayId === ''}
             >
               {bulkUpdating ? 'Updating...' : 'Assign Holiday'}
             </button>
           </>
-        );
-
-      case ACTION_DELETE:
-        return (
-          <button
-            onClick={onBulkDelete}
-            className="inlineButton"
-            style={{ background: '#c53030', color: 'white', padding: '0.35rem 1rem' }}
-            disabled={bulkUpdating}
-          >
-            {bulkUpdating ? 'Deleting...' : '🗑️ Delete Selected'}
-          </button>
         );
 
       default:
@@ -148,40 +151,57 @@ export default function BulkActionsPanel({
     }
   };
 
+  const { spent, received } = selectedTotals;
+
   return (
-    <div style={{
-      position: 'sticky', top: '10px', zIndex: 10, display: 'flex', flexWrap: 'wrap',
-      alignItems: 'center', justifyContent: 'space-between', gap: '1rem',
-      background: '#ebf8ff', border: '1px solid #bee3f8', padding: '0.75rem 1rem',
-      borderRadius: '6px', marginBottom: '15px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)'
-    }}>
-      <span style={{ fontSize: '0.9rem', color: '#2b6cb0', fontWeight: '500' }}>
-        Selected <strong>{selectedCount}</strong> transaction{selectedCount !== 1 ? 's' : ''}
-      </span>
-      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-        <select
-          value={activeAction}
-          onChange={handleActionSelect}
-          className="form-inline-input"
-          style={{ margin: 0, padding: '0.35rem', fontSize: '0.85rem', minWidth: '160px' }}
-          disabled={bulkUpdating}
-        >
-          <option value="">Actions ▾</option>
-          <option value={ACTION_CATEGORIZE}>🏷️ Categorize</option>
-          <option value={ACTION_HOLIDAY}>✈️ Assign Holiday</option>
-          <option value={ACTION_TYPE}>🔄 Toggle Type</option>
-          <option value={ACTION_RECLASSIFY}>⚡ Re-run Rules</option>
-          <option value={ACTION_EXPORT}>📥 Export CSV</option>
-          <option value={ACTION_DELETE}>🗑️ Delete</option>
-        </select>
-        {renderActionControls()}
+    <div ref={barRef} className="bulk-bar" role="region" aria-label="Bulk actions">
+      {activeAction && (
+        <div className="bulk-bar__drawer">
+          {renderDrawer()}
+          <button type="button" className="bulk-bar__drawer-cancel" onClick={() => setActiveAction('')} disabled={bulkUpdating}>
+            Cancel
+          </button>
+        </div>
+      )}
+
+      <div className="bulk-bar__main">
+        <div className="bulk-bar__summary">
+          <span className="bulk-bar__count">
+            <strong>{selectedCount}</strong> transaction{selectedCount !== 1 ? 's' : ''} selected
+          </span>
+          {(spent > 0 || received > 0) && (
+            <span className="bulk-bar__totals">
+              {spent > 0 && <span>{formatGBP(spent)} out</span>}
+              {spent > 0 && received > 0 && <span aria-hidden="true"> · </span>}
+              {received > 0 && <span className="bulk-bar__totals-in">{formatGBP(received)} in</span>}
+            </span>
+          )}
+        </div>
+
+        <div className="bulk-bar__actions" role="toolbar" aria-label="Actions for selected transactions">
+          {drawerButton(ACTION_CATEGORIZE, '🏷️', 'Categorize')}
+          {holidays.length > 0 && drawerButton(ACTION_HOLIDAY, '✈️', 'Holiday')}
+          {drawerButton(ACTION_TYPE, '⇄', 'Type')}
+          <button type="button" className="bulk-bar__btn" onClick={onBulkReclassify} disabled={bulkUpdating} title="Apply automation rules to the selected uncategorised transactions (already-categorised ones are left unchanged)">
+            <span aria-hidden="true">⚡</span> {bulkUpdating ? 'Working...' : 'Re-run Rules'}
+          </button>
+          <button type="button" className="bulk-bar__btn" onClick={onBulkExport} disabled={bulkUpdating}>
+            <span aria-hidden="true">⬇</span> Export CSV
+          </button>
+          <button type="button" className="bulk-bar__btn bulk-bar__btn--danger" onClick={onBulkDelete} disabled={bulkUpdating}>
+            <span aria-hidden="true">🗑️</span> Delete
+          </button>
+        </div>
+
         <button
-          onClick={() => { onClearSelection(); setActiveAction(''); }}
-          className="inlineButton"
-          style={{ padding: '0.35rem 0.75rem' }}
+          type="button"
+          className="bulk-bar__clear"
+          onClick={clearAll}
           disabled={bulkUpdating}
+          aria-label="Clear selection"
+          title="Clear selection (Esc)"
         >
-          Clear
+          ✕
         </button>
       </div>
     </div>

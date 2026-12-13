@@ -1,6 +1,7 @@
 // src/features/ledger/components/LedgerSection.jsx
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import LedgerFilters from './LedgerFilters';
+import { countActiveFilters } from '../utils/ledgerFilters';
 import ExpenseForm from './ExpenseForm';
 import LedgerTable from './LedgerTable/LedgerTable';
 import ExpenseDetailSidebar from './ExpenseDetailSidebar';
@@ -30,17 +31,26 @@ export default function LedgerSection({
     error: expensesError, 
     page, 
     limit, 
-    totalCount, 
-    changePage, 
-    changeLimit, 
-    fetchExpenses, 
-    createExpense, 
-    updateExpense, 
-    deleteExpense 
+    totalCount,
+    setPage,
+    setLimit,
+    fetchExpenses,
+    createExpense,
+    updateExpense,
+    deleteExpense
   } = useExpenses();
 
   const { filters, handleFilterChange } = useExpenseFilters();
   const [sidebarExpense, setSidebarExpense] = useState(null);
+
+  // Any change to the filters starts again from page 1; otherwise narrowing the results
+  // while on, say, page 5 lands on an empty page. Sort order counts too.
+  const updateFilter = useCallback((key, value) => {
+    handleFilterChange(key, value);
+    setPage(1);
+  }, [handleFilterChange, setPage]);
+
+  const hasActiveFilters = countActiveFilters(filters) > 0 || Boolean(filters.q);
 
   // 2. Consume form lifecycle here instead of pulling from App.jsx
   const {
@@ -50,19 +60,20 @@ export default function LedgerSection({
   } = useExpenseForm();
 
   // 3. React automatically to filter and pagination page bounds changes
+  const cleanParams = useMemo(() => Object.fromEntries(
+    Object.entries(filters).filter(([, val]) => val !== '' && val !== null && val !== undefined)
+  ), [filters]);
+
   useEffect(() => {
-    const cleanParams = Object.fromEntries(
-      Object.entries(filters).filter(([, val]) => val !== '' && val !== null)
-    );
     fetchExpenses(cleanParams, page, limit);
-  }, [fetchExpenses, filters, page, limit]);
+  }, [fetchExpenses, cleanParams, page, limit]);
 
   // 4. Jump here and apply filters when requested by a sibling section (e.g. Holiday Summaries,
   // Financial Summaries, Budget Planner "drill down" into the underlying transactions)
   useEffect(() => {
     if (!focusRequest) return;
     Object.entries(focusRequest.filters || {}).forEach(([key, value]) => {
-      handleFilterChange(key, value);
+      updateFilter(key, value);
     });
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsCollapsed(false);
@@ -71,9 +82,6 @@ export default function LedgerSection({
   }, [focusRequest]);
 
   const handleLocalRefresh = async () => {
-    const cleanParams = Object.fromEntries(
-      Object.entries(filters).filter(([, val]) => val !== '' && val !== null)
-    );
     await fetchExpenses(cleanParams, page, limit);
     await triggerGlobalRefresh(); 
   };
@@ -111,7 +119,7 @@ export default function LedgerSection({
 
             <LedgerFilters
               filters={filters}
-              onFilterChange={handleFilterChange}
+              onFilterChange={updateFilter}
               accountNameMap={accountNameMap}
               categories={categories}
               holidays={holidays}
@@ -129,7 +137,7 @@ export default function LedgerSection({
                   const matched = allCats.find(c => c.name === data.category);
                   const payload = { ...data, category_id: matched?.id ?? null };
                   delete payload.category;
-                  await createExpense(payload);
+                  await createExpense(payload, cleanParams);
                   await handleLocalRefresh();
                   closeExpenseForm();
                 }}
@@ -140,20 +148,24 @@ export default function LedgerSection({
 
           {expensesError && <p className="errorText">Error loading ledger data: {expensesError.message}</p>}
 
-          {expensesLoading ? (
-            <p>Loading ledger records...</p>
-          ) : (
-            <LedgerTable
+          {/* The table stays mounted while refreshing (it dims instead), so selection,
+              density and scroll position survive a filter change or refresh. */}
+          <LedgerTable
               expenses={expenses}
+              loading={expensesLoading}
+              hasActiveFilters={hasActiveFilters}
+              onClearFilters={() => updateFilter('reset', null)}
+              sortDate={filters.sort_date}
+              onSortDateChange={(dir) => updateFilter('sort_date', dir)}
               accountNameMap={accountNameMap}
               categories={categories}
               holidays={holidays}
               onExpenseSaved={async (payload) => {
-                await updateExpense(payload.id, payload);
+                await updateExpense(payload.id, payload, cleanParams);
                 await handleLocalRefresh();
               }}
               onDelete={async (id) => {
-                await deleteExpense(id);
+                await deleteExpense(id, cleanParams);
                 await handleLocalRefresh();
               }}
               onCreateRuleFromTransaction={createRuleFromTransaction}
@@ -162,10 +174,9 @@ export default function LedgerSection({
               page={page}
               limit={limit}
               totalCount={totalCount}
-              onPageChange={(newPage) => changePage(newPage, filters)}
-              onLimitChange={(newLimit) => changeLimit(newLimit, filters)}
+              onPageChange={setPage}
+              onLimitChange={(newLimit) => { setLimit(newLimit); setPage(1); }}
             />
-          )}
 
           {sidebarExpense && (
             <ExpenseDetailSidebar

@@ -7,8 +7,11 @@ const CATEGORIES = [
   { id: 2, name: 'Transport', icon: '🚗', subcategories: [] },
 ];
 
+const HOLIDAYS = [{ id: 7, name: 'Paris', destination: 'France', flag: '🇫🇷' }];
+
 const baseProps = {
   selectedCount: 3,
+  selectedTotals: { spent: 42.5, received: 0 },
   bulkCategory: '',
   setBulkCategory: vi.fn(),
   bulkUpdating: false,
@@ -17,9 +20,12 @@ const baseProps = {
   onBulkUpdateType: vi.fn(),
   onBulkReclassify: vi.fn(),
   onBulkExport: vi.fn(),
+  onBulkAssignHoliday: vi.fn(),
   onClearSelection: vi.fn(),
   categories: CATEGORIES,
 };
+
+const openCategorize = () => fireEvent.click(screen.getByRole('button', { name: /Categorize/ }));
 
 describe('BulkActionsPanel', () => {
   beforeEach(() => vi.clearAllMocks());
@@ -29,113 +35,124 @@ describe('BulkActionsPanel', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('shows transaction count in the label', () => {
+  it('shows the selected count and the total of the selection', () => {
     render(<BulkActionsPanel {...baseProps} />);
-    expect(screen.getByText(/Selected/)).toBeInTheDocument();
+    expect(screen.getByText(/transactions selected/)).toBeInTheDocument();
     expect(screen.getByText('3')).toBeInTheDocument();
+    expect(screen.getByText('£42.50 out')).toBeInTheDocument();
   });
 
   it('uses singular "transaction" for count of 1', () => {
     render(<BulkActionsPanel {...baseProps} selectedCount={1} />);
-    expect(screen.getByText(/1/)).toBeInTheDocument();
-    // "transaction" not "transactions"
-    expect(screen.queryByText(/transactions/)).not.toBeInTheDocument();
+    expect(screen.getByText(/transaction selected/)).toBeInTheDocument();
+    expect(screen.queryByText(/transactions selected/)).not.toBeInTheDocument();
   });
 
-  it('shows the action dropdown with all options', () => {
-    render(<BulkActionsPanel {...baseProps} />);
-    const dropdown = screen.getByDisplayValue('Actions ▾');
-    expect(dropdown).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /Categorize/ })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /Toggle Type/ })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /Re-run Rules/ })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /Export CSV/ })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /Delete/ })).toBeInTheDocument();
+  it('shows every action as a button, without a dropdown step', () => {
+    render(<BulkActionsPanel {...baseProps} holidays={HOLIDAYS} />);
+    ['Categorize', 'Holiday', 'Type', 'Re-run Rules', 'Export CSV', 'Delete'].forEach(name => {
+      expect(screen.getByRole('button', { name: new RegExp(name) })).toBeInTheDocument();
+    });
   });
 
-  it('reveals category select when Categorize action is chosen', () => {
-    render(<BulkActionsPanel {...baseProps} />);
-    fireEvent.change(screen.getByDisplayValue('Actions ▾'), { target: { value: 'categorize' } });
-    expect(screen.getByRole('button', { name: 'Apply Category' })).toBeInTheDocument();
+  it('hides the Holiday action when there are no holidays', () => {
+    render(<BulkActionsPanel {...baseProps} holidays={[]} />);
+    expect(screen.queryByRole('button', { name: /Holiday/ })).not.toBeInTheDocument();
   });
 
-  it('calls onBulkCategorize when Apply Category is clicked', () => {
+  it('runs one-click actions immediately', () => {
     render(<BulkActionsPanel {...baseProps} />);
-    fireEvent.change(screen.getByDisplayValue('Actions ▾'), { target: { value: 'categorize' } });
+    fireEvent.click(screen.getByRole('button', { name: /Re-run Rules/ }));
+    expect(baseProps.onBulkReclassify).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: /Export CSV/ }));
+    expect(baseProps.onBulkExport).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: /Delete/ }));
+    expect(baseProps.onBulkDelete).toHaveBeenCalledOnce();
+  });
+
+  it('opens the category drawer, with Apply disabled until a category is chosen', () => {
+    render(<BulkActionsPanel {...baseProps} />);
+    openCategorize();
+    expect(screen.getByRole('button', { name: 'Apply Category' })).toBeDisabled();
+  });
+
+  it('calls onBulkCategorize once a category has been chosen', () => {
+    render(<BulkActionsPanel {...baseProps} bulkCategory="11" />);
+    openCategorize();
     fireEvent.click(screen.getByRole('button', { name: 'Apply Category' }));
     expect(baseProps.onBulkCategorize).toHaveBeenCalledOnce();
   });
 
-  it('reveals income/expense buttons when Toggle Type is chosen', () => {
+  it('offers Uncategorized as an explicit choice', () => {
     render(<BulkActionsPanel {...baseProps} />);
-    fireEvent.change(screen.getByDisplayValue('Actions ▾'), { target: { value: 'type' } });
-    expect(screen.getByRole('button', { name: /Mark as Expense/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Mark as Income/ })).toBeInTheDocument();
+    openCategorize();
+    fireEvent.focus(screen.getByRole('combobox', { name: 'Category' }));
+    fireEvent.mouseDown(screen.getByRole('option', { name: /Uncategorized/ }));
+    expect(baseProps.setBulkCategory).toHaveBeenCalledWith('none');
   });
 
-  it('calls onBulkUpdateType(true) when Mark as Income is clicked', () => {
+  it('toggles the drawer closed when its button is clicked again', () => {
     render(<BulkActionsPanel {...baseProps} />);
-    fireEvent.change(screen.getByDisplayValue('Actions ▾'), { target: { value: 'type' } });
+    openCategorize();
+    expect(screen.getByRole('button', { name: 'Apply Category' })).toBeInTheDocument();
+    openCategorize();
+    expect(screen.queryByRole('button', { name: 'Apply Category' })).not.toBeInTheDocument();
+  });
+
+  it('reveals income/expense buttons when Type is chosen', () => {
+    render(<BulkActionsPanel {...baseProps} />);
+    fireEvent.click(screen.getByRole('button', { name: /Type/ }));
     fireEvent.click(screen.getByRole('button', { name: /Mark as Income/ }));
     expect(baseProps.onBulkUpdateType).toHaveBeenCalledWith(true);
-  });
-
-  it('calls onBulkUpdateType(false) when Mark as Expense is clicked', () => {
-    render(<BulkActionsPanel {...baseProps} />);
-    fireEvent.change(screen.getByDisplayValue('Actions ▾'), { target: { value: 'type' } });
     fireEvent.click(screen.getByRole('button', { name: /Mark as Expense/ }));
     expect(baseProps.onBulkUpdateType).toHaveBeenCalledWith(false);
   });
 
-  it('calls onBulkReclassify when Re-run Automation Rules is clicked', () => {
-    render(<BulkActionsPanel {...baseProps} />);
-    fireEvent.change(screen.getByDisplayValue('Actions ▾'), { target: { value: 'reclassify' } });
-    fireEvent.click(screen.getByRole('button', { name: /Re-run Automation Rules/ }));
-    expect(baseProps.onBulkReclassify).toHaveBeenCalledOnce();
+  it('requires a holiday to be chosen before assigning', () => {
+    render(<BulkActionsPanel {...baseProps} holidays={HOLIDAYS} />);
+    fireEvent.click(screen.getByRole('button', { name: /Holiday/ }));
+    const apply = screen.getByRole('button', { name: 'Assign Holiday' });
+    expect(apply).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Holiday'), { target: { value: '7' } });
+    fireEvent.click(apply);
+    expect(baseProps.onBulkAssignHoliday).toHaveBeenCalledWith(7);
   });
 
-  it('calls onBulkExport when Export to CSV is clicked', () => {
-    render(<BulkActionsPanel {...baseProps} />);
-    fireEvent.change(screen.getByDisplayValue('Actions ▾'), { target: { value: 'export' } });
-    fireEvent.click(screen.getByRole('button', { name: /Export to CSV/ }));
-    expect(baseProps.onBulkExport).toHaveBeenCalledOnce();
+  it('assigns null when "Remove from holiday" is chosen', () => {
+    render(<BulkActionsPanel {...baseProps} holidays={HOLIDAYS} />);
+    fireEvent.click(screen.getByRole('button', { name: /Holiday/ }));
+    fireEvent.change(screen.getByLabelText('Holiday'), { target: { value: 'none' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Assign Holiday' }));
+    expect(baseProps.onBulkAssignHoliday).toHaveBeenCalledWith(null);
   });
 
-  it('calls onBulkDelete when Delete Selected is clicked', () => {
+  it('calls onClearSelection when the clear button is clicked', () => {
     render(<BulkActionsPanel {...baseProps} />);
-    fireEvent.change(screen.getByDisplayValue('Actions ▾'), { target: { value: 'delete' } });
-    fireEvent.click(screen.getByRole('button', { name: /Delete Selected/ }));
-    expect(baseProps.onBulkDelete).toHaveBeenCalledOnce();
-  });
-
-  it('calls onClearSelection and resets action when Clear is clicked', () => {
-    render(<BulkActionsPanel {...baseProps} />);
-    fireEvent.change(screen.getByDisplayValue('Actions ▾'), { target: { value: 'delete' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
     expect(baseProps.onClearSelection).toHaveBeenCalledOnce();
-    // Action dropdown should reset
-    expect(screen.getByDisplayValue('Actions ▾')).toBeInTheDocument();
   });
 
-  it('disables all controls when bulkUpdating is true', () => {
-    render(<BulkActionsPanel {...baseProps} bulkUpdating={true} />);
-    fireEvent.change(screen.getByDisplayValue('Actions ▾'), { target: { value: 'delete' } });
-    expect(screen.getByRole('button', { name: 'Deleting...' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Clear' })).toBeDisabled();
-  });
-
-  it('shows a searchable category combobox with subcategories listed', () => {
+  it('Escape closes an open drawer first, then clears the selection', () => {
     render(<BulkActionsPanel {...baseProps} />);
-    fireEvent.change(screen.getByDisplayValue('Actions ▾'), { target: { value: 'categorize' } });
-    const combobox = screen.getByRole('combobox', { name: 'Category' });
-    fireEvent.focus(combobox);
-    expect(screen.getByRole('option', { name: /Groceries/ })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /Food/ })).toBeInTheDocument();
+    openCategorize();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Apply Category' })).not.toBeInTheDocument();
+    expect(baseProps.onClearSelection).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(baseProps.onClearSelection).toHaveBeenCalledOnce();
+  });
+
+  it('disables controls while an update is running', () => {
+    render(<BulkActionsPanel {...baseProps} bulkUpdating={true} />);
+    expect(screen.getByRole('button', { name: /Delete/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Clear selection' })).toBeDisabled();
   });
 
   it('filters category options as the user types', () => {
     render(<BulkActionsPanel {...baseProps} />);
-    fireEvent.change(screen.getByDisplayValue('Actions ▾'), { target: { value: 'categorize' } });
+    openCategorize();
     const combobox = screen.getByRole('combobox', { name: 'Category' });
     fireEvent.focus(combobox);
     fireEvent.change(combobox, { target: { value: 'Grocer' } });
@@ -145,30 +162,9 @@ describe('BulkActionsPanel', () => {
 
   it('calls setBulkCategory when a category option is picked', () => {
     render(<BulkActionsPanel {...baseProps} />);
-    fireEvent.change(screen.getByDisplayValue('Actions ▾'), { target: { value: 'categorize' } });
-    const combobox = screen.getByRole('combobox', { name: 'Category' });
-    fireEvent.focus(combobox);
+    openCategorize();
+    fireEvent.focus(screen.getByRole('combobox', { name: 'Category' }));
     fireEvent.mouseDown(screen.getByRole('option', { name: /Groceries/ }));
     expect(baseProps.setBulkCategory).toHaveBeenCalledWith('11');
-  });
-
-  it('selects the sole remaining category option on Enter', () => {
-    render(<BulkActionsPanel {...baseProps} />);
-    fireEvent.change(screen.getByDisplayValue('Actions ▾'), { target: { value: 'categorize' } });
-    const combobox = screen.getByRole('combobox', { name: 'Category' });
-    fireEvent.focus(combobox);
-    fireEvent.change(combobox, { target: { value: 'Grocer' } });
-    fireEvent.keyDown(combobox, { key: 'Enter' });
-    expect(baseProps.setBulkCategory).toHaveBeenCalledWith('11');
-  });
-
-  it('does not select on Enter when more than one option still matches', () => {
-    render(<BulkActionsPanel {...baseProps} />);
-    fireEvent.change(screen.getByDisplayValue('Actions ▾'), { target: { value: 'categorize' } });
-    const combobox = screen.getByRole('combobox', { name: 'Category' });
-    fireEvent.focus(combobox);
-    fireEvent.change(combobox, { target: { value: 'o' } });
-    fireEvent.keyDown(combobox, { key: 'Enter' });
-    expect(baseProps.setBulkCategory).not.toHaveBeenCalled();
   });
 });

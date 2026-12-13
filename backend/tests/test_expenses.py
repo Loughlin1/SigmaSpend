@@ -191,6 +191,67 @@ class TestExpensesEndpoints:
         db_session.expire(e)
         assert e.holiday_id == holiday.id
 
+    def test_bulk_reclassify_only_touches_uncategorised(self, client, db_session, test_bank_account):
+        """Re-running rules fills in uncategorised rows only; categorised rows are never changed."""
+        from app.models.category_rules import CategoryRule as CategoryRuleModel
+
+        transport = CategoryModel(name="Transport")
+        coffee = CategoryModel(name="Coffee")
+        gifts = CategoryModel(name="Gifts")
+        db_session.add_all([transport, coffee, gifts])
+        db_session.flush()
+        db_session.add(CategoryRuleModel(keyword="starbucks", match_field="description", category_id=coffee.id))
+
+        manual = ExpenseModel(  # hand-categorised, no rule matches it
+            amount=25.0, is_income=False, description="Present for Mum", date=datetime.date(2024, 1, 1),
+            account_id=test_bank_account["id"], transaction_hash="reclass_manual_01", category_id=gifts.id,
+        )
+        categorised_but_matches = ExpenseModel(  # a rule matches, but it is already categorised: kept
+            amount=4.0, is_income=False, description="STARBUCKS LONDON", date=datetime.date(2024, 1, 2),
+            account_id=test_bank_account["id"], transaction_hash="reclass_match_01", category_id=transport.id,
+        )
+        uncategorised_match = ExpenseModel(  # uncategorised and a rule matches: gets the rule's category
+            amount=3.5, is_income=False, description="Starbucks", date=datetime.date(2024, 1, 3),
+            account_id=test_bank_account["id"], transaction_hash="reclass_uncat_match_01",
+        )
+        uncategorised_no_match = ExpenseModel(  # uncategorised and nothing matches: stays uncategorised
+            amount=9.0, is_income=False, description="Mystery shop", date=datetime.date(2024, 1, 4),
+            account_id=test_bank_account["id"], transaction_hash="reclass_none_01",
+        )
+        db_session.add_all([manual, categorised_but_matches, uncategorised_match, uncategorised_no_match])
+        db_session.flush()
+
+        response = client.post(
+            "/api/v1/expenses/bulk-reclassify",
+            json={"expense_ids": [manual.id, categorised_but_matches.id, uncategorised_match.id, uncategorised_no_match.id]},
+        )
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json() == {"updated": 1, "no_match": 1, "skipped": 2}
+
+        db_session.expire_all()
+        assert manual.category_id == gifts.id
+        assert categorised_but_matches.category_id == transport.id
+        assert uncategorised_match.category_id == coffee.id
+        assert uncategorised_no_match.category_id is None
+
+    def test_bulk_reclassify_with_no_rules_changes_nothing(self, client, db_session, test_bank_account):
+        """With no rules defined at all, existing categories are left untouched."""
+        food = CategoryModel(name="Food")
+        db_session.add(food)
+        db_session.flush()
+        e = ExpenseModel(
+            amount=12.0, is_income=False, description="Lunch", date=datetime.date(2024, 2, 1),
+            account_id=test_bank_account["id"], transaction_hash="reclass_norules_01", category_id=food.id,
+        )
+        db_session.add(e)
+        db_session.flush()
+
+        response = client.post("/api/v1/expenses/bulk-reclassify", json={"expense_ids": [e.id]})
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json() == {"updated": 0, "no_match": 0, "skipped": 1}
+        db_session.expire_all()
+        assert e.category_id == food.id
+
     def test_get_distinct_years(self, client, db_session, test_bank_account):
         """analytics/years returns distinct years from expenses."""
         db_session.add(ExpenseModel(

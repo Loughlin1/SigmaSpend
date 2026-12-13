@@ -1,5 +1,5 @@
 // src/features/ledger/hooks/useExpenses.js
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { expenseApi } from '../../../api/client';
 
 export default function useExpenses() {
@@ -12,7 +12,13 @@ export default function useExpenses() {
   const [limit, setLimit] = useState(25);
   const [totalCount, setTotalCount] = useState(0); 
 
+  // Each fetch gets a sequence number so a slow, older response (e.g. from an earlier
+  // keystroke in the search box) can never overwrite the results of a newer one.
+  const requestSeq = useRef(0);
+
   const fetchExpenses = useCallback(async (filters = {}, currentPage = page, currentLimit = limit) => {
+    const seq = ++requestSeq.current;
+    const isStale = () => seq !== requestSeq.current;
     setLoading(true);
     try {
       const cleanFilters = Object.fromEntries(
@@ -27,8 +33,9 @@ export default function useExpenses() {
         ...cleanFilters 
       });
 
+      if (isStale()) return;
       const envelope = response?.items ? response : response?.data;
-      
+
       if (envelope && Array.isArray(envelope.items)) {
         setExpenses(envelope.items);
         setTotalCount(envelope.total_count || 0);
@@ -40,10 +47,11 @@ export default function useExpenses() {
       }
       setError(null);
     } catch (err) {
+      if (isStale()) return;
       console.error('Failed fetching ledger data', err);
       setError(err);
     } finally {
-      setLoading(false);
+      if (!isStale()) setLoading(false);
     }
   }, [page, limit]);
 
@@ -97,6 +105,8 @@ export default function useExpenses() {
     totalCount,
     changePage,
     changeLimit,
+    setPage,
+    setLimit,
     fetchExpenses,
     createExpense,
     updateExpense,

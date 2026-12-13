@@ -117,8 +117,12 @@ def bulk_update_expense_type(payload: BulkTypeUpdate, db: Session = Depends(deps
 @router.post("/bulk-reclassify", status_code=200)
 def bulk_reclassify_expenses(payload: BulkReclassifyRequest, db: Session = Depends(deps.get_db)):
     logger.info(f"Bulk re-running automation rules on {len(payload.expense_ids)} transactions")
-    updated = ExpenseService.bulk_reclassify(db, payload.expense_ids)
-    return {"updated": updated}
+    counts = ExpenseService.bulk_reclassify(db, payload.expense_ids)
+    logger.info(
+        f"Re-run rules: {counts['updated']} uncategorised now categorised, {counts['no_match']} still "
+        f"uncategorised (no rule matched), {counts['skipped']} already categorised and left alone"
+    )
+    return counts
 
 
 @router.post("/bulk-assign-holiday", status_code=200)

@@ -1,0 +1,224 @@
+/* src/styles/bulkActions.css — floating bulk-action bar for the transaction ledger */
+
+.bulk-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  z-index: 150; /* above table content, below sidebars (200) and modals (1100+) */
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  background: #1a202c;
+  color: #f7fafc;
+  border-radius: 12px;
+  box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.35), 0 6px 12px -4px rgba(0, 0, 0, 0.2);
+  animation: bulk-bar-in 0.18s ease-out;
+}
+
+@keyframes bulk-bar-in {
+  from { opacity: 0; transform: translate(-50%, 10px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.bulk-bar__main {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 0.6rem 0.6rem 1rem;
+  flex-wrap: wrap;
+}
+
+.bulk-bar__summary {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  min-width: 0;
+}
+
+.bulk-bar__count {
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.bulk-bar__totals {
+  font-size: 0.75rem;
+  color: #a0aec0;
+  white-space: nowrap;
+}
+
+.bulk-bar__totals-in {
+  color: #9ae6b4;
+}
+
+.bulk-bar__actions {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.bulk-bar__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.7rem;
+  font: inherit;
+  font-size: 0.82rem;
+  color: #e2e8f0;
+  background: #2d3748;
+  border: 1px solid #4a5568;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.bulk-bar__btn:hover:not(:disabled) {
+  background: #4a5568;
+}
+
+.bulk-bar__btn:focus-visible,
+.bulk-bar__clear:focus-visible,
+.bulk-bar__apply:focus-visible {
+  outline: 2px solid #63b3ed;
+  outline-offset: 1px;
+}
+
+.bulk-bar__btn--active {
+  background: #2b6cb0;
+  border-color: #3182ce;
+  color: #fff;
+}
+
+.bulk-bar__btn--active:hover:not(:disabled) {
+  background: #2c5282;
+}
+
+.bulk-bar__btn--danger {
+  color: #feb2b2;
+}
+
+.bulk-bar__btn--danger:hover:not(:disabled) {
+  background: #9b2c2c;
+  border-color: #c53030;
+  color: #fff;
+}
+
+.bulk-bar__btn:disabled,
+.bulk-bar__apply:disabled,
+.bulk-bar__clear:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.bulk-bar__clear {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #a0aec0;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.bulk-bar__clear:hover:not(:disabled) {
+  background: #2d3748;
+  color: #fff;
+}
+
+/* Drawer above the bar for actions that need a choice */
+.bulk-bar__drawer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.65rem 0.75rem 0.65rem 1rem;
+  border-bottom: 1px solid #2d3748;
+  color: #1a202c;
+}
+
+.bulk-bar__drawer-label {
+  font-size: 0.82rem;
+  color: #cbd5e0;
+}
+
+/* The picker's menu opens upward: the bar sits at the bottom of the viewport. */
+.bulk-bar .cat-picker__menu {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+.bulk-bar__select {
+  min-width: 220px;
+  padding: 0.35rem 0.5rem;
+  font: inherit;
+  font-size: 0.85rem;
+  border-radius: 6px;
+  border: 1px solid #cbd5e0;
+  background: #fff;
+  color: #1a202c;
+}
+
+.bulk-bar__apply {
+  padding: 0.4rem 0.9rem;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #fff;
+  background: #3182ce;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.bulk-bar__apply:hover:not(:disabled) {
+  background: #2b6cb0;
+}
+
+.bulk-bar__apply--dark {
+  background: #4a5568;
+}
+
+.bulk-bar__apply--dark:hover:not(:disabled) {
+  background: #2d3748;
+}
+
+.bulk-bar__apply--green {
+  background: #2f855a;
+}
+
+.bulk-bar__apply--green:hover:not(:disabled) {
+  background: #276749;
+}
+
+.bulk-bar__drawer-cancel {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: #a0aec0;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.bulk-bar__drawer-cancel:hover:not(:disabled) {
+  color: #fff;
+}
+
+@media (max-width: 768px) {
+  .bulk-bar {
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    width: auto;
+    max-width: none;
+    transform: none;
+    animation: none;
+  }
+
+  .bulk-bar__main {
+    gap: 0.5rem;
+  }
+}

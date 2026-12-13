@@ -1,10 +1,11 @@
 // src/features/ledger/hooks/useExpenseFilters.js
 import { useState, useCallback } from 'react';
 
-const INITIAL_FILTERS = {
+export const INITIAL_FILTERS = {
   category: '',
   account_id: '',
   is_income: '',
+  holiday_id: '',
   start_date: '',
   end_date: '',
   q: '',
@@ -21,7 +22,7 @@ export default function useExpenseFilters() {
       setFilters(INITIAL_FILTERS);
     } else {
       let processedValue = value;
-      
+
       // Parse string booleans from the <select> back into data layer values
       if (key === 'is_income') {
         if (value === 'true') processedValue = true;

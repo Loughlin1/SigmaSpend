@@ -69,6 +69,195 @@
   color: #4a5568;
 }
 
+/* ── Ledger filter bar: search, toggle, chips, drawer ───────────────────── */
+.ledger-filterbar {
+  margin-bottom: 0.5rem;
+}
+
+.ledger-filterbar__top {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.ledger-filterbar__search {
+  position: relative;
+  flex: 1;
+  min-width: 220px;
+}
+
+.ledger-filterbar__search-icon {
+  position: absolute;
+  left: 0.65rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.8rem;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.ledger-filterbar__search-input {
+  padding-left: 2rem !important;
+  padding-right: 2rem !important;
+  margin-bottom: 0;
+}
+
+/* Use our own clear button rather than the browser's. */
+.ledger-filterbar__search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+.ledger-filterbar__search-clear {
+  position: absolute;
+  right: 0.4rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: none;
+  background: #edf2f7;
+  color: #4a5568;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ledger-filterbar__search-clear:hover {
+  background: #e2e8f0;
+  color: #1a202c;
+}
+
+.ledger-filterbar__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+  min-height: 38px;
+}
+
+.ledger-filterbar__toggle--open {
+  background: #ebf8ff;
+  border-color: #90cdf4;
+  color: #2b6cb0;
+}
+
+.ledger-filterbar__badge {
+  background: #3182ce;
+  color: #fff;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.1rem 0.45rem;
+  line-height: 1.4;
+}
+
+.ledger-filterbar__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+}
+
+.ledger-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.3rem 0.2rem 0.65rem;
+  font-size: 0.8rem;
+  color: #2c5282;
+  background: #ebf8ff;
+  border: 1px solid #bee3f8;
+  border-radius: 999px;
+  max-width: 320px;
+}
+
+.ledger-chip__remove {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #2b6cb0;
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ledger-chip__remove:hover {
+  background: #bee3f8;
+}
+
+.ledger-filterbar__clear-all {
+  background: none;
+  border: none;
+  padding: 0.2rem 0.35rem;
+  font: inherit;
+  font-size: 0.8rem;
+  color: #c53030;
+  cursor: pointer;
+}
+
+.ledger-filterbar__clear-all:hover {
+  text-decoration: underline;
+}
+
+.ledger-filterbar__drawer {
+  margin-top: 0.75rem;
+  padding: 0.9rem 1rem 0.25rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fbfdff;
+}
+
+.ledger-filterbar__drawer .ledger-filters {
+  background: transparent;
+  margin-bottom: 0.75rem;
+}
+
+.ledger-filterbar__presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.85rem;
+}
+
+.ledger-preset {
+  padding: 0.25rem 0.7rem;
+  font: inherit;
+  font-size: 0.8rem;
+  border: 1px solid #cbd5e0;
+  border-radius: 999px;
+  background: #fff;
+  color: #4a5568;
+  cursor: pointer;
+}
+
+.ledger-preset:hover {
+  border-color: #90cdf4;
+  color: #2b6cb0;
+}
+
+.ledger-preset--active {
+  background: #3182ce;
+  border-color: #3182ce;
+  color: #fff;
+}
+
+.ledger-preset--active:hover {
+  color: #fff;
+}
+
+.ledger-filterbar__warning {
+  margin: 0 0 0.75rem;
+  font-size: 0.8rem;
+  color: #b7791f;
+}
+
 /* ⚡ RESPONSIVE BREAKPOINT: TABLET & DESKTOP MONITORS */
 @media (min-width: 768px) {
   .ledger-filters {
@@ -91,6 +280,10 @@
 
   .ledger-filters__date {
     min-width: 140px;
+  }
+
+  .ledger-filters__field--wide {
+    flex: 2 1 280px;
   }
 
   .ledger-filters__actions {

@@ -25,3 +25,4 @@ run_logs/
 # Claude
 .claude/
 .agents/
+skills-lock.json

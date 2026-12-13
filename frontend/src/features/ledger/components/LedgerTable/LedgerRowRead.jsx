@@ -13,6 +13,7 @@ export default function LedgerRowRead({
   isChecked,
   onSelectRow,
   displayAccountName,
+  fullAccountName,
   displayCategory,
   onStartEdit,
   onDelete,
@@ -20,7 +21,21 @@ export default function LedgerRowRead({
   rowPadding = '0.75rem 1rem',
   holidays = [],
 }) {
-  const tdStyle = { fontSize: '0.85rem', padding: rowPadding, cursor: 'pointer' };
+  const tdStyle = { fontSize: '0.85rem', padding: rowPadding, cursor: onRowClick ? 'pointer' : 'default' };
+
+  // Clicking anywhere on the row opens the detail sidebar, except on controls
+  // (checkbox, links, buttons) that have their own behaviour.
+  const handleRowClick = (e) => {
+    if (!onRowClick) return;
+    if (e.target.closest('input, button, a, select, label, .ledger-row__select')) return;
+    onRowClick(expense);
+  };
+
+  // The checkbox cell is a generous click target; shift-click selects a range.
+  const handleSelectCellClick = (e) => {
+    if (e.target.tagName === 'INPUT') return; // the checkbox handles its own click
+    onSelectRow(e.shiftKey);
+  };
 
   // Find a holiday whose date range covers this expense, only if not already assigned
   const expDate = parseDMY(expense.date);
@@ -35,9 +50,23 @@ export default function LedgerRowRead({
   const assignedHoliday = expense.holiday_id ? holidays.find(h => h.id === expense.holiday_id) : null;
 
   return (
-    <tr style={{ background: isChecked ? '#f7fafc' : 'transparent' }}>
-      <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: rowPadding }}>
-        <input type="checkbox" checked={isChecked} onChange={onSelectRow} />
+    <tr
+      className={`ledger-row${isChecked ? ' ledger-row--selected' : ''}`}
+      onClick={handleRowClick}
+      aria-selected={isChecked}
+    >
+      <td
+        className="ledger-row__select"
+        style={{ textAlign: 'center', verticalAlign: 'middle', padding: rowPadding, cursor: 'pointer' }}
+        onClick={handleSelectCellClick}
+      >
+        <input
+          type="checkbox"
+          checked={isChecked}
+          aria-label={`Select ${expense.description || 'transaction'}`}
+          onChange={() => {}}
+          onClick={(e) => onSelectRow(e.shiftKey)}
+        />
       </td>
       <td className="ledger-table-date" style={tdStyle}>
         <span>{formatTransactionDate(expense.date)}</span>
@@ -64,7 +93,6 @@ export default function LedgerRowRead({
       </td>
       <td
         style={{ ...tdStyle, textDecoration: 'underline dotted', textDecorationColor: '#cbd5e0' }}
-        onClick={() => onRowClick && onRowClick(expense)}
         title="Click to view details"
       >
         {expense.description}
@@ -76,19 +104,25 @@ export default function LedgerRowRead({
         {suggestedHoliday && (
           <span
             title={`Date falls within "${suggestedHoliday.name}" — click to assign`}
-            onClick={() => onRowClick && onRowClick(expense)}
             style={{ marginLeft: '0.4rem', fontSize: '0.72rem', background: '#fffff0', color: '#b7791f', border: '1px dashed #f6e05e', borderRadius: '4px', padding: '0.1rem 0.35rem', fontWeight: 500, whiteSpace: 'nowrap', cursor: 'pointer' }}
           >
             {suggestedHoliday.flag || '✈️'} {suggestedHoliday.name}?
           </span>
         )}
       </td>
-      <td style={tdStyle}>{displayAccountName}</td>
+      <td style={tdStyle} title={fullAccountName}>{displayAccountName}</td>
       <td style={tdStyle}>{displayCategory.icon} {displayCategory.name}</td>
       <td style={tdStyle}>{expense.notes || <span style={{ color: '#ccc' }}>—</span>}</td>
-      <td style={tdStyle}>{expense.is_income ? 'Income' : 'Expense'}</td>
-      <td className="ledger-table-amount" style={{ ...tdStyle, color: expense.is_income ? '#22543d' : '#2d3748' }}>
-        £{Number(expense.amount).toFixed(2)}
+      <td style={tdStyle}>
+        <span className={`ledger-type-pill ledger-type-pill--${expense.is_income ? 'income' : 'expense'}`}>
+          {expense.is_income ? 'Income' : 'Expense'}
+        </span>
+      </td>
+      <td
+        className="ledger-table-amount"
+        style={{ ...tdStyle, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: expense.is_income ? '#276749' : '#2d3748', fontWeight: expense.is_income ? 600 : 400 }}
+      >
+        {expense.is_income ? '+' : ''}£{Number(expense.amount).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
       </td>
       <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: rowPadding }}>
         <div style={{ display: 'flex', gap: '0.25rem', justifyContent: 'center', fontSize: '0.85rem' }}>

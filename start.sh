@@ -1,5 +1,11 @@
 #!/bin/bash
 # SigmaSpend startup script
+
+# Production is off-limits to Claude Code (it sets CLAUDECODE=1). See CLAUDE.md.
+if [[ -n "$CLAUDECODE" ]]; then
+    echo "Refusing to start production SigmaSpend from Claude Code. Use 'make dev'." >&2
+    exit 1
+fi
 set +m  # suppress job control notifications
 
 REPO="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"

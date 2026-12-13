@@ -17,6 +17,15 @@ NPM      := $(NVM_INIT) npm --prefix $(FRONTEND)
 
 .DEFAULT_GOAL := help
 
+# Refuse production targets when invoked by Claude Code (it sets CLAUDECODE=1).
+# Claude must only run SigmaSpend in dev mode; see CLAUDE.md.
+define NO_CLAUDE_PROD
+	@if [ -n "$$CLAUDECODE" ]; then \
+		echo "Refusing '$@': production targets are off-limits to Claude Code. Use the dev targets."; \
+		exit 1; \
+	fi
+endef
+
 .PHONY: help install install-backend install-frontend \
         dev dev-backend dev-frontend \
         start stop restart status logs \
@@ -90,12 +99,17 @@ migrate-dev:
 # ---------------------------------------------------------------------------
 
 start:
+	$(NO_CLAUDE_PROD)
 	@bash start.sh
 
 stop:
+	$(NO_CLAUDE_PROD)
 	@bash stop.sh
 
-restart: stop start
+restart:
+	$(NO_CLAUDE_PROD)
+	@$(MAKE) stop
+	@$(MAKE) start
 
 status:
 	@for port in $(BACKEND_PORT) $(FRONTEND_PORT) $(DEV_PORT); do \
@@ -109,6 +123,7 @@ logs:
 	tail -f $(LOGS)/backend.log $(LOGS)/frontend.log
 
 migrate-prod:
+	$(NO_CLAUDE_PROD)
 	$(MAKE) -C $(BACKEND) migrate-prod
 
 # ---------------------------------------------------------------------------

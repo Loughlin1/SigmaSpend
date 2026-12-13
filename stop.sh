@@ -1,6 +1,12 @@
 #!/bin/bash
 # SigmaSpend shutdown script
 
+# Production is off-limits to Claude Code (it sets CLAUDECODE=1). See CLAUDE.md.
+if [[ -n "$CLAUDECODE" ]]; then
+    echo "Refusing to stop production SigmaSpend from Claude Code. Ask the user to run it." >&2
+    exit 1
+fi
+
 BACKEND_PORT=8100
 FRONTEND_PORT=8101
 

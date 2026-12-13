@@ -7,6 +7,15 @@ ALEMBIC := .venv/bin/alembic
 
 .PHONY: help venv install run-dev run-prod migrate-dev migrate-prod test clean db-reset-dev db-reset-prod
 
+# Refuse production targets when invoked by Claude Code (it sets CLAUDECODE=1).
+# Claude must only run SigmaSpend in dev mode; see CLAUDE.md.
+define NO_CLAUDE_PROD
+	@if [ -n "$$CLAUDECODE" ]; then \
+		echo "Refusing '$@': production targets are off-limits to Claude Code. Use the dev targets."; \
+		exit 1; \
+	fi
+endef
+
 # Default target when simply running `make`
 help:
 	@echo "======================================================================"
@@ -66,15 +75,18 @@ db-reset-dev:
 # ============================================================================
 
 run-prod:
+	$(NO_CLAUDE_PROD)
 	@echo "[Runtime] Launching SigmaSpend FastAPI Core Server [PRODUCTION]..."
 	# Dropped --reload flag for deployment resource optimization
 	APP_ENV=production $(UVICORN) app.main:app --host 127.0.0.1 --port 8100
 
 migrate-prod:
+	$(NO_CLAUDE_PROD)
 	@echo "[Migration] Running secure database upgrades [PRODUCTION]..."
 	APP_ENV=production $(ALEMBIC) upgrade head
 
 db-reset-prod:
+	$(NO_CLAUDE_PROD)
 	@echo "[Database] WARNING: Purging production database containing confidential data..."
 	# Cleans absolute path safely outside code repository matching your secure folder layout
 	rm -f /Users/loughlindavidson/SecureDocuments/SigmaSpend/sigmaspend_prod.db

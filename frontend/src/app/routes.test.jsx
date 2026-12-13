@@ -17,12 +17,14 @@ vi.mock('../features/dashboard/components/Dashboard', () => ({ default: () => <d
 vi.mock('../features/ledger/components/LedgerSection', () => ({
   default: () => <div data-testid="ledger">Ledger</div>,
 }));
-vi.mock('../features/holidays/components/HolidayAnalyticsSection', () => ({
-  default: ({ onViewTransactions }) => (
-    <button type="button" onClick={() => onViewTransactions(3)}>View trip transactions</button>
+vi.mock('../features/holidays/components/Trips', () => ({
+  default: ({ onOpenTransactions, adding }) => (
+    <>
+      <button type="button" onClick={() => onOpenTransactions({ holiday_id: '3' })}>View trip transactions</button>
+      {adding && <div>Adding a trip</div>}
+    </>
   ),
 }));
-vi.mock('../features/holidays/components/HolidayList', () => ({ default: () => <div>Holiday list</div> }));
 vi.mock('../features/budget/components/BudgetSection', () => ({ default: () => <div>Budget section</div> }));
 vi.mock('../features/bank-accounts/components/BankAccountList/BankAccountList', () => ({ default: () => <div>Accounts section</div> }));
 vi.mock('../features/categories/components/CategoryManager', () => ({ default: () => <div>Categories section</div> }));
@@ -123,10 +125,11 @@ describe('app routes', () => {
     expect(screen.getByRole('dialog', { name: 'Import dialog' })).toBeInTheDocument();
   });
 
-  it('puts holiday summaries and holiday management on one page', () => {
+  it('adds a trip from the Holidays page header', () => {
     renderAt('/holidays');
-    expect(screen.getByRole('button', { name: 'View trip transactions' })).toBeInTheDocument();
-    expect(screen.getByText('Holiday list')).toBeInTheDocument();
+    expect(screen.queryByText('Adding a trip')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '+ Add trip' }));
+    expect(screen.getByText('Adding a trip')).toBeInTheDocument();
   });
 
   it('drills down from a chart by linking to Transactions with the filters in the URL', () => {

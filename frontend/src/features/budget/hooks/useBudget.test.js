@@ -152,10 +152,10 @@ describe('useBudget', () => {
       await result.current.fetchActuals();
     });
 
-    expect(result.current.actuals['Food']).toBe(200);
+    expect(result.current.actuals['Food']).toEqual({ out: 200, in: 0 });
   });
 
-  it('counts money out as spending, so income never shows as negative spend', async () => {
+  it('keeps money out and money in per category, for the page to net', async () => {
     expenseApi.getSummary
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([
@@ -167,12 +167,12 @@ describe('useBudget', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     await act(async () => { await result.current.fetchActuals(); });
 
-    expect(result.current.actuals.Income).toBe(0);
-    expect(result.current.subActuals['Emergency Fund']).toBe(500);
-    expect(result.current.actuals.Groceries).toBe(174);
+    expect(result.current.actuals.Income).toEqual({ out: 0, in: 4715 });
+    expect(result.current.subActuals['Emergency Fund']).toEqual({ out: 500, in: 500 });
+    expect(result.current.actuals.Groceries).toEqual({ out: 174, in: 10 });
   });
 
-  it('counts money out per month for the year and range views', async () => {
+  it('keeps money out and in per month for the year and range views', async () => {
     expenseApi.getSummary.mockResolvedValue([
       { type: 'category', category_name: 'Income', period: '2026-09', total_income: 4715, total_expenses: 0, net: 4715 },
       { type: 'subcategory', category_name: 'Coffee', period: '2026-09', total_income: 0, total_expenses: 44, net: -44 },
@@ -180,7 +180,7 @@ describe('useBudget', () => {
     const { result } = renderHook(() => useBudget());
     let maps;
     await act(async () => { maps = await result.current.fetchYearActuals(2026); });
-    expect(maps.catMap.Income['2026-09']).toBe(0);
-    expect(maps.subMap.Coffee['2026-09']).toBe(44);
+    expect(maps.catMap.Income['2026-09']).toEqual({ out: 0, in: 4715 });
+    expect(maps.subMap.Coffee['2026-09']).toEqual({ out: 44, in: 0 });
   });
 });

@@ -52,6 +52,24 @@ describe('pickDefaultMonth', () => {
   });
 });
 
+describe('monthlyTotals', () => {
+  it('nets paybacks and transfers per category, leaving net unchanged', () => {
+    const totals = monthlyTotals([
+      total('2026-09', 4800, 790),
+      cat('2026-09', 'Salary', 0, 4200),
+      cat('2026-09', 'Eating Out', 120, 40),                      // £40 paid back by a friend
+      cat('2026-09', 'Savings', 500, 500),                        // transfer: out of current, into savings
+      cat('2026-09', 'Bills', 170, 60),
+    ]);
+    // Spent: 80 + 0 + 110 = 190 (not 790). Income: 4,200 (not 4,800). Net: 4,010 either way.
+    expect(totals['2026-09']).toEqual({ income: 4200, expenses: 190, net: 4010 });
+  });
+
+  it('falls back to the raw totals for a month with no category rows', () => {
+    expect(monthlyTotals([total('2026-08', 2000, 900)])['2026-08']).toEqual({ income: 2000, expenses: 900, net: 1100 });
+  });
+});
+
 describe('percentChange', () => {
   it('compares with the previous value', () => {
     expect(percentChange(120, 100)).toBe(20);

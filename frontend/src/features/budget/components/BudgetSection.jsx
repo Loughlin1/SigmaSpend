@@ -1,15 +1,37 @@
 // src/features/budget/components/BudgetSection.jsx
-import { forwardRef, useImperativeHandle, useState } from 'react';
+// The Budget page's content. The view and period live in the URL
+// (?month=2026-09, ?view=year&year=2026, ?view=range&from=2026-01&to=2026-06),
+// so Back, reloads and links all keep them. With no month, it shows last month.
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import useBudget from '../hooks/useBudget';
+import BudgetSummary from './BudgetSummary';
 import BudgetTable from './BudgetTable';
-import BudgetYearTable from './BudgetYearTable';
-import BudgetMonthsTable from './BudgetMonthsTable';
-import BudgetPieChart from './BudgetPieChart';
-import RulesSummary from './RulesSummary';
-import { getLastMonthBounds } from '../../../utils/calendarUtils';
+import BudgetPeriodTable from './BudgetPeriodTable';
+import { linesWithSpent, monthRange } from '../budgetMath';
+import { isMonthKey, monthBounds, monthLabel, shiftMonth, toMonthKey } from '../../dashboard/utils/dashboard';
+import '../../../styles/dashboard.css';
+import '../../../styles/budget.css';
 
-const BudgetSection = forwardRef(({ categories = [], onCategoryUpdated, onDrillDown, className = '', defaultCollapsed = true }, ref) => {
-  const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
+const VIEWS = [
+  { key: 'month', label: 'Month' },
+  { key: 'year', label: 'Year' },
+  { key: 'range', label: 'Range' },
+];
+
+const isYear = (v) => /^\d{4}$/.test(v ?? '');
+
+function Stepper({ label, value, onPrev, onNext, nextDisabled, prevLabel, nextLabel }) {
+  return (
+    <div className="month-switcher" role="group" aria-label={label}>
+      <button type="button" className="month-switcher__step" onClick={onPrev} aria-label={prevLabel}>‹</button>
+      <h2 className="month-switcher__label" aria-live="polite">{value}</h2>
+      <button type="button" className="month-switcher__step" onClick={onNext} disabled={nextDisabled} aria-label={nextLabel}>›</button>
+    </div>
+  );
+}
+
+export default function BudgetSection({ categories = [], onCategoryUpdated, onDrillDown, today }) {
   const {
     budgets, updateBudget,
     bucketBudgets, updateBucketBudget,
@@ -17,204 +39,148 @@ const BudgetSection = forwardRef(({ categories = [], onCategoryUpdated, onDrillD
     monthlyIncome, updateIncome,
     updateBucket,
     loading, error,
-    fetchYearActuals,
     fetchRangeActuals,
   } = useBudget();
 
-  const { start, end } = getLastMonthBounds();
-  const currentMonth = start.slice(0, 7); // "YYYY-MM"
-  const currentYear = new Date().getFullYear();
-  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
-  const [filters, setFilters] = useState({ start_date: start, end_date: end });
-  const [viewMode, setViewMode] = useState('month'); // 'month' | 'year' | 'months'
-  const [selectedYear, setSelectedYear] = useState(currentYear);
-  const [rangeStart, setRangeStart] = useState(`${currentYear - 1}-${String(new Date().getMonth() + 1).padStart(2, '0')}`);
-  const [rangeEnd, setRangeEnd] = useState(currentMonth);
+  const currentKey = toMonthKey(today ?? new Date());
+  const currentYear = Number(currentKey.slice(0, 4));
+  const [params, setParams] = useSearchParams();
+  const [showEmpty, setShowEmpty] = useState(false);
 
-  useImperativeHandle(ref, () => ({
-    refreshBudget: () => fetchActuals(filters),
-  }));
+  const view = VIEWS.some(v => v.key === params.get('view')) ? params.get('view') : 'month';
+  const monthParam = params.get('month');
+  const month = isMonthKey(monthParam) && monthParam <= currentKey ? monthParam : shiftMonth(currentKey, -1);
+  const year = isYear(params.get('year')) && Number(params.get('year')) <= currentYear ? Number(params.get('year')) : currentYear;
+  const from = isMonthKey(params.get('from')) ? params.get('from') : shiftMonth(currentKey, -11);
+  const to = isMonthKey(params.get('to')) ? params.get('to') : currentKey;
 
-  const handleMonthChange = (e) => {
-    const ym = e.target.value; // "YYYY-MM"
-    const [year, month] = ym.split('-').map(Number);
-    const lastDay = new Date(year, month, 0).getDate();
-    const next = {
-      start_date: `${ym}-01`,
-      end_date: `${ym}-${String(lastDay).padStart(2, '0')}`,
-    };
-    setSelectedMonth(ym);
-    setFilters(next);
-    fetchActuals(next);
+  const update = (changes) => {
+    const next = new URLSearchParams(params);
+    Object.entries(changes).forEach(([k, v]) => (v === null ? next.delete(k) : next.set(k, v)));
+    setParams(next, { replace: true, preventScrollReset: true });
   };
+
+  const range = monthBounds(month);
+  useEffect(() => { fetchActuals(monthBounds(month)); }, [fetchActuals, month]);
+
+  const parents = useMemo(() => categories.filter(c => !c.parent_id), [categories]);
+  const lines = useMemo(() => linesWithSpent(parents, actuals, subActuals), [parents, actuals, subActuals]);
+
+  const periodMonths = view === 'year'
+    ? monthRange(`${year}-01`, `${year}-12`)
+    : view === 'range' ? monthRange(from, to) : [];
 
   const handleBucketChange = async (categoryId, bucket) => {
     await updateBucket(categoryId, bucket);
-    if (onCategoryUpdated) onCategoryUpdated();
+    onCategoryUpdated?.();
   };
 
-  const parentCategories = categories.filter(c => !c.parent_id);
-
-  // Only include actuals for bucketed items — untagged categories are excluded from budget tracking
-  const bucketedActuals = {};
-  const bucketedSubActuals = {};
-  for (const cat of parentCategories) {
-    const hasSubs = cat.subcategories?.length > 0;
-    if (hasSubs) {
-      // Only include subcategories that have a bucket
-      for (const sub of cat.subcategories) {
-        if (sub.bucket) bucketedSubActuals[sub.name] = subActuals[sub.name] || 0;
-      }
-    } else if (cat.bucket) {
-      bucketedActuals[cat.name] = actuals[cat.name] || 0;
-    }
-  }
+  const openLine = (line, filters = range) => onDrillDown?.({ category: line.categoryFilter, ...filters });
 
   return (
-    <section className={`sectionCard ${className}`}>
-      <div className="account-list__header" onClick={() => setIsCollapsed(prev => !prev)}>
-        <h3>Budget Planner</h3>
-        <button className="collapse-button" type="button">
-          {isCollapsed ? '▸' : '▾'}
-        </button>
+    <div className="budget-page">
+      <div className="budget-toolbar">
+        <div className="segmented" role="group" aria-label="Budget view">
+          {VIEWS.map(v => (
+            <button
+              key={v.key}
+              type="button"
+              className="segmented__option"
+              aria-pressed={view === v.key}
+              onClick={() => update({ view: v.key === 'month' ? null : v.key })}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+
+        {view === 'month' && (
+          <>
+            <Stepper
+              label="Month"
+              value={monthLabel(month)}
+              onPrev={() => update({ month: shiftMonth(month, -1) })}
+              onNext={() => update({ month: shiftMonth(month, 1) })}
+              nextDisabled={month >= currentKey}
+              prevLabel="Previous month"
+              nextLabel="Next month"
+            />
+            {month !== currentKey && (
+              <button type="button" className="inlineButton" onClick={() => update({ month: currentKey })}>This month</button>
+            )}
+          </>
+        )}
+
+        {view === 'year' && (
+          <Stepper
+            label="Year"
+            value={String(year)}
+            onPrev={() => update({ year: String(year - 1) })}
+            onNext={() => update({ year: String(year + 1) })}
+            nextDisabled={year >= currentYear}
+            prevLabel="Previous year"
+            nextLabel="Next year"
+          />
+        )}
+
+        {view === 'range' && (
+          <div className="budget-range" role="group" aria-label="Months">
+            <label>
+              From
+              <input type="month" value={from} max={currentKey} onChange={e => isMonthKey(e.target.value) && update({ from: e.target.value })} />
+            </label>
+            <label>
+              To
+              <input type="month" value={to} max={currentKey} onChange={e => isMonthKey(e.target.value) && update({ to: e.target.value })} />
+            </label>
+          </div>
+        )}
+
+        <label className="budget-toolbar__toggle">
+          <input type="checkbox" checked={showEmpty} onChange={e => setShowEmpty(e.target.checked)} />
+          Show categories with nothing spent
+        </label>
       </div>
 
-      {!isCollapsed && (
+      {parents.length === 0 ? (
+        <p className="budget-muted">No categories yet. Add some in Settings → Categories to start budgeting.</p>
+      ) : view === 'month' ? (
         <>
-          <div className="headingRow" style={{ marginTop: '1rem', marginBottom: '1rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <label style={{ fontSize: '0.875rem', color: '#4a5568', fontWeight: 500, whiteSpace: 'nowrap' }}>
-                Monthly net income (£)
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                placeholder="e.g. 3000"
-                value={monthlyIncome}
-                onChange={e => updateIncome(e.target.value)}
-                className="budgetInput"
-                style={{ width: '140px' }}
-                aria-label="Monthly net income"
-              />
-            </div>
-            <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-              {['month', 'year', 'months'].map(mode => (
-                <button
-                  key={mode}
-                  type="button"
-                  className="inlineButton"
-                  style={{ fontWeight: viewMode === mode ? 700 : 400 }}
-                  onClick={() => setViewMode(mode)}
-                >
-                  {mode.charAt(0).toUpperCase() + mode.slice(1)}
-                </button>
-              ))}
-              {viewMode === 'year' && (
-                <input
-                  type="number"
-                  min="2020"
-                  max={currentYear + 1}
-                  value={selectedYear}
-                  onChange={e => setSelectedYear(Number(e.target.value))}
-                  className="budgetInput"
-                  style={{ width: '80px' }}
-                />
-              )}
-              {viewMode === 'month' && (
-                <>
-                  <input
-                    type="month"
-                    value={selectedMonth}
-                    onChange={handleMonthChange}
-                    className="inlineButton"
-                  />
-                  <button className="inlineButton" onClick={() => fetchActuals(filters)}>Refresh</button>
-                </>
-              )}
-              {viewMode === 'months' && (
-                <>
-                  <input
-                    type="month"
-                    value={rangeStart}
-                    onChange={e => setRangeStart(e.target.value)}
-                    className="inlineButton"
-                  />
-                  <span style={{ fontSize: '0.82rem', color: '#718096' }}>to</span>
-                  <input
-                    type="month"
-                    value={rangeEnd}
-                    onChange={e => setRangeEnd(e.target.value)}
-                    className="inlineButton"
-                  />
-                </>
-              )}
-            </div>
-          </div>
-
-          <RulesSummary
-            categories={parentCategories}
-            actuals={bucketedActuals}
-            subActuals={bucketedSubActuals}
-            parentActuals={actuals}
-            bucketBudgets={bucketBudgets}
-            monthlyIncome={monthlyIncome}
-          />
-
-          {error && <p className="errorText">Error loading actuals: {error.message}</p>}
-
-          {parentCategories.length === 0 ? (
-            <p style={{ color: '#4a5568' }}>No categories found. Add categories first.</p>
-          ) : viewMode === 'year' ? (
-            <BudgetYearTable
-              categories={parentCategories}
-              budgets={budgets}
-              bucketBudgets={bucketBudgets}
-              year={selectedYear}
-              fetchYearActuals={fetchYearActuals}
-              onDrillDown={onDrillDown}
-            />
-          ) : viewMode === 'months' ? (
-            <BudgetMonthsTable
-              categories={parentCategories}
-              budgets={budgets}
-              bucketBudgets={bucketBudgets}
-              startMonth={rangeStart}
-              endMonth={rangeEnd}
-              fetchRangeActuals={fetchRangeActuals}
-              onDrillDown={onDrillDown}
-            />
-          ) : loading ? (
-            <p style={{ color: '#4a5568' }}>Loading actuals…</p>
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '2rem', marginTop: '1rem' }}>
-              <BudgetTable
-                categories={parentCategories}
-                budgets={budgets}
-                bucketBudgets={bucketBudgets}
-                actuals={actuals}
-                subActuals={subActuals}
-                parentActuals={actuals}
-                onBudgetChange={updateBudget}
-                onBucketBudgetChange={updateBucketBudget}
-                onBucketChange={handleBucketChange}
-                startDate={filters.start_date}
-                endDate={filters.end_date}
-                onDrillDown={onDrillDown}
-              />
-              <BudgetPieChart
-                categories={parentCategories}
-                actuals={actuals}
-                subActuals={subActuals}
-                bucketBudgets={bucketBudgets}
-              />
-            </div>
+          {error && (
+            <p className="errorText" role="alert">Couldn’t load this month’s spending. Check the backend is running, then try again.</p>
           )}
+          <div className={loading ? 'budget-page__loading' : undefined} aria-busy={loading}>
+            <BudgetSummary
+              lines={lines}
+              income={monthlyIncome}
+              bucketBudgets={bucketBudgets}
+              onIncomeChange={updateIncome}
+              onBucketBudgetChange={updateBucketBudget}
+              monthName={monthLabel(month, { month: 'long' })}
+            />
+            <BudgetTable
+              lines={lines}
+              budgets={budgets}
+              bucketBudgets={bucketBudgets}
+              income={monthlyIncome}
+              showEmpty={showEmpty}
+              onBudgetChange={updateBudget}
+              onBucketChange={handleBucketChange}
+              onOpen={onDrillDown ? (line) => openLine(line) : undefined}
+            />
+          </div>
         </>
+      ) : (
+        <BudgetPeriodTable
+          categories={parents}
+          budgets={budgets}
+          months={periodMonths}
+          currentKey={currentKey}
+          fetchRangeActuals={fetchRangeActuals}
+          showEmpty={showEmpty}
+          onDrillDown={onDrillDown}
+        />
       )}
-    </section>
+    </div>
   );
-});
-
-BudgetSection.displayName = 'BudgetSection';
-export default BudgetSection;
+}

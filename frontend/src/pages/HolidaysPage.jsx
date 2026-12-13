@@ -1,7 +1,7 @@
 // src/pages/HolidaysPage.jsx
+import { useState } from 'react';
 import PageHeader from '../components/PageHeader';
-import HolidayAnalyticsSection from '../features/holidays/components/HolidayAnalyticsSection';
-import HolidayList from '../features/holidays/components/HolidayList';
+import Trips from '../features/holidays/components/Trips';
 import { useAppData } from '../app/appData';
 import { useOpenTransactions } from '../app/navigation';
 
@@ -10,26 +10,25 @@ export default function HolidaysPage() {
     holidays, holidaysLoading, holidaysError, createHoliday, updateHoliday, deleteHoliday,
   } = useAppData();
   const openTransactions = useOpenTransactions();
+  const [adding, setAdding] = useState(false);
 
   return (
     <>
-      <PageHeader title="Holidays" description="Track what each trip cost, and manage your holidays." />
-
-      <HolidayAnalyticsSection
-        holidays={holidays}
-        loading={holidaysLoading}
-        defaultCollapsed={false}
-        onViewTransactions={(holidayId) => openTransactions({ holiday_id: String(holidayId) })}
+      <PageHeader
+        title="Holidays"
+        description="See what each trip cost and where the money went."
+        actions={<button type="button" className="button" onClick={() => setAdding(true)}>+ Add trip</button>}
       />
-
-      <HolidayList
+      <Trips
         holidays={holidays}
         loading={holidaysLoading}
         error={holidaysError}
         onCreateHoliday={createHoliday}
         onUpdateHoliday={updateHoliday}
         onDeleteHoliday={deleteHoliday}
-        defaultCollapsed={false}
+        onOpenTransactions={openTransactions}
+        adding={adding}
+        onAddingChange={setAdding}
       />
     </>
   );

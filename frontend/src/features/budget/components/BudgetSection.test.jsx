@@ -1,0 +1,143 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import BudgetSection from './BudgetSection';
+import { expenseApi, budgetApi, bucketBudgetApi, incomeApi, categoryApi } from '../../../api/client';
+
+vi.mock('../../../api/client', () => ({
+  expenseApi: { getSummary: vi.fn() },
+  budgetApi: { getAll: vi.fn(), upsert: vi.fn(), delete: vi.fn() },
+  bucketBudgetApi: { getAll: vi.fn(), upsert: vi.fn(), delete: vi.fn() },
+  incomeApi: { get: vi.fn(), update: vi.fn() },
+  categoryApi: { updateBucket: vi.fn() },
+}));
+
+const TODAY = new Date(2026, 9, 15); // 15 Oct 2026
+
+const CATEGORIES = [
+  { id: 1, name: 'Rent', icon: '🏠', bucket: '50_needs', subcategories: [] },
+  { id: 2, name: 'Coffee', icon: '☕', bucket: '30_wants', subcategories: [] },
+  { id: 3, name: 'Savings', icon: '💰', bucket: '20_savings', subcategories: [] },
+  { id: 4, name: 'Gifts', icon: '🎁', bucket: null, subcategories: [] },
+  { id: 5, name: 'Hobbies', icon: '🎨', bucket: '30_wants', subcategories: [] },
+];
+
+const row = (period, name, expenses) => ({
+  period, type: 'category', category_name: name, total_income: 0, total_expenses: expenses, net: -expenses,
+});
+
+function renderAt(path, props = {}) {
+  const onDrillDown = vi.fn();
+  const router = createMemoryRouter(
+    [{ path: '/budget', element: <BudgetSection categories={CATEGORIES} onDrillDown={onDrillDown} today={TODAY} {...props} /> }],
+    { initialEntries: [path] },
+  );
+  render(<RouterProvider router={router} />);
+  return { router, onDrillDown };
+}
+
+describe('BudgetSection', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    budgetApi.getAll.mockResolvedValue([{ category_id: 2, amount: 40, period: 'monthly' }]);
+    bucketBudgetApi.getAll.mockResolvedValue([]);
+    incomeApi.get.mockResolvedValue({ monthly_net_income: 1000 });
+    incomeApi.update.mockResolvedValue({});
+    budgetApi.upsert.mockResolvedValue({});
+    expenseApi.getSummary.mockImplementation(({ start_date }) => Promise.resolve(
+      start_date === '2026-09-01'
+        ? [row('2026-09', 'Rent', 500), row('2026-09', 'Coffee', 50), row('2026-09', 'Gifts', 30)]
+        : [],
+    ));
+  });
+
+  it('opens on last month, and steps through months in the URL', async () => {
+    const { router } = renderAt('/budget');
+    expect(screen.getByRole('heading', { name: 'September 2026' })).toBeInTheDocument();
+    await screen.findByText(/spent in September/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
+    expect(router.state.location.search).toBe('?month=2026-10');
+    expect(screen.getByRole('heading', { name: 'October 2026' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled();
+  });
+
+  it('shows the plan against take-home pay, with status in words', async () => {
+    renderAt('/budget?month=2026-09');
+    const plan = await screen.findByRole('region', { name: 'Your 60/30/10 plan' });
+    await waitFor(() => expect(within(plan).getByText('£550')).toBeInTheDocument());
+    expect(within(plan).getByText(/£450 not spent/)).toBeInTheDocument();
+    // Needs: £500 of a £600 target (83%, so still "ok"); Wants: £50 of £300; Savings: £0 of £100.
+    const needs = within(plan).getByRole('heading', { name: 'Needs' }).closest('li');
+    expect(within(needs).getByText(/£100 left/)).toHaveClass('budget-status--ok');
+    expect(within(plan).getByText(/£250 left/)).toBeInTheDocument();
+    expect(within(plan).getByText(/£30 went to categories that aren’t in a bucket/)).toBeInTheDocument();
+  });
+
+  it('flags a category that went over its budget', async () => {
+    renderAt('/budget?month=2026-09');
+    await screen.findByText(/spent in September/);
+    await waitFor(() => expect(screen.getByText(/£10 over/)).toBeInTheDocument()); // Coffee: £50 of £40
+  });
+
+  it('hides categories with nothing spent and no budget until asked', async () => {
+    renderAt('/budget?month=2026-09');
+    await screen.findByText(/spent in September/);
+    expect(screen.queryByText('Hobbies')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Show categories with nothing spent'));
+    expect(screen.getByText('Hobbies')).toBeInTheDocument();
+  });
+
+  it('saves a category budget when you leave the field, not on every keystroke', async () => {
+    renderAt('/budget?month=2026-09');
+    const input = await screen.findByLabelText('Monthly budget for Rent');
+    fireEvent.change(input, { target: { value: '55' } });
+    fireEvent.change(input, { target: { value: '550' } });
+    expect(budgetApi.upsert).not.toHaveBeenCalled();
+    fireEvent.blur(input);
+    await waitFor(() => expect(budgetApi.upsert).toHaveBeenCalledWith(1, { amount: 550, period: 'monthly' }));
+    expect(budgetApi.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts the saved value back on Escape', async () => {
+    renderAt('/budget?month=2026-09');
+    const input = await screen.findByLabelText('Monthly budget for Coffee');
+    await waitFor(() => expect(input).toHaveValue('40'));
+    fireEvent.change(input, { target: { value: '99' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(input).toHaveValue('40');
+    fireEvent.blur(input);
+    expect(budgetApi.upsert).not.toHaveBeenCalled();
+  });
+
+  it('opens the transactions behind a spent amount', async () => {
+    const { onDrillDown } = renderAt('/budget?month=2026-09');
+    fireEvent.click(await screen.findByRole('button', { name: '£500.00' }));
+    expect(onDrillDown).toHaveBeenCalledWith({ category: 'Rent', start_date: '2026-09-01', end_date: '2026-09-30' });
+  });
+
+  it('shows a month-by-month table for a year', async () => {
+    expenseApi.getSummary.mockImplementation(({ start_date }) => Promise.resolve(
+      start_date === '2026-01-01'
+        ? [row('2026-02', 'Coffee', 45), row('2026-03', 'Coffee', 20)]
+        : [],
+    ));
+    const { router } = renderAt('/budget');
+    fireEvent.click(screen.getByRole('button', { name: 'Year' }));
+    expect(router.state.location.search).toBe('?view=year');
+    const table = await screen.findByRole('table');
+    expect(within(table).getByRole('columnheader', { name: 'Feb' })).toBeInTheDocument();
+    // Coffee's £45 in February is over its £40 budget.
+    expect(within(table).getByRole('button', { name: '£45' }).closest('td')).toHaveClass('is-over');
+    expect(within(table).getAllByText('£65').length).toBeGreaterThan(0);
+  });
+
+  it('changes a category’s bucket', async () => {
+    categoryApi.updateBucket.mockResolvedValue({});
+    const onCategoryUpdated = vi.fn();
+    renderAt('/budget?month=2026-09', { onCategoryUpdated });
+    fireEvent.change(await screen.findByLabelText('Bucket for Gifts'), { target: { value: '30_wants' } });
+    await waitFor(() => expect(categoryApi.updateBucket).toHaveBeenCalledWith(4, '30_wants'));
+    expect(onCategoryUpdated).toHaveBeenCalled();
+  });
+});

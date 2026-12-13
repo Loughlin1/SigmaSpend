@@ -5,21 +5,16 @@ import { useAppData } from '../app/appData';
 import { useOpenTransactions } from '../app/navigation';
 
 export default function BudgetPage() {
-  const { categories, accounts, fetchCategories } = useAppData();
+  const { categories, fetchCategories } = useAppData();
   const openTransactions = useOpenTransactions();
 
   return (
     <>
-      <PageHeader title="Budget" description="Plan spending by category and compare it with what you actually spent." />
-
-      <BudgetSection
-        categories={categories}
-        accounts={accounts}
-        onCategoryUpdated={fetchCategories}
-        onDrillDown={openTransactions}
-        defaultCollapsed={false}
-        className="sectionCard--primary"
+      <PageHeader
+        title="Budget"
+        description="Split your take-home pay into Needs, Wants and Savings, and see how each month measured up."
       />
+      <BudgetSection categories={categories} onCategoryUpdated={fetchCategories} onDrillDown={openTransactions} />
     </>
   );
 }

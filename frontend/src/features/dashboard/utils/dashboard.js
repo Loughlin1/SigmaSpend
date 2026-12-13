@@ -1,6 +1,8 @@
 // src/features/dashboard/utils/dashboard.js
 // Pure helpers behind the Overview dashboard. Months are "YYYY-MM" keys in local time.
 
+import { flowOf, leafFlows, netIncome, netSpend, spendByParent } from '../../../utils/spending';
+
 const pad = (n) => String(n).padStart(2, '0');
 
 export const toMonthKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
@@ -29,17 +31,31 @@ export function monthWindow(endKey, count = 12) {
 }
 
 const num = (v) => Number(v) || 0;
+const round2 = (n) => Math.round(n * 100) / 100;
 
-// Monthly totals from the summary's "total" rows: { "2026-09": { income, expenses, net } }.
+const rowsByPeriod = (rows) => {
+  const by = {};
+  rows.forEach(r => { (by[r.period] ??= []).push(r); });
+  return by;
+};
+
+// Monthly totals: { "2026-09": { income, expenses, net } }. Spending and income are netted per
+// category (see utils/spending.js), so paybacks lower spending instead of counting as income,
+// and transfers between your own accounts filed in one category don't inflate either. Net is
+// unchanged: it is still money in − money out. A month with no category rows falls back to
+// its raw totals.
 export function monthlyTotals(rows = []) {
   const totals = {};
-  rows.forEach(row => {
-    if (String(row.type).toLowerCase() !== 'total') return;
-    totals[row.period] = {
-      income: num(row.total_income),
-      expenses: num(row.total_expenses),
-      net: num(row.net),
-    };
+  Object.entries(rowsByPeriod(rows)).forEach(([period, periodRows]) => {
+    const leaves = leafFlows(periodRows);
+    if (leaves.length) {
+      const expenses = round2(leaves.reduce((s, l) => s + netSpend(l.flow), 0));
+      const income = round2(leaves.reduce((s, l) => s + netIncome(l.flow), 0));
+      totals[period] = { income, expenses, net: round2(income - expenses) };
+      return;
+    }
+    const total = periodRows.find(r => String(r.type).toLowerCase() === 'total');
+    if (total) totals[period] = { income: num(total.total_income), expenses: num(total.total_expenses), net: num(total.net) };
   });
   return totals;
 }
@@ -67,9 +83,9 @@ export function percentChange(current, previous) {
 
 // Where the money went in a month: parent categories by spending, largest first.
 export function topCategories(rows = [], monthKey, limit = 5) {
-  const all = rows
-    .filter(r => r.period === monthKey && String(r.type).toLowerCase() === 'category' && num(r.total_expenses) > 0)
-    .map(r => ({ name: r.category_name || 'Uncategorized', amount: num(r.total_expenses) }))
+  const all = Object.entries(spendByParent(rows.filter(r => r.period === monthKey)))
+    .filter(([, amount]) => amount > 0)
+    .map(([name, amount]) => ({ name, amount }))
     .sort((a, b) => b.amount - a.amount);
   const total = all.reduce((s, c) => s + c.amount, 0);
   const items = all.slice(0, limit).map(c => ({ ...c, share: total ? c.amount / total : 0 }));
@@ -81,8 +97,8 @@ export function topCategories(rows = [], monthKey, limit = 5) {
   };
 }
 
-// Budget progress for a month, matching the Budget page: spent is the category's net
-// outgoings (refunds count against it) and yearly budgets are spread evenly over 12 months.
+// Budget progress for a month, matching the Budget page: spent is the category's money out
+// net of money back (see utils/spending.js) and yearly budgets are spread evenly over 12 months.
 export function budgetProgress(budgets = [], categories = [], rows = [], monthKey) {
   // Categories arrive as parents with nested `subcategories`; index every level by id.
   const byId = new Map();
@@ -92,13 +108,13 @@ export function budgetProgress(budgets = [], categories = [], rows = [], monthKe
       byId.set(s.id, { ...s, parent_id: s.parent_id ?? c.id, parent_name: s.parent_name ?? c.name });
     });
   });
+  const monthRows = rows.filter(r => r.period === monthKey);
+  const parentSpend = spendByParent(monthRows);
   const spentFor = (cat) => {
     const isSub = cat.parent_id != null || cat.is_subcategory;
-    const type = isSub ? 'subcategory' : 'category';
-    const row = rows.find(r => r.period === monthKey
-      && String(r.type).toLowerCase() === type
-      && r.category_name === cat.name);
-    return row ? -num(row.net) : 0;
+    if (!isSub) return parentSpend[cat.name] || 0;
+    const row = monthRows.find(r => String(r.type).toLowerCase() === 'subcategory' && r.category_name === cat.name);
+    return row ? netSpend(flowOf(row)) : 0;
   };
 
   return budgets

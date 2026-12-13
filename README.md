@@ -8,13 +8,13 @@ A modern local personal finance tracker.
 
 ## Features
 
-- **Overview** — the month at a glance: spent, income, net and uncategorised count, a 12-month spending chart, where the money went, budgets and the latest transactions; every figure links through to the matching transactions
+- **Overview** — the month at a glance: spent, income, net and uncategorised count, a 12-month spending chart, where the money went, budgets and the latest transactions; every figure links through to the matching transactions. Spending is counted net per category: paybacks filed in the same category lower it, and both sides of a transfer between your accounts cancel out
 - **Import** — import CSV/PDF bank statements from any page via the sidebar's *Import statement* button
 - **Transactions** — search (press `/`), filter and sort, with filters kept in the URL so views can be bookmarked and shared; money in / out / net totals for everything matching the filters; change a category straight from its chip (with Undo); bulk categorise, delete, export to CSV, re-run rules or assign a holiday
 - **Transaction panel** — open any transaction to view, edit or add it in one side panel: step through the page with ←/→, assign a holiday (with a suggestion when the date falls within a trip), and see *More like this* — the newest similar transactions, the last 12 months' total and monthly average
 - **Automation Rules** — keyword rules that auto-categorise transactions on import. Make one from the transaction panel with a suggested, editable keyword and a live preview of what it would match, optionally filing the matching uncategorised transactions straight away; re-running rules only fills in uncategorised transactions
-- **Budget Planner** — set monthly budgets per category; view actuals vs limits across month, year, and custom date ranges grouped by Needs / Wants / Savings buckets
-- **Holidays & Trips** — create holiday records, assign expenses to trips, view per-holiday spend breakdowns with category pie charts
+- **Budget** — split your take-home pay 60/30/10 into Needs, Wants and Savings and see how each month measured up (Savings counts what you moved into savings), with your own target per bucket if you prefer; set a monthly budget and bucket per category; switch between a month, a whole year or a range of months, with the view kept in the URL; click any amount to see its transactions
+- **Holidays** — trips coming up and past trips, each with its total, cost per night and a breakdown of where the money went (reimbursements netted off); headline figures across all trips; add and edit trips in a dialog with a searchable flag picker that suggests a flag from the destination
 - **Settings** — accounts, categories, rules, backups and logs in one tabbed page
 - **Database Backups** — automatic daily SQLite backups via APScheduler; manual trigger from Settings → Backup; keeps last 30 copies
 - **Logs Viewer** — structured log browser with level and module filters
@@ -24,6 +24,7 @@ A modern local personal finance tracker.
 
 ## Screenshots
 *Data shown in these screenshots is fictional and for illustrative purposes only.*
+To recapture them, run the dev app (`make dev`) with the sample data, then `node scripts/take-screenshots.js` (needs `npm install` in `scripts/` once).
 
 <p>
   <img src="docs/screenshots/01-overview.png" width="49%" alt="Overview: the month's spending, income and net, a 12-month spending chart and where the money went" />
@@ -36,8 +37,8 @@ A modern local personal finance tracker.
 </p>
 
 <p>
-  <img src="docs/screenshots/02-budget-planner.png" width="49%" alt="Budget planner: Needs, Wants and Savings targets against September's spending" />
-  <img src="docs/screenshots/03-holiday-analytics.png" width="49%" alt="Holidays: spending per trip with category pie charts" />
+  <img src="docs/screenshots/02-budget-planner.png" width="49%" alt="Budget: September's take-home pay split into Needs, Wants and Savings against their targets, with spending per category" />
+  <img src="docs/screenshots/03-holiday-analytics.png" width="49%" alt="Holidays: headline trip figures, and each trip's total, cost per night and spending by category" />
 </p>
 
 <p>
@@ -81,9 +82,9 @@ sigmaspend/
 │       │   ├── automation/           # Category rule management
 │       │   ├── backup/               # Database backup UI
 │       │   ├── bank-accounts/        # Account creation and management
-│       │   ├── budget/               # Budget planner (month / year / months views)
+│       │   ├── budget/               # Budget: 60/30/10 plan, category budgets, month / year / range views
 │       │   ├── categories/           # Category manager
-│       │   ├── holidays/             # Holiday CRUD, analytics, and pie charts
+│       │   ├── holidays/             # Trips: cards with spending breakdowns, add/edit dialog, flag picker
 │       │   ├── ledger/               # Transactions table, filters, bulk actions, transaction panel, rule builder
 │       │   └── logs-viewer/          # Structured log browser
 │       ├── styles/                   # Global CSS
@@ -403,7 +404,7 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_expense_service.py` | Core business logic |
 | `test_utilities.py` | Date parsing |
 
-### Frontend (Vitest + React Testing Library) — 374 tests
+### Frontend (Vitest + React Testing Library) — 398 tests
 
 ```bash
 cd frontend
@@ -412,9 +413,11 @@ npm run test:watch   # watch mode
 npm run test:coverage
 ```
 
+Helpers tested: net spending (`spending`), budget maths (`budgetMath`), trip dates, breakdowns and flags (`holidayUtils`), Overview figures (`dashboard`), rule keywords (`ruleKeyword`)
+
 Hooks tested: `useExpenses`, `useExpenseAnalytics`, `useRules`, `useAccounts`, `useBanks`, `useBudget`, `useCategories`, `useHolidays`, `useExpenseFilters`, `useLogs`
 
-Components tested: `TransactionPanel`, `SimilarTransactions`, `LedgerSection`, `LedgerTable`, `LedgerRowRead`, `LedgerFilters`, `BulkActionsPanel`, `CategoryPicker`, `ConfirmationModal`, `ImportStatementDialog`, `Dashboard`, `HolidayList`, `HolidayAnalyticsSection`, `BackupSection`, plus the app routes
+Components tested: `TransactionPanel`, `SimilarTransactions`, `LedgerSection`, `LedgerTable`, `LedgerRowRead`, `LedgerFilters`, `BulkActionsPanel`, `CategoryPicker`, `ConfirmationModal`, `ImportStatementDialog`, `Dashboard`, `BudgetSection`, `Trips`, `TripDialog`, `BackupSection`, plus the app routes
 
 ---
 

@@ -2,142 +2,110 @@
 /**
  * take-screenshots.js
  *
- * Captures README-quality screenshots of the SigmaSpend app.
- * Requires the backend (port 8100) and frontend (port 5173 dev / 8101 preview) to already be running.
+ * Captures the README screenshots from the DEV app, never production.
+ * Start the dev app first (`make dev`: backend on 8100, Vite on 5173) with the sample data loaded.
  *
  * Usage (from repo root):
- *   node scripts/take-screenshots.js
+ *   node scripts/take-screenshots.js                  # every shot
+ *   node scripts/take-screenshots.js 02-budget-planner 03-holiday-analytics
  *
- * Output: docs/screenshots/*.png  (2880×1800 retina — 1440px logical)
+ * Output: docs/screenshots/<name>.png (1440×900 at 2×, so 2880×1800).
+ * Every step only navigates and opens panels or dialogs; nothing is saved in the app.
  */
 
 const { chromium } = require("playwright");
 const path = require("path");
 const fs = require("fs");
 
+const BASE_URL = process.env.SCREENSHOT_BASE_URL || "http://localhost:5173";
 const OUT_DIR = path.join(__dirname, "..", "docs", "screenshots");
-fs.mkdirSync(OUT_DIR, { recursive: true });
 
-const VIEWPORT = { width: 1440, height: 900 };
-const BASE_URL = "http://localhost:8101";
-
-async function save(page, name) {
-  const file = path.join(OUT_DIR, `${name}.png`);
-  await page.screenshot({ path: file, fullPage: false });
-  console.log(`  ✓ saved ${name}.png`);
+// The prod frontend is served on 8101 and holds real data: refuse anything but a dev server.
+const { hostname, port } = new URL(BASE_URL);
+if (!["localhost", "127.0.0.1"].includes(hostname) || port === "8101") {
+  console.error(`Refusing to capture from ${BASE_URL}: use the dev server (http://localhost:5173).`);
+  process.exit(1);
 }
 
-async function settle(page, ms = 800) {
-  await page.waitForTimeout(ms);
-}
+// The sample data runs to September 2026, so pages that pick a month are pointed at it.
+const SAMPLE_MONTH = "2026-09";
 
-/** Scroll a .sectionCard whose h3 matches `heading` into view. */
-async function scrollToCard(page, heading) {
-  await page.evaluate((h) => {
-    const cards = Array.from(document.querySelectorAll(".sectionCard"));
-    const card = cards.find((c) => {
-      const el = c.querySelector("h2, h3");
-      return el && el.textContent.trim().startsWith(h);
-    });
-    if (card) card.scrollIntoView({ behavior: "instant", block: "start" });
-  }, heading);
-  await page.waitForTimeout(400);
-}
+const SHOTS = [
+  {
+    name: "00-import",
+    path: "/",
+    act: (page) => page.getByRole("button", { name: /Import statement/ }).first().click(),
+  },
+  { name: "01-overview", path: `/?month=${SAMPLE_MONTH}` },
+  { name: "02-budget-planner", path: `/budget?month=${SAMPLE_MONTH}` },
+  { name: "03-holiday-analytics", path: "/holidays" },
+  { name: "04-ledger", path: "/transactions" },
+  {
+    name: "05-transaction-panel",
+    path: "/transactions?q=starbucks",
+    act: (page) => page.locator("tr.ledger-row .ledger-cell-desc__text").first().click(),
+  },
+  {
+    name: "06-rule-builder",
+    path: "/transactions?q=tesco",
+    act: async (page) => {
+      await page.locator("tr.ledger-row .ledger-cell-desc__text").first().click();
+      await page.getByRole("button", { name: "Make a rule" }).click();
+    },
+  },
+  { name: "07-settings-rules", path: "/settings/rules" },
+];
 
-/** Click a button whose visible text starts with `label` (case-insensitive). */
-async function clickButton(page, label) {
-  const btn = page.getByRole("button", { name: new RegExp(`^${label}`, "i") }).first();
-  if (await btn.isVisible({ timeout: 2000 }).catch(() => false)) {
-    await btn.click();
-    await page.waitForTimeout(600);
-    return true;
+async function launch() {
+  try {
+    return await chromium.launch({ headless: true });
+  } catch {
+    // Playwright's own browser isn't installed: use the local Chrome instead.
+    return chromium.launch({ headless: true, channel: "chrome" });
   }
-  return false;
 }
 
 (async () => {
-  const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({
-    viewport: VIEWPORT,
-    deviceScaleFactor: 2,
-  });
-  const page = await context.newPage();
-
-  console.log("Loading app...");
-  await page.goto(BASE_URL, { waitUntil: "networkidle" });
-
-  // Trigger lazy rendering by scrolling to bottom then back
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await settle(page, 1500);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await settle(page, 1000);
-
-  // ── 0. Import Bank Statement ──────────────────────────────────────────────
-  console.log("\n[0/5] Import Bank Statement");
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await settle(page, 600);
-  await save(page, "00-import");
-
-  // ── 1. Financial Summaries (analytics charts) ─────────────────────────────
-  console.log("\n[1/5] Financial Summaries");
-  await scrollToCard(page, "Financial Summaries");
-  // Switch to Year view to show the full 2026 picture
-  await clickButton(page, "Year");
-  await settle(page, 1200);
-  // Scroll back into view after button click may have moved the page
-  await scrollToCard(page, "Financial Summaries");
-  await settle(page);
-  await save(page, "01-analytics");
-
-  // ── 2. Budget Planner ─────────────────────────────────────────────────────
-  console.log("[2/5] Budget Planner");
-  await scrollToCard(page, "Budget Planner");
-  await settle(page, 400);
-  // Expand if collapsed
-  const budgetToggle = page.locator(".sectionCard").filter({ hasText: "Budget Planner" }).locator("button").first();
-  const budgetToggleText = await budgetToggle.textContent().catch(() => "");
-  if (budgetToggleText.includes("▸") || budgetToggleText.includes("▶")) {
-    await budgetToggle.click();
-    await settle(page, 1200);
-  }
-  await scrollToCard(page, "Budget Planner");
-  await settle(page, 600);
-  await save(page, "02-budget-planner");
-
-  // ── 3. Holiday Summaries ──────────────────────────────────────────────────
-  console.log("[3/5] Holiday Summaries");
-  await scrollToCard(page, "Holiday Summaries");
-  await settle(page, 400);
-  // Expand if collapsed (the card header has a toggle button)
-  const holidayToggle = page.locator(".sectionCard").filter({ hasText: "Holiday Summaries" }).locator("button").first();
-  const toggleText = await holidayToggle.textContent().catch(() => "");
-  if (toggleText.includes("▸") || toggleText.includes("▶")) {
-    await holidayToggle.click();
-    await settle(page, 1000);
-  }
-  await scrollToCard(page, "Holiday Summaries");
-  await settle(page, 600);
-  await save(page, "03-holiday-analytics");
-
-  // ── 4. Transaction Ledger ─────────────────────────────────────────────────
-  console.log("[4/5] Transaction Ledger");
-  await scrollToCard(page, "Transaction Ledger");
-  await settle(page);
-  await save(page, "04-ledger");
-
-  // ── 5. Expense detail sidebar ─────────────────────────────────────────────
-  console.log("[5/5] Expense detail sidebar");
-  // The description is the 3rd td in each ledger row (no class, plain text)
-  // Click the first one to open the sidebar
-  const descCell = page.locator("table tbody tr").first().locator("td").nth(2);
-  if (await descCell.isVisible({ timeout: 3000 }).catch(() => false)) {
-    await descCell.click();
-    await settle(page, 700);
-    await save(page, "05-expense-sidebar");
-  } else {
-    console.log("  ⚠ Could not find description cell — skipping sidebar shot");
+  const only = new Set(process.argv.slice(2));
+  const unknown = [...only].filter((n) => !SHOTS.some((s) => s.name === n));
+  if (unknown.length) {
+    console.error(`Unknown shot(s): ${unknown.join(", ")}. Known: ${SHOTS.map((s) => s.name).join(", ")}`);
+    process.exit(1);
   }
 
-  await browser.close();
-  console.log(`\nAll screenshots saved to docs/screenshots/`);
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  const browser = await launch();
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+
+  try {
+    // Another project's dev server can hold the port, so check this is SigmaSpend first.
+    await page.goto(BASE_URL, { waitUntil: "networkidle" });
+    if (!(await page.title()).includes("SigmaSpend")) {
+      throw new Error(`${BASE_URL} isn't SigmaSpend. Set SCREENSHOT_BASE_URL to the port Vite printed.`);
+    }
+
+    for (const shot of SHOTS) {
+      if (only.size && !only.has(shot.name)) continue;
+      await page.goto(BASE_URL + shot.path, { waitUntil: "networkidle" });
+      if (shot.act) {
+        await shot.act(page);
+        await page.waitForLoadState("networkidle");
+      }
+      await page.waitForTimeout(1200); // let charts and panels finish animating
+      await page.evaluate(() => document.activeElement?.blur?.()); // no caret or focus ring
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: path.join(OUT_DIR, `${shot.name}.png`) });
+      console.log(`  ✓ ${shot.name}.png`);
+    }
+  } finally {
+    await browser.close();
+  }
+
+  if (errors.length) {
+    console.error(`\nPage errors while capturing:\n  ${errors.join("\n  ")}`);
+    process.exit(1);
+  }
+  console.log(`\nSaved to docs/screenshots/`);
 })();

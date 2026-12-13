@@ -1,13 +1,12 @@
 // src/features/budget/hooks/useBudget.js
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { expenseApi, budgetApi, bucketBudgetApi, incomeApi, categoryApi } from '../../../api/client';
 import { getLastMonthBounds } from '../../../utils/calendarUtils';
+import { EMPTY_FLOW, addFlows, flowOf } from '../../../utils/spending';
 
-// What a summary row counts as spending: its money out. Using net (in − out) made
-// categories that hold income, such as a salary, show as negative spending, and let a
-// transfer into a savings account cancel out the transfer that funded it. The Overview
-// counts spending the same way, so the two pages agree.
-export const spentFrom = (row) => parseFloat(row.total_expenses || 0);
+// Spending figures are kept as money out and money in per category ({ out, in }), so the
+// Budget page can net paybacks and transfers off each category (see utils/spending.js).
+const addRow = (map, name, row) => { map[name] = addFlows(map[name] ?? EMPTY_FLOW, flowOf(row)); };
 
 export default function useBudget() {
   const [budgets, setBudgets] = useState({});
@@ -17,6 +16,9 @@ export default function useBudget() {
   const [monthlyIncome, setMonthlyIncome] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  // Only the latest month's request may set the actuals, so stepping quickly through months
+  // can't leave an older month's figures on screen.
+  const actualsRequest = useRef(0);
 
   const fetchBudgets = useCallback(async () => {
     try {
@@ -109,14 +111,8 @@ export default function useBudget() {
       const type = String(row.type).toLowerCase();
       const name = row.category_name || 'Uncategorized';
       const period = row.period; // "YYYY-MM"
-      const spent = spentFrom(row);
-      if (type === 'category') {
-        if (!catMap[name]) catMap[name] = {};
-        catMap[name][period] = (catMap[name][period] || 0) + spent;
-      } else if (type === 'subcategory') {
-        if (!subMap[name]) subMap[name] = {};
-        subMap[name][period] = (subMap[name][period] || 0) + spent;
-      }
+      if (type === 'category') addRow(catMap[name] ??= {}, period, row);
+      else if (type === 'subcategory') addRow(subMap[name] ??= {}, period, row);
     });
     return { catMap, subMap };
   }, []);
@@ -126,6 +122,7 @@ export default function useBudget() {
   [fetchRangeActuals]);
 
   const fetchActuals = useCallback(async (filters = {}) => {
+    const request = ++actualsRequest.current;
     setLoading(true);
     setError(null);
     try {
@@ -142,19 +139,16 @@ export default function useBudget() {
       (data || []).forEach(row => {
         const type = String(row.type).toLowerCase();
         const name = row.category_name || 'Uncategorized';
-        const spent = spentFrom(row);
-        if (type === 'category') {
-          map[name] = (map[name] || 0) + spent;
-        } else if (type === 'subcategory') {
-          subMap[name] = (subMap[name] || 0) + spent;
-        }
+        if (type === 'category') addRow(map, name, row);
+        else if (type === 'subcategory') addRow(subMap, name, row);
       });
+      if (request !== actualsRequest.current) return;
       setActuals(map);
       setSubActuals(subMap);
     } catch (err) {
-      setError(err);
+      if (request === actualsRequest.current) setError(err);
     } finally {
-      setLoading(false);
+      if (request === actualsRequest.current) setLoading(false);
     }
   }, []);
 

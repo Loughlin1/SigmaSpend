@@ -44,3 +44,23 @@ If a task seems to need production (a prod migration, a release build), stop and
 The hook matches on command text, so it can also block harmless commands that merely mention
 these names (e.g. a script that writes a file containing `start.sh`). Use the Edit/Write tools
 for such file changes instead of trying to slip past the hook.
+
+## Keep the README and screenshots up to date
+
+When a change alters what the user sees or does, update the docs in the same piece of work:
+
+- **README.md:** keep the features list, project structure, API endpoint list, and test counts
+  (from the latest `make test` run) accurate. Describe features in plain words, as a user sees them.
+- **Screenshots** (`docs/screenshots/`): recapture any whose page changed visibly.
+  1. Run the dev app (`make dev`) with the sample data loaded. Capture only from the dev
+     server (http://localhost:5173), never from production on port 8101, which holds real data.
+  2. Run `node scripts/take-screenshots.js`, passing only the names that need updating
+     (for example `02-budget-planner`). Shots are 1440×900 at 2×. The script refuses any
+     host other than a local dev server.
+  3. Look at every new image before using it. Check for empty states, loading spinners, open
+     menus, error messages, and the wrong month (the sample data ends in September 2026).
+  4. If a page, panel or flow is new or renamed, add or update its step in the script's
+     `SHOTS` list, and its `<img>` in the README's screenshot grid, with alt text that says
+     what the image shows. Remove images the README no longer uses.
+- The screenshot steps only navigate and open panels or dialogs. Never save, import or delete
+  anything to get a shot.

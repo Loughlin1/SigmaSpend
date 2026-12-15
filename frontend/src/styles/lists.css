@@ -1,101 +1,4 @@
 /* src/styles/lists.css */
-.account-list {
-  padding: 1rem;
-  border: 1px solid #ccc;
-  border-radius: 8px;
-  background: #fff;
-  width: 100%;
-}
-
-/* Inside a section card, the list is already framed: don't draw a second border. */
-.sectionCard > .account-list {
-  border: none;
-  padding: 0;
-  background: transparent;
-}
-
-/* ⚡ CRITICAL: Allows table container wrapper to scroll instead of breaking layout */
-.account-list__wrapper {
-  width: 100%;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch; /* Smooth inertia scrolling on mobile devices */
-  margin-bottom: 1rem;
-}
-
-.bank-account-table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: auto; /* Allows columns with explicit widths to stay fixed */
-}
-
-.bank-account-table th,
-.bank-account-table td {
-  padding: 0.75rem 0.85rem;
-  border-bottom: 1px solid #eee;
-  text-align: left;
-  vertical-align: top;
-}
-
-.bank-account-table th {
-  background: #f7fafc;
-  font-weight: 600;
-  color: #4a5568;
-  font-size: 0.9rem;
-}
-
-/* Action button boundaries stay anchored safely */
-.bank-account-table th:last-child,
-.bank-account-table td:last-child {
-  width: 130px;
-  min-width: 130px;
-  text-align: center;
-}
-
-/* Text clipping optimizations */
-.bank-account-table td:not(.mapping-cell) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 180px; /* Limits expansion boundaries on mid-sized displays */
-}
-
-.mapping-cell {
-  white-space: normal;
-}
-
-.mapping-details {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.mapping-inputs {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 180px;
-}
-
-.mapping-inputs label {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  font-size: 0.85rem;
-}
-
-.mapping-inputs input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 6px;
-  border: 1px solid #cbd5e0;
-  border-radius: 4px;
-}
-
-.account-list__error,
-.error-text {
-  color: #cc0000;
-  margin-bottom: 1rem;
-}
-
 .account-list__header {
   display: flex;
   justify-content: space-between;
@@ -129,15 +32,7 @@
   color: #2d3748;
 }
 
-.rule-search-input {
-  width: 100%;
-  max-width: 450px;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.9rem;
-  border: 1px solid #cbd5e0;
-  border-radius: 6px;
-  outline: none;
-}
+
 
 
 /* The table's frame. Side-scrolls on narrower screens; on desktop it doesn't need to, which

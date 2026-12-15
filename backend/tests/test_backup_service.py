@@ -7,7 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from app.services.backup import run_backup, list_backups, get_db_path, get_backup_dir
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from app.services.backup import run_backup, list_backups, get_db_path, get_backup_dir, backup_on_shutdown
 
 
 def _make_sqlite_db(directory: str, name: str = "test_db.db") -> str:
@@ -91,6 +95,29 @@ class TestRunBackup:
         backup_dir = Path(db_path).parent / "backups"
         remaining = list(backup_dir.glob("*.db"))
         assert len(remaining) == 2
+
+
+class TestBackupOnShutdown:
+    def test_backs_up_the_database(self, tmp_path):
+        db = tmp_path / "app.db"
+        sqlite3.connect(str(db)).close()
+        path = backup_on_shutdown(f"sqlite:///{db}")
+        assert path is not None and Path(path).exists()
+
+    def test_a_failed_backup_is_logged_not_raised(self, tmp_path, caplog):
+        with patch("app.services.backup.run_backup", side_effect=OSError("disk full")):
+            assert backup_on_shutdown(f"sqlite:///{tmp_path / 'app.db'}") is None
+        assert "Couldn't back up the database" in caplog.text
+
+    def test_the_app_backs_up_when_it_stops_not_before(self):
+        """Stopping the app runs the shutdown backup once; starting it doesn't."""
+        from app import main
+        with patch.object(main.Base.metadata, "create_all"), \
+             patch.object(main, "seed_database_if_empty"), \
+             patch.object(main, "backup_on_shutdown") as backup:
+            with TestClient(main.app):
+                backup.assert_not_called()
+            backup.assert_called_once_with(main.settings.DATABASE_URL)
 
 
 class TestListBackups:

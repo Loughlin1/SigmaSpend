@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session, joinedload
 from app.models.category_rules import CategoryRule
 from app.models.category import Category
 from app.models.expense import Expense
-from app.schemas.category_rules import CategoryRuleCreate
-from app.exceptions import CategoryNotFoundError, DuplicateRuleError, RuleNotFoundError
+from app.schemas.category_rules import CategoryRuleCreate, CategoryRuleUpdate
+from app.exceptions import BadRequestError, CategoryNotFoundError, DuplicateRuleError, RuleNotFoundError
 
 MATCH_FIELDS = ("description", "notes")
 
@@ -149,6 +149,38 @@ class RuleService:
         if not rule:
             raise RuleNotFoundError(f"Rule '{rule_id}' not found")
         return rule
+
+    @staticmethod
+    def update(db: Session, rule_id: int, rule_in: CategoryRuleUpdate) -> CategoryRule:
+        """Change a rule's keyword, field or category. Already-filed transactions are left alone."""
+        rule = RuleService.get_by_id(db, rule_id)
+        normalized_keyword = rule_in.keyword.strip().lower()
+        target_field = rule_in.match_field.strip().lower()
+
+        if not normalized_keyword:
+            raise BadRequestError("A rule needs a keyword.")
+        if target_field not in MATCH_FIELDS:
+            raise BadRequestError(f"match_field must be one of {', '.join(MATCH_FIELDS)}.")
+        if not db.query(Category).filter(Category.id == rule_in.category_id).first():
+            raise CategoryNotFoundError(f"Target category ID {rule_in.category_id} does not exist.")
+        if db.query(CategoryRule).filter(
+            CategoryRule.keyword == normalized_keyword,
+            CategoryRule.match_field == target_field,
+            CategoryRule.id != rule_id,
+        ).first():
+            raise DuplicateRuleError("A rule for this keyword already exists.")
+
+        rule.keyword = normalized_keyword
+        rule.match_field = target_field
+        rule.category_id = rule_in.category_id
+        db.commit()
+        logger.info(
+            f"Updated rule ID {rule_id} -> '{normalized_keyword}' ({target_field}) "
+            f"maps to Category ID {rule_in.category_id}"
+        )
+        return db.query(CategoryRule).options(
+            joinedload(_CATEGORY_REL)
+        ).filter(CategoryRule.id == rule_id).first()
 
     @staticmethod
     def delete(db: Session, rule_id: int) -> None:

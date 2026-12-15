@@ -18,7 +18,7 @@ from app.api.deps import require_api_key
 from app.database.session import SessionLocal, engine, Base
 from app.database.seeder import seed_database_if_empty
 from app.api.endpoints import upload, expenses, categories, rules, accounts, banks, logs, budgets, income, bucket_budgets, holidays, backup
-from app.services.backup import run_backup
+from app.services.backup import backup_on_shutdown
 # Import models to ensure they're registered with Base.metadata
 from app.models.bank_account import BankAccount
 from app.models.expense import Expense
@@ -45,26 +45,11 @@ async def lifespan(app: FastAPI):
     finally:
         db.close()
 
-    # 3. Start scheduled database backups (daily at 02:00)
-    from apscheduler.schedulers.asyncio import AsyncIOScheduler
-    from apscheduler.triggers.cron import CronTrigger
-
-    scheduler = AsyncIOScheduler()
-    scheduler.add_job(
-        lambda: run_backup(settings.DATABASE_URL),
-        trigger=CronTrigger(hour=2, minute=0),
-        id="daily_db_backup",
-        name="Daily SQLite backup",
-        replace_existing=True,
-    )
-    scheduler.start()
-    logger.info("[Startup] Backup scheduler started — daily at 02:00.")
-
     yield
 
-    # Shutdown Sequence
-    scheduler.shutdown(wait=False)
-    logger.info("[Shutdown] Backup scheduler stopped.")
+    # Shutdown Sequence: back up the database every time the app stops.
+    backup_on_shutdown(settings.DATABASE_URL)
+
 
 _docs_url = None if settings.APP_ENV == "production" else "/docs"
 _redoc_url = None if settings.APP_ENV == "production" else "/redoc"

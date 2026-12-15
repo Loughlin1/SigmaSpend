@@ -25,6 +25,12 @@ class CategoryRuleCreate(BaseModel):
     apply_to_uncategorised: bool = False
 
 
+class CategoryRuleUpdate(BaseModel):
+    keyword: str
+    match_field: str
+    category_id: int
+
+
 class CategoryRuleResponse(CategoryRuleBase):
     id: int
     category_id: int

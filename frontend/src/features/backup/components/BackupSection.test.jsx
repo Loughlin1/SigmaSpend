@@ -15,39 +15,29 @@ const MOCK_BACKUPS = [
   { filename: 'db_backup_20240114_020000.db', path: '/data/backups/db_backup_20240114_020000.db', size_kb: 126.0, created_at: '2024-01-14T02:00:00' },
 ];
 
+// What POST /backup/trigger really returns: the file name, never the server path.
+const TRIGGER_RESPONSE = { message: 'Backup created successfully.', filename: 'db_backup_20240115_030000.db' };
+
 describe('BackupSection', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('renders the section heading', () => {
+  it('renders the section heading and the Back up now button', async () => {
     backupApi.list.mockResolvedValueOnce([]);
     render(<BackupSection />);
-    expect(screen.getByText('Database Backups')).toBeInTheDocument();
-  });
-
-  it('is collapsed by default and hides content', () => {
-    backupApi.list.mockResolvedValueOnce([]);
-    render(<BackupSection />);
-    expect(screen.queryByRole('button', { name: /Back Up Now/i })).not.toBeInTheDocument();
-  });
-
-  it('expands when header is clicked', async () => {
-    backupApi.list.mockResolvedValueOnce([]);
-    render(<BackupSection />);
-    fireEvent.click(screen.getByText('Database Backups'));
-    await waitFor(() => expect(screen.getByRole('button', { name: /Back Up Now/i })).toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: 'Backups' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Back Up Now/i })).toBeInTheDocument();
+    await waitFor(() => expect(backupApi.list).toHaveBeenCalled());
   });
 
   it('shows "No backups yet" when list is empty', async () => {
     backupApi.list.mockResolvedValueOnce([]);
     render(<BackupSection />);
-    fireEvent.click(screen.getByText('Database Backups'));
     await waitFor(() => expect(screen.getByText(/No backups yet/i)).toBeInTheDocument());
   });
 
   it('renders backup file rows when backups exist', async () => {
     backupApi.list.mockResolvedValueOnce(MOCK_BACKUPS);
     render(<BackupSection />);
-    fireEvent.click(screen.getByText('Database Backups'));
     await waitFor(() => expect(screen.getByText('db_backup_20240115_020000.db')).toBeInTheDocument());
     expect(screen.getByText('db_backup_20240114_020000.db')).toBeInTheDocument();
   });
@@ -55,22 +45,19 @@ describe('BackupSection', () => {
   it('marks the newest backup with a "latest" badge', async () => {
     backupApi.list.mockResolvedValueOnce(MOCK_BACKUPS);
     render(<BackupSection />);
-    fireEvent.click(screen.getByText('Database Backups'));
     await waitFor(() => expect(screen.getByText('latest')).toBeInTheDocument());
   });
 
   it('shows size in KB', async () => {
     backupApi.list.mockResolvedValueOnce(MOCK_BACKUPS);
     render(<BackupSection />);
-    fireEvent.click(screen.getByText('Database Backups'));
     await waitFor(() => expect(screen.getByText('128.4 KB')).toBeInTheDocument());
   });
 
   it('calls backupApi.trigger when Back Up Now is clicked', async () => {
     backupApi.list.mockResolvedValue([]);
-    backupApi.trigger.mockResolvedValueOnce({ path: '/data/backups/db_backup_20240115_030000.db' });
+    backupApi.trigger.mockResolvedValueOnce(TRIGGER_RESPONSE);
     render(<BackupSection />);
-    fireEvent.click(screen.getByText('Database Backups'));
     await waitFor(() => screen.getByRole('button', { name: /Back Up Now/i }));
 
     fireEvent.click(screen.getByRole('button', { name: /Back Up Now/i }));
@@ -79,9 +66,8 @@ describe('BackupSection', () => {
 
   it('shows success message with filename after backup', async () => {
     backupApi.list.mockResolvedValue([]);
-    backupApi.trigger.mockResolvedValueOnce({ path: '/data/backups/db_backup_20240115_030000.db' });
+    backupApi.trigger.mockResolvedValueOnce(TRIGGER_RESPONSE);
     render(<BackupSection />);
-    fireEvent.click(screen.getByText('Database Backups'));
     await waitFor(() => screen.getByRole('button', { name: /Back Up Now/i }));
 
     fireEvent.click(screen.getByRole('button', { name: /Back Up Now/i }));
@@ -89,11 +75,20 @@ describe('BackupSection', () => {
     expect(screen.getByText(/db_backup_20240115_030000\.db/)).toBeInTheDocument();
   });
 
+  it('reports success, not failure, when the backup worked', async () => {
+    backupApi.list.mockResolvedValue([]);
+    backupApi.trigger.mockResolvedValueOnce(TRIGGER_RESPONSE);
+    render(<BackupSection />);
+    fireEvent.click(await screen.findByRole('button', { name: /Back Up Now/i }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Backup created: db_backup_20240115_030000.db'));
+    expect(screen.queryByText(/Backup failed/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('shows error message when backup trigger fails', async () => {
     backupApi.list.mockResolvedValue([]);
     backupApi.trigger.mockRejectedValueOnce(new Error('Server error'));
     render(<BackupSection />);
-    fireEvent.click(screen.getByText('Database Backups'));
     await waitFor(() => screen.getByRole('button', { name: /Back Up Now/i }));
 
     fireEvent.click(screen.getByRole('button', { name: /Back Up Now/i }));
@@ -105,19 +100,17 @@ describe('BackupSection', () => {
     let resolve;
     backupApi.trigger.mockReturnValueOnce(new Promise(r => { resolve = r; }));
     render(<BackupSection />);
-    fireEvent.click(screen.getByText('Database Backups'));
     await waitFor(() => screen.getByRole('button', { name: /Back Up Now/i }));
 
     fireEvent.click(screen.getByRole('button', { name: /Back Up Now/i }));
     expect(screen.getByRole('button', { name: /Creating backup/i })).toBeDisabled();
 
-    resolve({ path: '/x/y.db' });
+    resolve(TRIGGER_RESPONSE);
   });
 
-  it('shows informational text about automatic backup schedule', async () => {
+  it('says backups are made whenever the app stops', async () => {
     backupApi.list.mockResolvedValueOnce([]);
     render(<BackupSection />);
-    fireEvent.click(screen.getByText('Database Backups'));
-    await waitFor(() => expect(screen.getByText(/Automatic daily backup/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/automatically every time SigmaSpend stops/i)).toBeInTheDocument());
   });
 });

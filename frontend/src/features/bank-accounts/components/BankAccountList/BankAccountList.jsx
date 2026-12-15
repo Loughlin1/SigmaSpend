@@ -1,89 +1,117 @@
 // src/features/bank-accounts/components/BankAccountList/BankAccountList.jsx
+// Settings → Accounts: each bank account and how its statements are read.
+// Adding and editing happen in a dialog.
 import { useState } from 'react';
-import BankAccountForm from '../BankAccountForm'; // Relative step over to form layout sibling
-import AccountRowRead from './AccountRowRead';
-import AccountRowEdit from './AccountRowEdit';
-
+import SettingsPanel, { SettingsEmpty } from '../../../../components/SettingsPanel';
+import Toast from '../../../../components/ui/Toast';
+import AccountDialog from '../AccountDialog';
+import { LAYOUTS } from '../../accountLayouts';
 import '../../../../styles/lists.css';
 
-export default function BankAccountList({ accounts = [], loading, error, onAccountUpdated, onAccountCreated, defaultCollapsed = true }) {
-  const [editingAccountId, setEditingAccountId] = useState(null);
-  const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
-  const [showAccountForm, setShowAccountForm] = useState(false); // Fully isolated local state!
+function Columns({ account }) {
+  const m = account.mappings ?? {};
+  const cols = account.amount_style === 'split_columns'
+    ? [['Date', m.date_column], ['Description', m.description_column], ['Out', m.amount_out_column], ['In', m.amount_in_column]]
+    : [['Date', m.date_column], ['Description', m.description_column], ['Amount', m.amount_column]];
+  return (
+    <div className="settings-chips">
+      {cols.map(([label, value]) => (
+        <span key={label} className="settings-chip">
+          <span className="settings-chip__label">{label}</span>{value || '—'}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export default function BankAccountList({ accounts = [], loading, error, onAccountUpdated, onAccountCreated }) {
+  const [dialog, setDialog] = useState(null); // null | { account } (account null = adding)
+  const [toast, setToast] = useState(null);
+
+  const withId = (a) => ({ ...a, account_id: a.account_id ?? a.id });
+
+  const saved = async (payload) => {
+    const editing = !!dialog?.account;
+    await (editing ? onAccountUpdated : onAccountCreated)?.();
+    setDialog(null);
+    setToast({ id: Date.now(), message: editing ? `Saved ${payload.account_name}.` : `Added ${payload.account_name}.` });
+  };
+
+  const addButton = (
+    <button type="button" className="button" onClick={() => setDialog({ account: null })}>+ Add account</button>
+  );
 
   return (
-    <section className="sectionCard">
-      <div className="account-list">
-        <div className="account-list__header" onClick={() => setIsCollapsed(!isCollapsed)} style={{ cursor: 'pointer' }}>
-          <h3>Bank Accounts ({accounts.length})</h3>
-          <button className="collapse-button">
-            {isCollapsed ? '▸' : '▾'}
-          </button>
+    <SettingsPanel
+      title="Bank accounts"
+      description="Each account remembers how its bank lays out statements, so imports read the right columns."
+      actions={accounts.length > 0 && addButton}
+    >
+      {error && <p className="errorText" role="alert">Couldn’t load your accounts. Check the backend is running, then reload.</p>}
+
+      {loading && accounts.length === 0 ? (
+        <p className="settings-panel__note">Loading accounts…</p>
+      ) : accounts.length === 0 ? (
+        <SettingsEmpty title="No bank accounts yet">
+          <p>Add an account for each bank you import statements from.</p>
+          {addButton}
+        </SettingsEmpty>
+      ) : (
+        <div className="settings-table-wrap">
+          <table className="settings-table">
+            <thead>
+              <tr>
+                <th>Account</th>
+                <th className="settings-table__hide-sm">Statement layout</th>
+                <th>Column headings</th>
+                <th className="settings-table__actions-col"><span className="visually-hidden">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {accounts.map(withId).map(account => (
+                <tr key={account.account_id}>
+                  <td>
+                    <span className="settings-table__primary">{account.account_name}</span>
+                    <span className="settings-table__secondary">{account.bank_name}</span>
+                  </td>
+                  <td className="settings-table__hide-sm">
+                    <div className="settings-chips">
+                      <span>{LAYOUTS.find(l => l.key === account.amount_style)?.label ?? account.amount_style}</span>
+                      {account.invert_amounts && <span className="settings-chip settings-chip--flag">Credit card</span>}
+                      {account.mappings?.pdf_regex && <span className="settings-chip">PDF pattern</span>}
+                    </div>
+                  </td>
+                  <td><Columns account={account} /></td>
+                  <td>
+                    <div className="ledger-row__actions">
+                      <button
+                        type="button"
+                        className="ledger-row__action"
+                        title="Edit"
+                        aria-label={`Edit ${account.account_name}`}
+                        onClick={() => setDialog({ account })}
+                      >
+                        ✏️
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-        
-        {!isCollapsed && (
-          <>
-            {error && <div className="account-list__error">{error}</div>}
-            {loading ? (
-              <div>Loading accounts...</div>
-            ) : accounts.length === 0 ? (
-              <div>No bank accounts found in the database.</div>
-            ) : (
-              <div className="account-list__wrapper">
-                <table className="bank-account-table">
-                  <thead>
-                    <tr>
-                      <th className="table-header-cell" style={{ width: '20%', textAlign: 'left' }}>Account Name</th>
-                      <th className="table-header-cell" style={{ width: '15%', textAlign: 'left' }}>Bank</th>
-                      <th className="table-header-cell" style={{ width: '12%', textAlign: 'left' }}>Format</th>
-                      <th className="table-header-cell" style={{ width: '15%', textAlign: 'left' }}>Invert Signs</th>
-                      <th className="table-header-cell" style={{ width: '25%', textAlign: 'left' }}>Mappings</th>
-                      <th className="table-header-cell" style={{ width: '13%', textAlign: 'center' }}>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {accounts.map((account) => {
-                      const accountId = account.account_id ?? account.id;
-                      return editingAccountId === accountId ? (
-                        <AccountRowEdit
-                          key={accountId}
-                          account={{ ...account, account_id: accountId }}
-                          onAccountUpdated={onAccountUpdated}
-                          onCancel={() => setEditingAccountId(null)}
-                        />
-                      ) : (
-                        <AccountRowRead
-                          key={accountId}
-                          account={{ ...account, account_id: accountId }}
-                          onStartEdit={(acc) => setEditingAccountId(acc.account_id)}
-                        />
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            
-            <div className="account-list__creation-zone" style={{ marginTop: '20px', paddingTop: '15px', borderTop: '1px dashed #ccc' }}>
-              <button 
-                type="button" 
-                onClick={() => setShowAccountForm(!showAccountForm)} 
-                className="button"
-                style={{ marginBottom: '15px' }}
-              >
-                {showAccountForm ? 'Hide Form' : 'Create New Bank Account'}
-              </button>
-              
-              {showAccountForm && (
-                <BankAccountForm onAccountCreated={async (data) => {
-                  if (typeof onAccountCreated === 'function') await onAccountCreated(data);
-                  setShowAccountForm(false);
-                }} />
-              )}
-            </div>
-          </>
-        )}
-      </div>
-    </section>
+      )}
+
+      {dialog && (
+        <AccountDialog
+          key={dialog.account?.account_id ?? 'new'}
+          account={dialog.account}
+          onSaved={saved}
+          onClose={() => setDialog(null)}
+        />
+      )}
+
+      <Toast key={toast?.id} message={toast?.message} onDismiss={() => setToast(null)} />
+    </SettingsPanel>
   );
 }

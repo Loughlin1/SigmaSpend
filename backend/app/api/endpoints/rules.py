@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.api import deps
 from app.schemas.category_rules import (
-    CategoryRuleCreate, CategoryRuleResponse, PaginatedCategoryRuleResponse, RulePreviewResponse,
+    CategoryRuleCreate, CategoryRuleUpdate, CategoryRuleResponse, PaginatedCategoryRuleResponse, RulePreviewResponse,
 )
 from app.services.rule import RuleService
 
@@ -46,6 +46,11 @@ def preview_rule(
 @router.post("/", response_model=CategoryRuleResponse, status_code=201)
 def create_rule(rule_in: CategoryRuleCreate, db: Session = Depends(deps.get_db)):
     return RuleService.create(db, rule_in)
+
+
+@router.put("/{rule_id}", response_model=CategoryRuleResponse)
+def update_rule(rule_id: int, rule_in: CategoryRuleUpdate, db: Session = Depends(deps.get_db)):
+    return RuleService.update(db, rule_id, rule_in)
 
 
 @router.delete("/{rule_id}", status_code=204)

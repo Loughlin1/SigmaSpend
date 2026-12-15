@@ -42,9 +42,10 @@ export default function useRules() {
   const createRule = useCallback(async (ruleData) => {
     setLoading(true);
     try {
-      await rulesApi.create(ruleData);
+      const created = await rulesApi.create(ruleData);
       // Refresh back to page 1 to let users see their newly added rule
-      await fetchRules("", 1); 
+      await fetchRules("", 1);
+      return created;
     } catch (err) {
       setError(err.response?.data?.detail || err.message || 'Failed to create rule');
       throw err;
@@ -52,6 +53,16 @@ export default function useRules() {
       setLoading(false);
     }
   }, [fetchRules]);
+
+  // Changes a rule. The caller refreshes the list, keeping its own search and page.
+  const updateRule = useCallback(async (ruleId, ruleData) => {
+    try {
+      return await rulesApi.update(ruleId, ruleData);
+    } catch (err) {
+      setError(err.response?.data?.detail || err.message || 'Failed to update rule');
+      throw err;
+    }
+  }, []);
 
   const deleteRule = useCallback(async (ruleId) => {
     setLoading(true);
@@ -99,6 +110,7 @@ export default function useRules() {
     error,
     fetchRules,
     createRule,
+    updateRule,
     deleteRule,
     createRuleFromTransaction
   };

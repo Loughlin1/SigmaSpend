@@ -70,6 +70,7 @@ export const banksApi = {
 export const rulesApi = {
   getAll: (params) => apiClient.get('/rules/', { params }).then(res => res.data),
   create: (payload) => apiClient.post('/rules/', payload).then(res => res.data),
+  update: (id, payload) => apiClient.put(`/rules/${id}`, payload).then(res => res.data),
   // What a rule would match before it's created: counts by category and a few examples.
   preview: (params, config) => apiClient.get('/rules/preview', { params, ...config }).then(res => res.data),
   delete: (id) => apiClient.delete(`/rules/${id}`).then(res => res.data),

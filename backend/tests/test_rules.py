@@ -112,6 +112,62 @@ class TestRulesEndpoints:
         response = client.delete("/api/v1/rules/9999")
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
+    def _create(self, client, category, keyword="tesco"):
+        return client.post(
+            "/api/v1/rules/",
+            json={"keyword": keyword, "match_field": "description", "category_id": category.id},
+        ).json()["id"]
+
+    def test_update_rule_changes_keyword_field_and_category(self, client, db_session, category):
+        """PUT changes a rule and returns it, with its new category."""
+        other = CategoryModel(name="Eating out")
+        db_session.add(other)
+        db_session.flush()
+        rule_id = self._create(client, category)
+        response = client.put(
+            f"/api/v1/rules/{rule_id}",
+            json={"keyword": "  Tesco Express ", "match_field": "notes", "category_id": other.id},
+        )
+        assert response.status_code == status.HTTP_200_OK
+        data = response.json()
+        assert data["keyword"] == "tesco express"
+        assert data["match_field"] == "notes"
+        assert data["category_id"] == other.id
+        assert data["category"]["name"] == "Eating out"
+
+    def test_update_rule_can_keep_its_own_keyword(self, client, category):
+        """Saving a rule unchanged isn't a clash with itself."""
+        rule_id = self._create(client, category)
+        response = client.put(
+            f"/api/v1/rules/{rule_id}",
+            json={"keyword": "tesco", "match_field": "description", "category_id": category.id},
+        )
+        assert response.status_code == status.HTTP_200_OK
+
+    def test_update_rule_to_another_rules_keyword_returns_409(self, client, category):
+        """A rule can't take a keyword another rule already uses."""
+        self._create(client, category, "tesco")
+        rule_id = self._create(client, category, "aldi")
+        response = client.put(
+            f"/api/v1/rules/{rule_id}",
+            json={"keyword": "tesco", "match_field": "description", "category_id": category.id},
+        )
+        assert response.status_code == status.HTTP_409_CONFLICT
+
+    def test_update_rule_rejects_blank_keyword_and_unknown_field(self, client, category):
+        rule_id = self._create(client, category)
+        blank = client.put(f"/api/v1/rules/{rule_id}", json={"keyword": "  ", "match_field": "description", "category_id": category.id})
+        field = client.put(f"/api/v1/rules/{rule_id}", json={"keyword": "x", "match_field": "amount", "category_id": category.id})
+        assert blank.status_code == status.HTTP_400_BAD_REQUEST
+        assert field.status_code == status.HTTP_400_BAD_REQUEST
+
+    def test_update_rule_unknown_rule_or_category_returns_404(self, client, category):
+        rule_id = self._create(client, category)
+        missing_rule = client.put("/api/v1/rules/9999", json={"keyword": "x", "match_field": "description", "category_id": category.id})
+        missing_cat = client.put(f"/api/v1/rules/{rule_id}", json={"keyword": "x", "match_field": "description", "category_id": 9999})
+        assert missing_rule.status_code == status.HTTP_404_NOT_FOUND
+        assert missing_cat.status_code == status.HTTP_404_NOT_FOUND
+
 
 class TestRulePreviewAndApply:
     """Previewing what a rule would match, and filing uncategorised matches on create."""

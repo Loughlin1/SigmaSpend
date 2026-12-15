@@ -12,11 +12,11 @@ A modern local personal finance tracker.
 - **Import** — import CSV/PDF bank statements from any page via the sidebar's *Import statement* button
 - **Transactions** — search (press `/`), filter and sort, with filters kept in the URL so views can be bookmarked and shared; money in / out / net totals for everything matching the filters; change a category straight from its chip (with Undo); bulk categorise, delete, export to CSV, re-run rules or assign a holiday
 - **Transaction panel** — open any transaction to view, edit or add it in one side panel: step through the page with ←/→, assign a holiday (with a suggestion when the date falls within a trip), and see *More like this* — the newest similar transactions, the last 12 months' total and monthly average
-- **Automation Rules** — keyword rules that auto-categorise transactions on import. Make one from the transaction panel with a suggested, editable keyword and a live preview of what it would match, optionally filing the matching uncategorised transactions straight away; re-running rules only fills in uncategorised transactions
+- **Automation Rules** — keyword rules that auto-categorise transactions on import. Make one from the transaction panel with a suggested, editable keyword and a live preview of what it would match, optionally filing the matching uncategorised transactions straight away; add, edit, search and delete them in Settings → Rules; re-running rules only fills in uncategorised transactions
 - **Budget** — split your take-home pay 60/30/10 into Needs, Wants and Savings and see how each month measured up (Savings counts what you moved into savings), with your own target per bucket if you prefer; set a monthly budget and bucket per category; switch between a month, a whole year or a range of months, with the view kept in the URL; click any amount to see its transactions
 - **Holidays** — trips coming up and past trips, each with its total, cost per night and a breakdown of where the money went (reimbursements netted off); headline figures across all trips; add and edit trips in a dialog with a searchable flag picker that suggests a flag from the destination
-- **Settings** — accounts, categories, rules, backups and logs in one tabbed page
-- **Database Backups** — automatic daily SQLite backups via APScheduler; manual trigger from Settings → Backup; keeps last 30 copies
+- **Settings** — accounts, categories, rules, backups and logs in one tabbed page. Each tab is a card with its main action at the top right; adding and editing happen in dialogs like the rest of the app, with edit and delete buttons that appear as you hover a row. Picking a bank fills in its usual statement layout and column headings; adding a subcategory starts from its parent's row; editing a rule shows how many transactions its keyword matches as you type
+- **Database Backups** — a copy of the database is saved every time SigmaSpend stops; make one any time from Settings → Backup; keeps the last 30 copies
 - **Logs Viewer** — structured log browser with level and module filters
 
 
@@ -43,7 +43,7 @@ To recapture them, run the dev app (`make dev`) with the sample data, then `node
 
 <p>
   <img src="docs/screenshots/00-import.png" width="49%" alt="Import bank statement dialog" />
-  <img src="docs/screenshots/07-settings-rules.png" width="49%" alt="Settings: the automation rules tab" />
+  <img src="docs/screenshots/07-settings-rules.png" width="49%" alt="Settings: the Rules tab, with a search box and a table of keywords, where each looks and the category it files into" />
 </p>
 
 ---
@@ -55,7 +55,6 @@ To recapture them, run the dev app (`make dev`) with the sample data, then `node
 | Frontend | React 19 (Vite) |
 | Backend | Python 3.11, FastAPI, SQLAlchemy 2.0 |
 | Database | SQLite (via Alembic migrations) |
-| Scheduling | APScheduler 3.x (daily backups) |
 | PDF Parsing | pdfplumber |
 | AI Classification | Ollama (Llama 3 / Mistral) — optional |
 | Backend Testing | pytest, pytest-asyncio |
@@ -75,15 +74,15 @@ sigmaspend/
 │       ├── api/                      # Centralised Axios API client
 │       ├── app/                      # Routes, layout (sidebar), shared app data
 │       ├── pages/                    # Overview, Transactions, Budget, Holidays, Settings
-│       ├── components/               # Shared UI components (modals, category picker, toasts)
+│       ├── components/               # Shared UI components (form dialog, modals, category picker, toasts, Settings panel)
 │       ├── features/
 │       │   ├── analytics/            # Charts and summary views
 │       │   ├── dashboard/            # Overview dashboard cards and charts
-│       │   ├── automation/           # Category rule management
+│       │   ├── automation/           # Rules tab: rule list, add/edit dialog with a live match count
 │       │   ├── backup/               # Database backup UI
-│       │   ├── bank-accounts/        # Account creation and management
+│       │   ├── bank-accounts/        # Accounts tab: account list and add/edit dialog
 │       │   ├── budget/               # Budget: 60/30/10 plan, category budgets, month / year / range views
-│       │   ├── categories/           # Category manager
+│       │   ├── categories/           # Categories tab: categories, subcategories and add dialog
 │       │   ├── holidays/             # Trips: cards with spending breakdowns, add/edit dialog, flag picker
 │       │   ├── ledger/               # Transactions table, filters, bulk actions, transaction panel, rule builder
 │       │   └── logs-viewer/          # Structured log browser
@@ -280,6 +279,7 @@ All endpoints are prefixed with `/api/v1`.
 | `GET` | `/rules/` | List rules (paginated) |
 | `GET` | `/rules/preview?keyword=…&match_field=description` | What a rule would match before it's created: counts by category, a duplicate flag and examples |
 | `POST` | `/rules/` | Create rule; `apply_to_uncategorised: true` also files matching uncategorised transactions (reported as `applied_count`) |
+| `PUT` | `/rules/{id}` | Change a rule's keyword, field or category (already-filed transactions are left alone) |
 | `DELETE` | `/rules/{id}` | Delete rule |
 
 ### Income — `/income`
@@ -365,7 +365,9 @@ App: `http://localhost:5173` (dev) / `http://localhost:8101` (preview)
 
 ## Database Backups
 
-Backups run automatically every day at **02:00** while the server is running, using SQLite's built-in `backup()` API (safe during live writes). The last 30 copies are kept.
+A backup is made automatically every time the backend stops cleanly (`sigmaspend-stop`, `make stop`, or Ctrl-C on `make dev`), using SQLite's built-in `backup()` API (safe during live writes). The last 30 copies are kept. `sigmaspend-stop` gives the backend up to 15 seconds to finish before force-stopping it. A crash, a force-kill (`kill -9`) or a power cut skips the backup.
+
+In dev, the backend's auto-reload restarts it on every code change, so each reload also makes a backup in `backend/dev_data/backups/`.
 
 Backups are stored alongside the database file in a `backups/` subdirectory.
 
@@ -378,7 +380,7 @@ curl -X POST http://localhost:8100/api/v1/backup/trigger
 
 ## Testing
 
-### Backend (pytest) — 255 tests
+### Backend (pytest) — 263 tests
 
 ```bash
 cd backend
@@ -396,7 +398,7 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_bucket_budgets.py` | Bucket budget upsert/delete |
 | `test_income.py` | Income get/set |
 | `test_backup.py` | Backup endpoints |
-| `test_backup_service.py` | `run_backup()`, `list_backups()`, pruning |
+| `test_backup_service.py` | `run_backup()`, `list_backups()`, pruning, backup on shutdown |
 | `test_logs.py` | Log filtering |
 | `test_rules.py` | Rule CRUD, match preview, filing uncategorised matches |
 | `test_upload.py` | CSV/PDF statement upload |
@@ -404,7 +406,7 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_expense_service.py` | Core business logic |
 | `test_utilities.py` | Date parsing |
 
-### Frontend (Vitest + React Testing Library) — 398 tests
+### Frontend (Vitest + React Testing Library) — 410 tests
 
 ```bash
 cd frontend

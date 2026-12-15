@@ -46,7 +46,6 @@ export function AccountsSettings() {
       error={accountsError}
       onAccountUpdated={fetchAccounts}
       onAccountCreated={fetchAccounts}
-      defaultCollapsed={false}
     />
   );
 }
@@ -59,20 +58,19 @@ export function CategoriesSettings() {
       onCreateCategory={createCategory}
       loading={categoriesLoading}
       error={categoriesError}
-      defaultCollapsed={false}
     />
   );
 }
 
 export function RulesSettings() {
   const { categories } = useAppData();
-  return <AutomationSection categories={categories} defaultCollapsed={false} />;
+  return <AutomationSection categories={categories} />;
 }
 
 export function BackupSettings() {
-  return <BackupSection defaultCollapsed={false} />;
+  return <BackupSection />;
 }
 
 export function LogsSettings() {
-  return <LogsSection defaultCollapsed={false} />;
+  return <LogsSection />;
 }

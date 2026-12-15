@@ -46,7 +46,7 @@ def seed_dev_data(db: Session):
             acc = BankAccount(
                 account_name=name, bank_name=bank,
                 amount_style=style, invert_amounts=invert,
-                mappings={"date": "Date", "description": "Description", "amount": "Amount"},
+                mappings={"date_column": "Date", "description_column": "Description", "amount_column": "Amount"},
             )
             db.add(acc)
             db.flush()

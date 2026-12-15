@@ -1,135 +1,149 @@
-// src/components/CategoryManager.jsx
-import { useState } from 'react';
+// src/features/categories/components/CategoryManager.jsx
+// Settings → Categories: main categories and the subcategories under each.
+// Adding happens in a dialog; a row's "Add subcategory" opens it with that parent chosen.
+import { useId, useState } from 'react';
+import SettingsPanel, { SettingsEmpty } from '../../../components/SettingsPanel';
+import FormDialog, { DialogField } from '../../../components/ui/FormDialog';
+import { controlProps } from '../../../components/ui/dialogControl';
+import Toast from '../../../components/ui/Toast';
 import '../../../styles/lists.css';
-import '../../../styles/forms.css';
 
-export default function CategoryManager({ categories = [], onCreateCategory, loading, error, defaultCollapsed = true }) {
-  const [newName, setNewName] = useState('');
-  const [targetParentId, setTargetParentId] = useState(''); // Empty string means Root Category
-  const [showForm, setShowForm] = useState(false);
-  const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
-  const [saveError, setSaveError] = useState('');
+function CategoryDialog({ categories, parentId, onSave, onClose }) {
+  const [name, setName] = useState('');
+  const [parent, setParent] = useState(parentId == null ? '' : String(parentId));
+  const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(null);
+  const id = useId();
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setSaveError('');
-    if (!newName.trim()) return;
+  const parentName = categories.find(c => String(c.id) === parent)?.name;
+  const nameError = touched && !name.trim() ? 'Give the category a name' : null;
 
+  const save = async () => {
+    setTouched(true);
+    if (!name.trim()) return;
     setSaving(true);
+    setSaveError(null);
     try {
-      const pid = targetParentId === '' ? null : Number(targetParentId);
-      await onCreateCategory(newName.trim(), pid);
-      setNewName('');
-      setTargetParentId('');
-      setShowForm(false);
+      await onSave(name.trim(), parent === '' ? null : Number(parent));
     } catch (err) {
-      setSaveError(err.response?.data?.detail || 'Failed to save.');
-    } finally {
+      setSaveError(err?.response?.data?.detail || 'Couldn’t add the category. Check the backend is running, then try again.');
       setSaving(false);
     }
   };
 
   return (
-    <section className="sectionCard">
-      <div className="account-list">
-        <div className="account-list__header" onClick={() => setIsCollapsed(!isCollapsed)}>
-          <h3>Categories & Subcategories</h3>
-          <button className="collapse-button" type="button">{isCollapsed ? '▸' : '▾'}</button>
-        </div>
+    <FormDialog
+      title={parentId != null && parentName ? `Add a subcategory to ${parentName}` : 'Add a category'}
+      onClose={onClose}
+      onSubmit={save}
+      submitLabel={parent === '' ? 'Add category' : 'Add subcategory'}
+      saving={saving}
+      error={saveError}
+    >
+      <DialogField id={`${id}-name`} label="Name" error={nameError}>
+        <input
+          {...controlProps(`${id}-name`, nameError)}
+          value={name}
+          onChange={e => setName(e.target.value)}
+          placeholder={parent === '' ? 'e.g. Utilities' : 'e.g. Electricity'}
+          maxLength={80}
+        />
+      </DialogField>
+      <DialogField
+        id={`${id}-parent`}
+        label="Sits under"
+        hint={parent === '' ? 'A main category, with room for subcategories of its own.' : `A subcategory of ${parentName}.`}
+      >
+        <select {...controlProps(`${id}-parent`)} value={parent} onChange={e => setParent(e.target.value)}>
+          <option value="">Nothing: it’s a main category</option>
+          {categories.map(c => <option key={c.id} value={c.id}>{c.icon ? `${c.icon} ` : ''}{c.name}</option>)}
+        </select>
+      </DialogField>
+    </FormDialog>
+  );
+}
 
-        {!isCollapsed && (
-          <>
-            {error && <div className="account-list__error">{error}</div>}
-            {loading ? <div>Loading tree...</div> : (
-              <div className="account-list__wrapper">
-                <table className="bank-account-table">
-                  <thead>
-                    <tr>
-                      <th className="table-header-cell" style={{ width: '30%', textAlign: 'left' }}>Main Category</th>
-                      <th className="table-header-cell" style={{ textAlign: 'left' }}>Subcategories</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {categories.map((cat) => (
-                      <tr key={cat.id}>
-                        <td style={{ fontWeight: 'bold', verticalAlign: 'top', paddingTop: '0.5rem', textAlign: 'left' }}>
-                          <span style={{ marginRight: '0.5rem' }}>{cat.icon || '📁'}</span>
-                          {cat.name}
-                        </td>
-                        <td style={{ verticalAlign: 'top', paddingTop: '0.5rem', textAlign: 'left' }}>
-                          {cat.subcategories?.length > 0 ? (
-                            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                              {cat.subcategories.map(sub => (
-                                <span key={sub.id} style={{ background: '#edf2f7', padding: '2px 6px', borderRadius: '4px', fontSize: '0.8rem', color: '#333' }}>
-                                  {sub.name}
-                                </span>
-                              ))}
-                            </div>
-                          ) : <span style={{ color: '#aaa', fontSize: '0.85rem' }}>None</span>}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+export default function CategoryManager({ categories = [], onCreateCategory, loading, error }) {
+  const [dialog, setDialog] = useState(null); // null | { parentId }
+  const [toast, setToast] = useState(null);
 
-            <div className="account-list__creation-zone" style={{ marginTop: '20px', paddingTop: '15px', borderTop: '1px dashed #ccc' }}>
-              <button type="button" onClick={() => setShowForm(!showForm)} className="button">
-                {showForm ? 'Hide Form' : 'Create Category/Subcategory'}
-              </button>
-              
-              {showForm && (
-                <section className="form" style={{ marginTop: '15px' }}>
-                  <form onSubmit={handleSubmit} className="form__grid form__grid--wide">
-                    
-                    <label className="form-field-wrapper">
-                      Name
-                      <input
-                        type="text"
-                        placeholder="Name (e.g., Utilities)"
-                        value={newName}
-                        onChange={(e) => setNewName(e.target.value)}
-                        required
-                        className='form-inline-input'
-                      />
-                    </label>
+  const save = async (name, parentId) => {
+    await onCreateCategory(name, parentId);
+    setDialog(null);
+    const parent = categories.find(c => c.id === parentId);
+    setToast({ id: Date.now(), message: parent ? `Added ${name} under ${parent.name}.` : `Added ${name}.` });
+  };
 
-                    <label className="form-field-wrapper">
-                      Category Type
-                      <select 
-                        value={targetParentId}
-                        onChange={(e) => setTargetParentId(e.target.value)}
-                        className='form-inline-input'
+  const addButton = (
+    <button type="button" className="button" onClick={() => setDialog({ parentId: null })}>+ Add category</button>
+  );
+
+  return (
+    <SettingsPanel
+      title="Categories"
+      description="How your spending is grouped. Each main category can have subcategories for more detail."
+      actions={categories.length > 0 && addButton}
+    >
+      {error && <p className="errorText" role="alert">Couldn’t load your categories. Check the backend is running, then reload.</p>}
+
+      {loading && categories.length === 0 ? (
+        <p className="settings-panel__note">Loading categories…</p>
+      ) : categories.length === 0 ? (
+        <SettingsEmpty title="No categories yet">
+          <p>Add categories to sort your transactions and set budgets.</p>
+          {addButton}
+        </SettingsEmpty>
+      ) : (
+        <div className="settings-table-wrap">
+          <table className="settings-table">
+            <thead>
+              <tr>
+                <th style={{ width: '28%' }}>Category</th>
+                <th>Subcategories</th>
+              </tr>
+            </thead>
+            <tbody>
+              {categories.map(cat => (
+                <tr key={cat.id}>
+                  <td>
+                    <span className="settings-table__primary">
+                      <span aria-hidden="true">{cat.icon || '📁'}</span> {cat.name}
+                    </span>
+                  </td>
+                  <td>
+                    <div className="settings-subcats">
+                      {cat.subcategories?.length > 0
+                        ? cat.subcategories.map(sub => <span key={sub.id} className="settings-chip">{sub.name}</span>)
+                        : <span className="settings-table__muted">None</span>}
+                      <button
+                        type="button"
+                        className="link-button"
+                        onClick={() => setDialog({ parentId: cat.id })}
+                        aria-label={`Add a subcategory to ${cat.name}`}
                       >
-                        <option value="">Treat as Top-Level Category</option>
-                        {categories.map(cat => (
-                          <option key={cat.id} value={cat.id}>Child of: {cat.name}</option>
-                        ))}
-                      </select>
-                    </label>
-
-                    {saveError && (
-                      <div style={{ gridColumn: '1 / -1', color: '#cc0000', fontSize: '0.85rem', marginTop: '0.25rem' }}>
-                        ⚠️ {saveError}
-                      </div>
-                    )}
-
-                    <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'center', gap: '0.5rem', width: '100%', marginTop: '1rem' }}>
-                      <button type="button" onClick={() => setShowForm(false)} className='form__cancel'>Cancel</button>
-                      <button type="submit" disabled={saving} className='form__submit' style={{ background: '#3182ce', color: 'white' }}>
-                        {saving ? 'Saving...' : 'Save'}
+                        + Add
                       </button>
                     </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
-                  </form>
-                </section>
-              )}
-            </div>
-          </>
-        )}
-      </div>
-    </section>
+      {dialog && (
+        <CategoryDialog
+          key={dialog.parentId ?? 'top'}
+          categories={categories}
+          parentId={dialog.parentId}
+          onSave={save}
+          onClose={() => setDialog(null)}
+        />
+      )}
+
+      <Toast key={toast?.id} message={toast?.message} onDismiss={() => setToast(null)} />
+    </SettingsPanel>
   );
 }

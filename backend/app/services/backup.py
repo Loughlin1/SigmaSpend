@@ -4,7 +4,7 @@ import os
 import logging
 from datetime import datetime
 from pathlib import Path
-from typing import List, Dict
+from typing import List, Dict, Optional
 
 logger = logging.getLogger("sigmaspend")
 
@@ -49,6 +49,18 @@ def run_backup(database_url: str, keep: int = 30) -> str:
         logger.info(f"[Backup] Pruned old backup: {old}")
 
     return str(dest)
+
+
+def backup_on_shutdown(database_url: str) -> Optional[str]:
+    """Back up the database as the app stops. A failure is logged, never raised,
+    so it can't stop the app shutting down. Returns the backup's path, or None."""
+    try:
+        path = run_backup(database_url)
+        logger.info(f"[Shutdown] Backed up the database to {Path(path).name}")
+        return path
+    except Exception:
+        logger.exception("[Shutdown] Couldn't back up the database")
+        return None
 
 
 def list_backups(database_url: str) -> List[Dict]:

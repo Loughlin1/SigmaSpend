@@ -1,0 +1,194 @@
+/* src/styles/settings.css — Settings tabs: one card per tab, tables with row actions */
+
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.1rem 1.1rem;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.settings-panel__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.settings-panel__title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #1a202c;
+}
+
+.settings-panel__description {
+  max-width: 62ch;
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+  color: #718096;
+}
+
+.settings-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.settings-panel__note { margin: 0; font-size: 0.85rem; color: #718096; }
+
+/* Toolbar above a table: search on the left, a count on the right */
+.settings-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.settings-toolbar__search { width: min(100%, 360px); }
+.settings-toolbar__count { font-size: 0.85rem; color: #718096; }
+
+/* ── Tables ─────────────────────────────────────────────────── */
+.settings-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #edf2f7;
+  border-radius: 8px;
+}
+
+.settings-table-wrap--loading tbody { opacity: 0.55; transition: opacity 0.15s ease; }
+
+.settings-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.settings-table th,
+.settings-table td {
+  padding: 0.7rem 0.75rem;
+  border-bottom: 1px solid #edf2f7;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.settings-table th {
+  background: #f7fafc;
+  color: #4a5568;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.settings-table tbody tr:last-child td { border-bottom: none; }
+.settings-table tbody tr:hover { background: #fafcff; }
+
+.settings-table__actions-col { width: 1%; }
+.settings-table td.settings-table__num,
+.settings-table th.settings-table__num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.settings-table__primary { font-weight: 600; color: #1a202c; }
+.settings-table__secondary { display: block; margin-top: 0.1rem; font-size: 0.8rem; color: #718096; }
+.settings-table__muted { color: #a0aec0; }
+
+/* Row actions (edit / delete): same buttons as the Transactions table, revealed on hover. */
+.settings-table .ledger-row__actions { flex-wrap: nowrap; }
+
+@media (hover: hover) {
+  .settings-table .ledger-row__actions { opacity: 0; transition: opacity 0.1s ease; }
+  .settings-table tr:hover .ledger-row__actions,
+  .settings-table tr:focus-within .ledger-row__actions { opacity: 1; }
+}
+
+/* Small labels: column names, keywords, flags */
+.settings-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+
+.settings-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #2d3748;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.settings-chip__label { color: #718096; }
+
+.settings-chip--keyword {
+  border-radius: 6px;
+  background: #ebf8ff;
+  color: #2c5282;
+  font-family: var(--mono);
+  font-size: 0.82rem;
+}
+
+.settings-chip--flag { background: #fffaf0; color: #975a16; box-shadow: inset 0 0 0 1px #fbd38d; }
+.settings-chip--latest { background: #f0fff4; color: #276749; font-weight: 600; }
+
+.settings-file { font-family: var(--mono); font-size: 0.82rem; color: #2d3748; }
+
+/* Categories: a subcategory chip list with an "add" link at the end */
+.settings-subcats { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+.settings-subcats .link-button { font-size: 0.8rem; margin-left: 0.25rem; }
+
+/* Pagination under a table */
+.settings-pager {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Empty state, as on the Holidays page */
+.settings-empty {
+  padding: 1.75rem 1.5rem;
+  text-align: center;
+  border: 1px dashed #cbd5e0;
+  border-radius: 10px;
+  color: #4a5568;
+  font-size: 0.9rem;
+}
+
+.settings-empty p { margin: 0 0 0.75rem; }
+.settings-empty p:last-child { margin-bottom: 0; }
+.settings-empty__title { font-weight: 700; font-size: 1rem; color: #1a202c; }
+
+/* Collapsible advanced options inside a dialog */
+.dialog-advanced {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+}
+
+.dialog-advanced summary {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #4a5568;
+  cursor: pointer;
+}
+
+.dialog-advanced[open] summary { margin-bottom: 0.75rem; }
+.dialog-advanced .import-dialog__field + .import-dialog__field { margin-top: 0.75rem; }
+
+.dialog-section-label {
+  margin: 0 0 -0.4rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #4a5568;
+}
+
+.account-dialog { width: min(600px, 100%); max-height: 85vh; overflow-y: auto; }
+.mono-control { font-family: var(--mono); font-size: 0.8rem; }
+
+@media (max-width: 640px) {
+  .settings-table__hide-sm { display: none; }
+}
+
+.import-dialog__field > .segmented { align-self: flex-start; }

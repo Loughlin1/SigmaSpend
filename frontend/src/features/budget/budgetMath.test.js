@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   budgetLines, bucketTarget, bucketTotals, budgetStatus, linesWithSpent, monthRange, monthSlice,
+  wholeCategories,
 } from './budgetMath';
 import { BUCKETS } from './budgetConstants';
 
@@ -62,6 +63,15 @@ describe('bucketTotals', () => {
   it('adds up each bucket, with unbucketed spending under ""', () => {
     const lines = linesWithSpent(categories, { Food: f(230), Rent: f(900), Salary: f(0, 3000) }, { Groceries: f(150), Coffee: f(50) });
     expect(bucketTotals(lines)).toEqual({ '50_needs': 1080, '30_wants': 50, '20_savings': 0, '': 0 });
+  });
+});
+
+describe('wholeCategories', () => {
+  it('lists each category with subcategories, with spending across all of it', () => {
+    const lines = linesWithSpent(categories, { Food: f(230, 20), Rent: f(900) }, { Groceries: f(150), Coffee: f(50, 20) });
+    expect(wholeCategories(categories, lines)).toEqual([
+      { id: 1, key: 'whole-1', name: 'Food', icon: '🍔', subCount: 2, categoryFilter: 'Food', spent: 210 },
+    ]);
   });
 });
 

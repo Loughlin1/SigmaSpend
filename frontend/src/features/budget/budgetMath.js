@@ -65,6 +65,25 @@ export function linesWithSpent(categories, catFlows, subFlows) {
     .filter(line => line.kind !== 'direct' || line.spent !== 0);
 }
 
+/**
+ * Categories with subcategories, each with its total spending (the sum of its lines). A
+ * budget saved on such a parent covers the whole category, as on the Overview. These are
+ * kept apart from the lines so bucket totals never count the same spending twice.
+ */
+export function wholeCategories(categories = [], lines = []) {
+  return categories
+    .filter(cat => !cat.parent_id && (cat.subcategories ?? []).length > 0)
+    .map(cat => ({
+      id: cat.id,
+      key: `whole-${cat.id}`,
+      name: cat.name,
+      icon: cat.icon || '📁',
+      subCount: cat.subcategories.length,
+      categoryFilter: cat.name,
+      spent: round2(lines.filter(l => l.parentName === cat.name).reduce((s, l) => s + l.spent, 0)),
+    }));
+}
+
 /** Spending per bucket key ('' for lines that aren't in a bucket). */
 export function bucketTotals(lines) {
   const totals = { '': 0 };

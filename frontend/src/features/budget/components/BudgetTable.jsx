@@ -48,7 +48,8 @@ function BucketSection({ bucket, lines, allCount, budgets, target, onBudgetChang
   const [open, setOpen] = useState(true);
   const sectionId = `budget-bucket-${bucket.key || 'untagged'}`;
   const spent = lines.reduce((s, l) => s + l.spent, 0);
-  // A category budget is kept on the category, so a parent's "No subcategory" line shares it.
+  // A "No subcategory" line shares its parent's id, but a parent's budget covers the whole
+  // category (see WholeCategoryBudgets), so it isn't counted here.
   const allocated = lines.reduce((s, l) => s + (l.kind === 'direct' ? 0 : (budgets[l.id]?.amount || 0)), 0);
   const overAllocated = target && target.amount > 0 && allocated > target.amount;
   const hidden = allCount - lines.length;
@@ -120,7 +121,7 @@ function BucketSection({ bucket, lines, allCount, budgets, target, onBudgetChang
                       </td>
                       <td>
                         {line.kind === 'direct' ? (
-                          <span className="budget-muted" title="Set on the parent category's own row">—</span>
+                          <span className="budget-muted" title={`A budget for all of ${line.parentName} goes under Whole-category budgets`}>—</span>
                         ) : (
                           <MoneyInput
                             value={budget}
@@ -152,6 +153,91 @@ function BucketSection({ bucket, lines, allCount, budgets, target, onBudgetChang
               </tbody>
             </table>
           )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Budgets for a whole category with subcategories: everything filed under it, its
+ * subcategories included. They show on the Overview like any other budget. Their spending is
+ * already in the bucket sections above, so it isn't added to any total here.
+ */
+export function WholeCategoryBudgets({ items, budgets = {}, onBudgetChange, onOpen }) {
+  const [open, setOpen] = useState(true);
+  if (!items.length) return null;
+  const sectionId = 'budget-whole-categories';
+  const withBudget = items.filter(i => budgets[i.id]?.amount).length;
+
+  return (
+    <section id={sectionId} className="budget-group budget-group--whole" style={{ '--bucket-colour': '#718096' }}>
+      <header className="budget-group__header">
+        <button
+          type="button"
+          className="budget-group__toggle"
+          aria-expanded={open}
+          aria-controls={`${sectionId}-rows`}
+          onClick={() => setOpen(o => !o)}
+        >
+          <span className="budget-group__chevron" aria-hidden="true">{open ? '▾' : '▸'}</span>
+          <span className="budget-group__swatch" aria-hidden="true" />
+          <span className="budget-group__name">Whole-category budgets</span>
+          <span className="budget-group__count">{withBudget} of {items.length} set</span>
+        </button>
+      </header>
+
+      {open && (
+        <div id={`${sectionId}-rows`} className="budget-group__body">
+          <p className="budget-group__hint">
+            One budget for everything in a category, subcategories included. Its spending is already counted in the buckets above.
+          </p>
+          <table className="budgetTable">
+            <thead>
+              <tr>
+                <th scope="col">Category</th>
+                <th scope="col">Monthly budget</th>
+                <th scope="col" className="num">Spent</th>
+                <th scope="col">Budget used</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map(item => {
+                const budget = budgets[item.id]?.amount;
+                const label = `All of ${item.name}`;
+                return (
+                  <tr key={item.key}>
+                    <th scope="row">
+                      <LineName line={{ icon: item.icon, name: label }} />
+                      <span className="budget-muted"> · {item.subCount} {item.subCount === 1 ? 'subcategory' : 'subcategories'}</span>
+                    </th>
+                    <td>
+                      <MoneyInput
+                        value={budget}
+                        onCommit={v => onBudgetChange(item.id, v)}
+                        label={`Monthly budget for ${label}`}
+                      />
+                    </td>
+                    <td className="num">
+                      {item.spent > 0 && onOpen ? (
+                        <button
+                          type="button"
+                          className="link-button budget-amount"
+                          onClick={() => onOpen(item)}
+                          title={`See ${item.name} transactions`}
+                        >
+                          {money(item.spent)}
+                        </button>
+                      ) : (
+                        <span className="budget-amount">{money(item.spent)}</span>
+                      )}
+                    </td>
+                    <td><BudgetUsed spent={item.spent} limit={budget} /></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
     </section>

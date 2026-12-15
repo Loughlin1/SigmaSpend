@@ -150,6 +150,33 @@ describe('BudgetSection', () => {
     expect(within(table).getAllByText('£65').length).toBeGreaterThan(0);
   });
 
+  it('shows and edits a budget for a whole category with subcategories', async () => {
+    const categories = [
+      ...CATEGORIES,
+      { id: 6, name: 'Eating Out', icon: '🍽️', bucket: '30_wants', subcategories: [
+        { id: 61, name: 'Takeaway', parent_id: 6, bucket: '30_wants' },
+        { id: 62, name: 'Restaurants', parent_id: 6, bucket: '30_wants' },
+      ] },
+    ];
+    budgetApi.getAll.mockResolvedValue([{ category_id: 6, amount: 100, period: 'monthly' }]);
+    expenseApi.getSummary.mockResolvedValue([
+      row('2026-09', 'Eating Out', 130),
+      { ...row('2026-09', 'Takeaway', 90), type: 'subcategory', parent_name: 'Eating Out' },
+      { ...row('2026-09', 'Restaurants', 40), type: 'subcategory', parent_name: 'Eating Out' },
+    ]);
+    renderAt('/budget?month=2026-09', { categories });
+
+    const section = (await screen.findByText('Whole-category budgets')).closest('section');
+    const input = within(section).getByLabelText('Monthly budget for All of Eating Out');
+    await waitFor(() => expect(input).toHaveValue('100'));
+    expect(within(section).getByText('£130.00')).toBeInTheDocument();
+    expect(within(section).getByText(/£30 over/)).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: '150' } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(budgetApi.upsert).toHaveBeenCalledWith(6, { amount: 150, period: 'monthly' }));
+  });
+
   it('changes a category’s bucket', async () => {
     categoryApi.updateBucket.mockResolvedValue({});
     const onCategoryUpdated = vi.fn();

@@ -6,9 +6,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import useBudget from '../hooks/useBudget';
 import BudgetSummary from './BudgetSummary';
-import BudgetTable from './BudgetTable';
+import BudgetTable, { WholeCategoryBudgets } from './BudgetTable';
 import BudgetPeriodTable from './BudgetPeriodTable';
-import { linesWithSpent, monthRange } from '../budgetMath';
+import { linesWithSpent, monthRange, wholeCategories } from '../budgetMath';
 import { payForMonth } from '../../../utils/pay';
 import { isMonthKey, monthBounds, monthLabel, shiftMonth, toMonthKey } from '../../dashboard/utils/dashboard';
 import '../../../styles/dashboard.css';
@@ -69,6 +69,7 @@ export default function BudgetSection({ categories = [], onCategoryUpdated, onDr
 
   const parents = useMemo(() => categories.filter(c => !c.parent_id), [categories]);
   const lines = useMemo(() => linesWithSpent(parents, actuals, subActuals), [parents, actuals, subActuals]);
+  const wholes = useMemo(() => wholeCategories(parents, lines), [parents, lines]);
 
   const periodMonths = view === 'year'
     ? monthRange(`${year}-01`, `${year}-12`)
@@ -170,6 +171,12 @@ export default function BudgetSection({ categories = [], onCategoryUpdated, onDr
               showEmpty={showEmpty}
               onBudgetChange={updateBudget}
               onBucketChange={handleBucketChange}
+              onOpen={onDrillDown ? (line) => openLine(line) : undefined}
+            />
+            <WholeCategoryBudgets
+              items={wholes}
+              budgets={budgets}
+              onBudgetChange={updateBudget}
               onOpen={onDrillDown ? (line) => openLine(line) : undefined}
             />
           </div>

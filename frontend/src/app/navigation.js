@@ -8,6 +8,8 @@ export const NAV_ITEMS = [
   { to: '/transactions', label: 'Transactions', icon: '🧾' },
   { to: '/budget', label: 'Budget', icon: '🎯' },
   { to: '/holidays', label: 'Holidays', icon: '✈️' },
+  { to: '/purchase-check', label: 'Purchase check', icon: '🛒' },
+  { to: '/pay', label: 'Pay', icon: '💷' },
   { to: '/settings', label: 'Settings', icon: '⚙️' },
 ];
 

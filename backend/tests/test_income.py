@@ -1,53 +1,79 @@
-"""Tests for the income settings API endpoints."""
+"""Tests for the income settings API (planning settings for the Purchase check page)."""
 import pytest
 from fastapi import status
 
 
-class TestIncomeEndpoints:
-    """Test suite for the income settings API endpoints."""
-
-    def test_get_income_creates_default_when_missing(self, client):
-        """GET /income/ auto-creates a default row and returns it."""
+class TestIncomeSettings:
+    def test_get_creates_defaults(self, client):
         response = client.get("/api/v1/income/")
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
-        assert "id" in data
-        assert data["monthly_net_income"] == 0.0
+        assert data["annual_return_pct"] == 7.0
+        assert data["birth_date"] is None
+        assert data["retirement_age"] == 67
+        assert "monthly_net_income" not in data  # pay lives in /pay-periods
 
-    def test_get_income_returns_existing(self, client):
-        """GET /income/ returns the same record on repeated calls."""
-        first = client.get("/api/v1/income/").json()
-        second = client.get("/api/v1/income/").json()
-        assert first["id"] == second["id"]
+    def test_get_returns_same_row(self, client):
+        assert client.get("/api/v1/income/").json()["id"] == client.get("/api/v1/income/").json()["id"]
 
-    def test_update_income_success(self, client):
-        """PUT /income/ updates the monthly net income value."""
-        response = client.put("/api/v1/income/", json={"monthly_net_income": 3500.00})
-        assert response.status_code == status.HTTP_200_OK
-        data = response.json()
-        assert data["monthly_net_income"] == 3500.0
+    def test_partial_update_leaves_other_fields(self, client):
+        client.put("/api/v1/income/", json={"retirement_age": 60})
+        data = client.put("/api/v1/income/", json={"annual_return_pct": 5.5}).json()
+        assert data["retirement_age"] == 60
+        assert data["annual_return_pct"] == 5.5
 
-    def test_update_income_persists(self, client):
-        """Updated income value is reflected in subsequent GET."""
-        client.put("/api/v1/income/", json={"monthly_net_income": 4200.50})
-        response = client.get("/api/v1/income/")
-        assert response.json()["monthly_net_income"] == 4200.5
+    def test_birth_date_round_trip_and_clear(self, client):
+        data = client.put("/api/v1/income/", json={"birth_date": "1990-03-01"}).json()
+        assert data["birth_date"] == "1990-03-01"
+        data = client.put("/api/v1/income/", json={"birth_date": None}).json()
+        assert data["birth_date"] is None
 
-    def test_update_income_zero(self, client):
-        """Setting income to 0 is a valid update."""
-        client.put("/api/v1/income/", json={"monthly_net_income": 5000.0})
-        response = client.put("/api/v1/income/", json={"monthly_net_income": 0.0})
-        assert response.status_code == status.HTTP_200_OK
-        assert response.json()["monthly_net_income"] == 0.0
+    def test_null_for_required_field_is_ignored(self, client):
+        client.put("/api/v1/income/", json={"retirement_age": 65})
+        data = client.put("/api/v1/income/", json={"retirement_age": None}).json()
+        assert data["retirement_age"] == 65
 
-    def test_update_income_invalid_payload(self, client):
-        """PUT /income/ with a non-numeric value returns 422."""
-        response = client.put("/api/v1/income/", json={"monthly_net_income": "not-a-number"})
+    def test_future_birth_date_rejected(self, client):
+        response = client.put("/api/v1/income/", json={"birth_date": "2999-01-01"})
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+    @pytest.mark.parametrize("payload", [
+        {"annual_return_pct": 80},
+        {"annual_return_pct": "lots"},
+        {"retirement_age": 10},
+    ])
+    def test_out_of_range_values_rejected(self, client, payload):
+        response = client.put("/api/v1/income/", json=payload)
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
 
-    def test_income_response_has_updated_at(self, client):
-        """Response includes the updated_at timestamp field."""
-        client.put("/api/v1/income/", json={"monthly_net_income": 2000.0})
-        data = client.get("/api/v1/income/").json()
-        # updated_at may be null if the DB hasn't set it yet, but the field must be present
-        assert "updated_at" in data
+
+@pytest.fixture
+def sample_categories(db_session):
+    from app.models.category import Category
+    income = Category(name="Income")
+    db_session.add(income)
+    db_session.flush()
+    salary = Category(name="Salary", parent_id=income.id)
+    db_session.add(salary)
+    db_session.flush()
+    return [income, salary]
+
+
+class TestPayCategories:
+    def test_defaults_to_none_chosen(self, client):
+        assert client.get("/api/v1/income/").json()["pay_category_ids"] == []
+
+    def test_save_and_clear(self, client, sample_categories):
+        ids = [c.id for c in sample_categories[:2]]
+        data = client.put("/api/v1/income/", json={"pay_category_ids": ids + ids[:1]}).json()
+        assert data["pay_category_ids"] == ids  # repeats dropped
+        assert client.put("/api/v1/income/", json={"pay_category_ids": []}).json()["pay_category_ids"] == []
+
+    def test_unknown_category_rejected(self, client):
+        response = client.put("/api/v1/income/", json={"pay_category_ids": [999999]})
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+    def test_other_updates_keep_choice(self, client, sample_categories):
+        client.put("/api/v1/income/", json={"pay_category_ids": [sample_categories[0].id]})
+        data = client.put("/api/v1/income/", json={"retirement_age": 60}).json()
+        assert data["pay_category_ids"] == [sample_categories[0].id]

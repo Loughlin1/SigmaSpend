@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { BUCKETS } from '../budgetConstants';
 import { bucketTarget, bucketTotals, budgetStatus } from '../budgetMath';
-import { formatGBP } from '../../dashboard/utils/dashboard';
+import { formatGBP, monthLabel } from '../../dashboard/utils/dashboard';
+import { Link } from 'react-router';
 import MoneyInput from './MoneyInput';
 
 const pct = (part, whole) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
@@ -119,7 +120,7 @@ function BucketCard({ bucket, spent, target, onTargetChange }) {
   );
 }
 
-export default function BudgetSummary({ lines, income, bucketBudgets, onIncomeChange, onBucketBudgetChange, monthName }) {
+export default function BudgetSummary({ lines, income, bucketBudgets, onBucketBudgetChange, monthName, incomeFrom }) {
   const takeHome = Number(income) || 0;
   const totals = bucketTotals(lines);
   const spent = BUCKETS.reduce((s, b) => s + totals[b.key], 0);
@@ -144,8 +145,14 @@ export default function BudgetSummary({ lines, income, bucketBudgets, onIncomeCh
           )}
         </div>
         <div className="budget-summary__income">
-          <label htmlFor="budget-income">Monthly take-home pay</label>
-          <MoneyInput id="budget-income" value={income} placeholder="e.g. 3000" onCommit={onIncomeChange} />
+          <span>Monthly take-home pay</span>
+          <span className="budget-summary__income-value">
+            {takeHome > 0 ? formatGBP(takeHome) : 'Not set'}
+          </span>
+          <p className="budget-summary__income-from">
+            {incomeFrom ? `Your pay since ${monthLabel(incomeFrom)}. ` : ''}
+            <Link to="/pay">{takeHome > 0 ? 'Change it on the Pay page' : 'Add it on the Pay page'}</Link>
+          </p>
         </div>
       </div>
 
@@ -153,7 +160,7 @@ export default function BudgetSummary({ lines, income, bucketBudgets, onIncomeCh
         <SplitBar totals={totals} income={takeHome} />
       ) : (
         <p className="budget-summary__setup">
-          Enter your monthly take-home pay to split it 60/30/10 into Needs, Wants and Savings targets.
+          Add your monthly take-home pay on the Pay page to split it 60/30/10 into Needs, Wants and Savings targets.
         </p>
       )}
 

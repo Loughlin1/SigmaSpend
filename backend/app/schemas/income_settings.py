@@ -1,15 +1,28 @@
-from pydantic import BaseModel, condecimal
-from typing import Optional
-from datetime import datetime
+from datetime import date, datetime
+from typing import List, Optional
+
+from pydantic import BaseModel, Field, condecimal, field_validator
 
 
 class IncomeSettingsUpdate(BaseModel):
-    monthly_net_income: condecimal(max_digits=10, decimal_places=2)
+    """Partial update: only the fields sent are changed."""
+    annual_return_pct: Optional[condecimal(max_digits=5, decimal_places=2, ge=-50, le=50)] = None
+    birth_date: Optional[date] = None
+    retirement_age: Optional[int] = Field(default=None, ge=16, le=100)
+    pay_category_ids: Optional[List[int]] = Field(default=None, max_length=50)
 
 
 class IncomeSettingsResponse(BaseModel):
     id: int
-    monthly_net_income: float
+    annual_return_pct: float = 7.0
+    birth_date: Optional[date] = None
+    retirement_age: int = 67
+    pay_category_ids: List[int] = []
     updated_at: Optional[datetime] = None
+
+    @field_validator("pay_category_ids", mode="before")
+    @classmethod
+    def _none_is_empty(cls, v):
+        return v or []
 
     model_config = {"from_attributes": True}

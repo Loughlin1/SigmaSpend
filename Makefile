@@ -76,7 +76,7 @@ install-frontend:
 # ---------------------------------------------------------------------------
 
 dev:
-	@if lsof -ti tcp:$(BACKEND_PORT) >/dev/null 2>&1; then \
+	@if lsof -ti tcp:$(BACKEND_PORT) -sTCP:LISTEN >/dev/null 2>&1; then \
 		echo "Port $(BACKEND_PORT) is in use (prod daemon running?). Run 'make stop' first."; \
 		exit 1; \
 	fi
@@ -113,7 +113,7 @@ restart:
 
 status:
 	@for port in $(BACKEND_PORT) $(FRONTEND_PORT) $(DEV_PORT); do \
-		pid=$$(lsof -ti tcp:$$port 2>/dev/null | tr '\n' ' '); \
+		pid=$$(lsof -ti tcp:$$port -sTCP:LISTEN 2>/dev/null | tr '\n' ' '); \
 		if [[ -n "$$pid" ]]; then echo "  :$$port  running (PID $$pid)"; \
 		else echo "  :$$port  free"; fi; \
 	done

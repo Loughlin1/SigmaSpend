@@ -54,6 +54,13 @@ const SHOTS = [
     },
   },
   { name: "07-settings-rules", path: "/settings/rules" },
+  {
+    // Typing a price only fills the calculator; nothing is saved.
+    name: "08-purchase-check",
+    path: "/purchase-check",
+    act: (page) => page.getByLabel("Price").fill("249.99"),
+  },
+  { name: "09-pay", path: "/pay" },
 ];
 
 async function launch() {

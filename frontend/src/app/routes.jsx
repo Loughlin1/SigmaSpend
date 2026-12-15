@@ -5,6 +5,8 @@ import OverviewPage from '../pages/OverviewPage';
 import TransactionsPage from '../pages/TransactionsPage';
 import BudgetPage from '../pages/BudgetPage';
 import HolidaysPage from '../pages/HolidaysPage';
+import PurchaseCheckPage from '../pages/PurchaseCheckPage';
+import PayPage from '../pages/PayPage';
 import SettingsPage, {
   AccountsSettings, CategoriesSettings, RulesSettings, BackupSettings, LogsSettings,
 } from '../pages/SettingsPage';
@@ -17,6 +19,8 @@ export const routes = [
       { path: 'transactions', element: <TransactionsPage /> },
       { path: 'budget', element: <BudgetPage /> },
       { path: 'holidays', element: <HolidaysPage /> },
+      { path: 'purchase-check', element: <PurchaseCheckPage /> },
+      { path: 'pay', element: <PayPage /> },
       {
         path: 'settings',
         element: <SettingsPage />,

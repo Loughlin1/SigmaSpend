@@ -18,4 +18,5 @@ def get_income(db: Session = Depends(deps.get_db)):
 
 @router.put("/", response_model=IncomeSettingsResponse)
 def update_income(payload: IncomeSettingsUpdate, db: Session = Depends(deps.get_db)):
-    return IncomeService.update(db, payload.monthly_net_income)
+    """Update any of the income settings; fields left out are unchanged."""
+    return IncomeService.update(db, payload.model_dump(exclude_unset=True))

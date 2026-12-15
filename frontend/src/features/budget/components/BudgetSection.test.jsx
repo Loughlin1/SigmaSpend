@@ -2,13 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import BudgetSection from './BudgetSection';
-import { expenseApi, budgetApi, bucketBudgetApi, incomeApi, categoryApi } from '../../../api/client';
+import { expenseApi, budgetApi, bucketBudgetApi, payApi, categoryApi } from '../../../api/client';
 
 vi.mock('../../../api/client', () => ({
   expenseApi: { getSummary: vi.fn() },
   budgetApi: { getAll: vi.fn(), upsert: vi.fn(), delete: vi.fn() },
   bucketBudgetApi: { getAll: vi.fn(), upsert: vi.fn(), delete: vi.fn() },
-  incomeApi: { get: vi.fn(), update: vi.fn() },
+  payApi: { list: vi.fn() },
   categoryApi: { updateBucket: vi.fn() },
 }));
 
@@ -41,8 +41,11 @@ describe('BudgetSection', () => {
     vi.clearAllMocks();
     budgetApi.getAll.mockResolvedValue([{ category_id: 2, amount: 40, period: 'monthly' }]);
     bucketBudgetApi.getAll.mockResolvedValue([]);
-    incomeApi.get.mockResolvedValue({ monthly_net_income: 1000 });
-    incomeApi.update.mockResolvedValue({});
+    // A pay rise in October: September keeps the £1,000 it had then.
+    payApi.list.mockResolvedValue([
+      { month: '2026-01', monthly_net_income: 1000 },
+      { month: '2026-10', monthly_net_income: 2000 },
+    ]);
     budgetApi.upsert.mockResolvedValue({});
     expenseApi.getSummary.mockImplementation(({ start_date }) => Promise.resolve(
       start_date === '2026-09-01'
@@ -72,6 +75,21 @@ describe('BudgetSection', () => {
     expect(within(needs).getByText(/£100 left/)).toHaveClass('budget-status--ok');
     expect(within(plan).getByText(/£250 left/)).toBeInTheDocument();
     expect(within(plan).getByText(/£30 went to categories that aren’t in a bucket/)).toBeInTheDocument();
+  });
+
+  it('shows the pay from the month being viewed, read-only, with a link to change it', async () => {
+    renderAt('/budget?month=2026-09');
+    const plan = await screen.findByRole('region', { name: 'Your 60/30/10 plan' });
+    await waitFor(() => expect(within(plan).getByText(/Your pay since January 2026/)).toBeInTheDocument());
+    expect(within(plan).queryByRole('textbox', { name: 'Monthly take-home pay' })).not.toBeInTheDocument();
+    expect(within(plan).getByRole('link', { name: 'Change it on the Pay page' })).toHaveAttribute('href', '/pay');
+  });
+
+  it('shows the later pay after a pay change', async () => {
+    renderAt('/budget?month=2026-10');
+    const plan = await screen.findByRole('region', { name: 'Your 60/30/10 plan' });
+    await waitFor(() => expect(within(plan).getByText(/of £2,000 take-home/)).toBeInTheDocument());
+    expect(within(plan).getByText(/Your pay since October 2026/)).toBeInTheDocument();
   });
 
   it('flags a category that went over its budget', async () => {

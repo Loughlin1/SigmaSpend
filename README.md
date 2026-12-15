@@ -13,8 +13,10 @@ A modern local personal finance tracker.
 - **Transactions** — search (press `/`), filter and sort, with filters kept in the URL so views can be bookmarked and shared; money in / out / net totals for everything matching the filters; change a category straight from its chip (with Undo); bulk categorise, delete, export to CSV, re-run rules or assign a holiday
 - **Transaction panel** — open any transaction to view, edit or add it in one side panel: step through the page with ←/→, assign a holiday (with a suggestion when the date falls within a trip), and see *More like this* — the newest similar transactions, the last 12 months' total and monthly average
 - **Automation Rules** — keyword rules that auto-categorise transactions on import. Make one from the transaction panel with a suggested, editable keyword and a live preview of what it would match, optionally filing the matching uncategorised transactions straight away; add, edit, search and delete them in Settings → Rules; re-running rules only fills in uncategorised transactions
-- **Budget** — split your take-home pay 60/30/10 into Needs, Wants and Savings and see how each month measured up (Savings counts what you moved into savings), with your own target per bucket if you prefer; set a monthly budget and bucket per category; switch between a month, a whole year or a range of months, with the view kept in the URL; click any amount to see its transactions
+- **Budget** — split your take-home pay 60/30/10 into Needs, Wants and Savings and see how each month measured up (Savings counts what you moved into savings), with your own target per bucket if you prefer; set a monthly budget and bucket per category; switch between a month, a whole year or a range of months, with the view kept in the URL; click any amount to see its transactions. Each month is measured against the take-home pay you had then (from your pay history on the Pay page, shown here read-only), so a pay rise doesn't rewrite past months
 - **Holidays** — trips coming up and past trips, each with its total, cost per night and a breakdown of where the money went (reimbursements netted off); headline figures across all trips; add and edit trips in a dialog with a searchable flag picker that suggests a flag from the destination
+- **Purchase check** — before you buy something, enter its price to see how many hours of work it costs (from your take-home pay and hours worked, with your hourly pay before and after tax), what the money could grow to by retirement if you invested it instead (at a yearly return you choose, up to the retirement age you set), and its cost per use over the years and how often you expect to use it. It shows your pay, hours and hourly rates read-only from the Pay page, with a link to change them there; your expected return and retirement date are summed up in one line under the item, with Change to edit them
+- **Pay** — your pay now (take-home, before tax, tax and deductions, hourly pay and hours a week, with the change since your last pay rise), a *Pay received* chart of the money that actually came in each month to the categories you choose as pay (for example Income › Salary and Freelance), stacked by source (biggest first) and compared with the take-home your pay history expected (click a bar to see its transactions), and your full pay history: add a pay change from any month, edit or remove one. Each pay applies from its month until the next change, so the Budget page shows each month against the pay you had then
 - **Settings** — accounts, categories, rules, backups and logs in one tabbed page. Each tab is a card with its main action at the top right; adding and editing happen in dialogs like the rest of the app, with edit and delete buttons that appear as you hover a row. Picking a bank fills in its usual statement layout and column headings; adding a subcategory starts from its parent's row; editing a rule shows how many transactions its keyword matches as you type
 - **Database Backups** — a copy of the database is saved every time SigmaSpend stops; make one any time from Settings → Backup; keeps the last 30 copies
 - **Logs Viewer** — structured log browser with level and module filters
@@ -37,13 +39,18 @@ To recapture them, run the dev app (`make dev`) with the sample data, then `node
 </p>
 
 <p>
-  <img src="docs/screenshots/02-budget-planner.png" width="49%" alt="Budget: September's take-home pay split into Needs, Wants and Savings against their targets, with spending per category" />
+  <img src="docs/screenshots/02-budget-planner.png" width="49%" alt="Budget: September's spending against that month's take-home pay (read-only, with a link to the Pay page), split into Needs, Wants and Savings against their targets, with spending per category" />
   <img src="docs/screenshots/03-holiday-analytics.png" width="49%" alt="Holidays: headline trip figures, and each trip's total, cost per night and spending by category" />
 </p>
 
 <p>
   <img src="docs/screenshots/00-import.png" width="49%" alt="Import bank statement dialog" />
   <img src="docs/screenshots/07-settings-rules.png" width="49%" alt="Settings: the Rules tab, with a search box and a table of keywords, where each looks and the category it files into" />
+</p>
+
+<p>
+  <img src="docs/screenshots/08-purchase-check.png" width="49%" alt="Purchase check: a £249.99 item costs 8 hours 14 minutes of work, could grow to £2,564 by retirement, and costs £1.60 per use, with a one-line investing and retirement summary under the item and your pay from the Pay page (read-only) alongside" />
+  <img src="docs/screenshots/09-pay.png" width="49%" alt="Pay: today's take-home, before-tax and hourly pay, and a Pay received bar chart of monthly pay by source against the expected take-home, which steps up at a July pay rise" />
 </p>
 
 ---
@@ -73,7 +80,7 @@ sigmaspend/
 │   └── src/
 │       ├── api/                      # Centralised Axios API client
 │       ├── app/                      # Routes, layout (sidebar), shared app data
-│       ├── pages/                    # Overview, Transactions, Budget, Holidays, Settings
+│       ├── pages/                    # Overview, Transactions, Budget, Holidays, Purchase check, Pay, Settings
 │       ├── components/               # Shared UI components (form dialog, modals, category picker, toasts, Settings panel)
 │       ├── features/
 │       │   ├── analytics/            # Charts and summary views
@@ -85,6 +92,8 @@ sigmaspend/
 │       │   ├── categories/           # Categories tab: categories, subcategories and add dialog
 │       │   ├── holidays/             # Trips: cards with spending breakdowns, add/edit dialog, flag picker
 │       │   ├── ledger/               # Transactions table, filters, bulk actions, transaction panel, rule builder
+│       │   ├── pay/                  # Pay: today's pay tiles, pay-received chart by source, pay history editor
+│       │   ├── purchase-check/       # Purchase check: work-hours, missed growth and cost-per-use calculator
 │       │   └── logs-viewer/          # Structured log browser
 │       ├── styles/                   # Global CSS
 │       └── utils/                    # Date formatters, category helpers
@@ -103,8 +112,9 @@ sigmaspend/
     │   │   ├── categories.py         # Category management
     │   │   ├── expenses.py           # Expense CRUD, bulk actions, analytics
     │   │   ├── holidays.py           # Holiday CRUD
-    │   │   ├── income.py             # Monthly net income setting
+    │   │   ├── income.py             # Planning settings (expected return, date of birth, retirement age)
     │   │   ├── logs.py               # Log file browser
+    │   │   ├── pay_periods.py        # Pay history (take-home, before-tax pay, hours from a month on)
     │   │   ├── rules.py              # Automation rule engine
     │   │   └── upload.py             # CSV / PDF statement upload
     │   ├── core/
@@ -125,8 +135,9 @@ sigmaspend/
     │       ├── category.py           # Category management logic
     │       ├── expense.py            # Expense query and creation logic
     │       ├── holiday.py            # Holiday logic
-    │       ├── income.py             # Income settings logic
+    │       ├── income.py             # Planning settings logic
     │       ├── log.py                # Log file reader and filter
+    │       ├── pay_period.py         # Pay history: set pay from a month, find the pay in effect
     │       ├── rule.py               # Automation rule logic
     │       ├── utilities.py          # Shared helpers (date parsing etc.)
     │       └── ingestion/            # Statement upload pipeline
@@ -213,8 +224,20 @@ Self-referential, two-level hierarchy (parent → subcategory).
 ### `income_settings`
 | Column | Type | Description |
 |---|---|---|
-| `id` | Integer PK | Single-row table |
-| `monthly_net_income` | Float | Used for budget percentage calculations |
+| `id` | Integer PK | Single-row table of settings for Purchase check and Pay |
+| `annual_return_pct` | Numeric | Expected yearly investment return, in % (default 7) |
+| `birth_date` | Date | Optional; used to work out years until retirement |
+| `retirement_age` | Integer | Default 67 |
+| `pay_category_ids` | JSON | Category / subcategory ids whose money in counts as pay on the Pay page |
+
+### `pay_periods`
+| Column | Type | Description |
+|---|---|---|
+| `id` | Integer PK | |
+| `effective_from` | Date (unique) | 1st of the month this pay starts; it applies until the next period |
+| `monthly_net_income` | Numeric | Take-home pay; used by Budget (for the month viewed) and Purchase check (today) |
+| `monthly_gross_income` | Numeric | Optional pay before tax |
+| `monthly_hours` | Numeric | Optional hours worked a month |
 
 ---
 
@@ -285,8 +308,15 @@ All endpoints are prefixed with `/api/v1`.
 ### Income — `/income`
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/income/` | Get monthly net income setting |
-| `PUT` | `/income/` | Update monthly net income |
+| `GET` | `/income/` | Get settings (expected return, date of birth, retirement age, pay categories) |
+| `PUT` | `/income/` | Update any of them; fields left out are unchanged |
+
+### Pay history — `/pay-periods`
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/pay-periods/` | Every pay change, oldest first |
+| `PUT` | `/pay-periods/{YYYY-MM}` | Set pay from that month on; fields left out are kept, or carried over from the pay before |
+| `DELETE` | `/pay-periods/{YYYY-MM}` | Remove the pay change starting that month |
 
 ### Backup — `/backup`
 | Method | Path | Description |
@@ -380,7 +410,7 @@ curl -X POST http://localhost:8100/api/v1/backup/trigger
 
 ## Testing
 
-### Backend (pytest) — 263 tests
+### Backend (pytest) — 286 tests
 
 ```bash
 cd backend
@@ -396,7 +426,8 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_holidays.py` | Holiday CRUD, expense unlinking, computed fields |
 | `test_budgets.py` | Budget upsert/delete |
 | `test_bucket_budgets.py` | Bucket budget upsert/delete |
-| `test_income.py` | Income get/set |
+| `test_income.py` | Settings get/partial update, validation, pay categories |
+| `test_pay_periods.py` | Pay history: set from a month, carry-over, delete, pay in effect for a date |
 | `test_backup.py` | Backup endpoints |
 | `test_backup_service.py` | `run_backup()`, `list_backups()`, pruning, backup on shutdown |
 | `test_logs.py` | Log filtering |
@@ -406,7 +437,7 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_expense_service.py` | Core business logic |
 | `test_utilities.py` | Date parsing |
 
-### Frontend (Vitest + React Testing Library) — 410 tests
+### Frontend (Vitest + React Testing Library) — 464 tests
 
 ```bash
 cd frontend
@@ -415,11 +446,11 @@ npm run test:watch   # watch mode
 npm run test:coverage
 ```
 
-Helpers tested: net spending (`spending`), budget maths (`budgetMath`), trip dates, breakdowns and flags (`holidayUtils`), Overview figures (`dashboard`), rule keywords (`ruleKeyword`)
+Helpers tested: net spending (`spending`), budget maths (`budgetMath`), trip dates, breakdowns and flags (`holidayUtils`), Overview figures (`dashboard`), rule keywords (`ruleKeyword`), pay history (`pay`), purchase check maths (`purchaseMath`), pay changes and pay received by source (`payUtils`)
 
-Hooks tested: `useExpenses`, `useExpenseAnalytics`, `useRules`, `useAccounts`, `useBanks`, `useBudget`, `useCategories`, `useHolidays`, `useExpenseFilters`, `useLogs`
+Hooks tested: `useExpenses`, `useExpenseAnalytics`, `useRules`, `useAccounts`, `useBanks`, `useBudget`, `useCategories`, `useHolidays`, `useExpenseFilters`, `useLogs`, `usePaySettings`
 
-Components tested: `TransactionPanel`, `SimilarTransactions`, `LedgerSection`, `LedgerTable`, `LedgerRowRead`, `LedgerFilters`, `BulkActionsPanel`, `CategoryPicker`, `ConfirmationModal`, `ImportStatementDialog`, `Dashboard`, `BudgetSection`, `Trips`, `TripDialog`, `BackupSection`, plus the app routes
+Components tested: `TransactionPanel`, `SimilarTransactions`, `LedgerSection`, `LedgerTable`, `LedgerRowRead`, `LedgerFilters`, `BulkActionsPanel`, `CategoryPicker`, `ConfirmationModal`, `ImportStatementDialog`, `Dashboard`, `BudgetSection`, `Trips`, `TripDialog`, `BackupSection`, `PurchaseCheck`, `PayOverview`, plus the app routes
 
 ---
 

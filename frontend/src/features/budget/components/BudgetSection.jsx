@@ -9,6 +9,7 @@ import BudgetSummary from './BudgetSummary';
 import BudgetTable from './BudgetTable';
 import BudgetPeriodTable from './BudgetPeriodTable';
 import { linesWithSpent, monthRange } from '../budgetMath';
+import { payForMonth } from '../../../utils/pay';
 import { isMonthKey, monthBounds, monthLabel, shiftMonth, toMonthKey } from '../../dashboard/utils/dashboard';
 import '../../../styles/dashboard.css';
 import '../../../styles/budget.css';
@@ -36,7 +37,7 @@ export default function BudgetSection({ categories = [], onCategoryUpdated, onDr
     budgets, updateBudget,
     bucketBudgets, updateBucketBudget,
     actuals, subActuals, fetchActuals,
-    monthlyIncome, updateIncome,
+    payPeriods,
     updateBucket,
     loading, error,
     fetchRangeActuals,
@@ -61,6 +62,9 @@ export default function BudgetSection({ categories = [], onCategoryUpdated, onDr
   };
 
   const range = monthBounds(month);
+  // The take-home pay that applied in this month, not today's.
+  const pay = payForMonth(payPeriods, month);
+  const monthlyIncome = pay?.monthly_net_income > 0 ? pay.monthly_net_income : '';
   useEffect(() => { fetchActuals(monthBounds(month)); }, [fetchActuals, month]);
 
   const parents = useMemo(() => categories.filter(c => !c.parent_id), [categories]);
@@ -154,7 +158,7 @@ export default function BudgetSection({ categories = [], onCategoryUpdated, onDr
               lines={lines}
               income={monthlyIncome}
               bucketBudgets={bucketBudgets}
-              onIncomeChange={updateIncome}
+              incomeFrom={pay?.month ?? null}
               onBucketBudgetChange={updateBucketBudget}
               monthName={monthLabel(month, { month: 'long' })}
             />

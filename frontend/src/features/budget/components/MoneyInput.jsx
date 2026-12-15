@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 const isValid = (v) => v === '' || (/^\d*\.?\d{0,2}$/.test(v) && Number(v) >= 0);
 
-export default function MoneyInput({ value, onCommit, label, id, placeholder = '—', className = '', autoFocus = false, onDone }) {
+export default function MoneyInput({ value, onCommit, label, id, placeholder = '—', className = '', autoFocus = false, onDone, describedBy }) {
   const [draft, setDraft] = useState(null); // null while not being edited
   const saved = value === null || value === undefined ? '' : String(value);
   const shown = draft ?? saved;
@@ -30,6 +30,7 @@ export default function MoneyInput({ value, onCommit, label, id, placeholder = '
         autoFocus={autoFocus}
         aria-label={label}
         aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
         placeholder={placeholder}
         value={shown}
         onChange={e => setDraft(e.target.value)}

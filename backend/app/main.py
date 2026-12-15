@@ -2,6 +2,7 @@
 import logging
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -17,7 +18,7 @@ from app.middleware import register_middleware
 from app.api.deps import require_api_key
 from app.database.session import SessionLocal, engine, Base
 from app.database.seeder import seed_database_if_empty
-from app.api.endpoints import upload, expenses, categories, rules, accounts, banks, logs, budgets, income, bucket_budgets, holidays, backup
+from app.api.endpoints import upload, expenses, categories, rules, accounts, banks, logs, budgets, income, bucket_budgets, holidays, backup, pay_periods
 from app.services.backup import backup_on_shutdown
 # Import models to ensure they're registered with Base.metadata
 from app.models.bank_account import BankAccount
@@ -28,6 +29,7 @@ from app.models.budget import Budget
 from app.models.bucket_budget import BucketBudget
 from app.models.income_settings import IncomeSettings
 from app.models.holiday import Holiday
+from app.models.pay_period import PayPeriod
 
 
 @asynccontextmanager
@@ -112,7 +114,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     # Return standard JSON format payload back to the React UI client
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        content={"detail": error_details},
+        content={"detail": jsonable_encoder(error_details)},
     )
 
 @app.get("/")
@@ -132,5 +134,6 @@ app.include_router(logs.router, prefix=settings.API_V1_STR, tags=["Logs"], **_au
 app.include_router(budgets.router, prefix=f"{settings.API_V1_STR}/budgets", tags=["Budgets"], **_auth)
 app.include_router(bucket_budgets.router, prefix=f"{settings.API_V1_STR}/bucket-budgets", tags=["Bucket Budgets"], **_auth)
 app.include_router(income.router, prefix=f"{settings.API_V1_STR}/income", tags=["Income"], **_auth)
+app.include_router(pay_periods.router, prefix=f"{settings.API_V1_STR}/pay-periods", tags=["Pay"], **_auth)
 app.include_router(holidays.router, prefix=f"{settings.API_V1_STR}/holidays", tags=["Holidays"], **_auth)
 app.include_router(backup.router, prefix=f"{settings.API_V1_STR}/backup", tags=["Backup"], **_auth)

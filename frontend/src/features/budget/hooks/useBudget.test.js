@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import useBudget from './useBudget';
-import { expenseApi, budgetApi, bucketBudgetApi, incomeApi, categoryApi } from '../../../api/client';
+import { expenseApi, budgetApi, bucketBudgetApi, payApi, categoryApi } from '../../../api/client';
 
 vi.mock('../../../api/client', () => ({
   expenseApi: { getSummary: vi.fn() },
   budgetApi: { getAll: vi.fn(), upsert: vi.fn(), delete: vi.fn() },
   bucketBudgetApi: { getAll: vi.fn(), upsert: vi.fn(), delete: vi.fn() },
-  incomeApi: { get: vi.fn(), update: vi.fn() },
+  payApi: { list: vi.fn() },
   categoryApi: { updateBucket: vi.fn() },
 }));
 
@@ -20,7 +20,7 @@ describe('useBudget', () => {
     vi.clearAllMocks();
     budgetApi.getAll.mockResolvedValue([]);
     bucketBudgetApi.getAll.mockResolvedValue([]);
-    incomeApi.get.mockResolvedValue({ monthly_net_income: 0 });
+    payApi.list.mockResolvedValue([]);
     expenseApi.getSummary.mockResolvedValue([]);
   });
 
@@ -29,7 +29,7 @@ describe('useBudget', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.budgets).toEqual({});
     expect(result.current.bucketBudgets).toEqual({});
-    expect(result.current.monthlyIncome).toBe('');
+    expect(result.current.payPeriods).toEqual([]);
   });
 
   it('fetchBudgets maps budget list to a category_id keyed object', async () => {
@@ -50,10 +50,10 @@ describe('useBudget', () => {
     expect(result.current.bucketBudgets['50_needs']).toBe(1500);
   });
 
-  it('sets monthlyIncome when income > 0', async () => {
-    incomeApi.get.mockResolvedValueOnce({ monthly_net_income: 3500 });
+  it('loads the pay history', async () => {
+    payApi.list.mockResolvedValueOnce([{ month: '2026-01', monthly_net_income: 3500 }]);
     const { result } = renderHook(() => useBudget());
-    await waitFor(() => expect(result.current.monthlyIncome).toBe(3500));
+    await waitFor(() => expect(result.current.payPeriods).toHaveLength(1));
   });
 
   it('updateBudget calls budgetApi.upsert with parsed amount', async () => {
@@ -102,29 +102,6 @@ describe('useBudget', () => {
     });
 
     expect(bucketBudgetApi.delete).toHaveBeenCalledWith('50_needs');
-  });
-
-  it('updateIncome calls incomeApi.update with parsed amount', async () => {
-    incomeApi.update.mockResolvedValueOnce({});
-    const { result } = renderHook(() => useBudget());
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    await act(async () => {
-      await result.current.updateIncome('4000');
-    });
-
-    expect(incomeApi.update).toHaveBeenCalledWith(4000);
-  });
-
-  it('updateIncome does not call API when value is empty', async () => {
-    const { result } = renderHook(() => useBudget());
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    await act(async () => {
-      await result.current.updateIncome('');
-    });
-
-    expect(incomeApi.update).not.toHaveBeenCalled();
   });
 
   it('updateBucket calls categoryApi.updateBucket', async () => {

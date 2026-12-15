@@ -58,9 +58,17 @@ export const categoryApi = {
     apiClient.patch(`/categories/${categoryId}/bucket`, { bucket }).then(res => res.data),
 };
 
+// Planning settings for the Purchase check page (expected return, date of birth, retirement age).
 export const incomeApi = {
   get: () => apiClient.get('/income/').then(res => res.data),
-  update: (monthly_net_income) => apiClient.put('/income/', { monthly_net_income }).then(res => res.data),
+  updateSettings: (changes) => apiClient.put('/income/', changes).then(res => res.data),
+};
+
+// Pay history: each entry is the pay from a month (YYYY-MM) until the next change.
+export const payApi = {
+  list: () => apiClient.get('/pay-periods/').then(res => res.data),
+  setFrom: (month, changes) => apiClient.put(`/pay-periods/${month}`, changes).then(res => res.data),
+  remove: (month) => apiClient.delete(`/pay-periods/${month}`),
 };
 
 export const banksApi = {

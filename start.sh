@@ -19,9 +19,11 @@ export NVM_DIR="$HOME/.nvm"
 [[ -s "$NVM_DIR/nvm.sh" ]] && source "$NVM_DIR/nvm.sh"
 NPM="$(which npm)"
 
-# Check ports are free before starting
+# Check ports are free before starting. Only a process serving the port (LISTEN) counts:
+# without -sTCP:LISTEN, lsof also lists clients with leftover connections to it (a
+# browser, say), which would block starting even though the port is free.
 for PORT in $BACKEND_PORT $FRONTEND_PORT; do
-    EXISTING_PID=$(lsof -ti tcp:$PORT 2>/dev/null)
+    EXISTING_PID=$(lsof -ti tcp:$PORT -sTCP:LISTEN 2>/dev/null)
     if [[ -n "$EXISTING_PID" ]]; then
         echo "Error: Port $PORT is already in use by PID $EXISTING_PID."
         echo "Run sigmaspend-stop first."

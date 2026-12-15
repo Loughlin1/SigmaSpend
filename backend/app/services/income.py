@@ -1,10 +1,15 @@
 import logging
-from decimal import Decimal
+from datetime import date
 from sqlalchemy.orm import Session
 
+from app.exceptions import BadRequestError
+from app.models.category import Category as CategoryModel
 from app.models.income_settings import IncomeSettings as IncomeModel
 
 logger = logging.getLogger("sigmaspend")
+
+# Fields that may be cleared (sent as null). The rest keep a value.
+NULLABLE_FIELDS = {"birth_date", "pay_category_ids"}
 
 
 class IncomeService:
@@ -12,17 +17,34 @@ class IncomeService:
     def get_or_create(db: Session) -> IncomeModel:
         row = db.query(IncomeModel).first()
         if not row:
-            row = IncomeModel(monthly_net_income=0)
+            row = IncomeModel(annual_return_pct=7, retirement_age=67)
             db.add(row)
             db.commit()
             db.refresh(row)
         return row
 
     @staticmethod
-    def update(db: Session, monthly_net_income: Decimal) -> IncomeModel:
+    def update(db: Session, changes: dict) -> IncomeModel:
+        """Apply a partial update. `changes` holds only the fields the client sent."""
+        birth_date = changes.get("birth_date")
+        if birth_date is not None and birth_date > date.today():
+            raise BadRequestError("Date of birth can't be in the future.")
+
+        if "pay_category_ids" in changes and changes["pay_category_ids"] is not None:
+            ids = list(dict.fromkeys(changes["pay_category_ids"]))  # drop repeats, keep order
+            if ids:
+                found = {c.id for c in db.query(CategoryModel.id).filter(CategoryModel.id.in_(ids))}
+                missing = [i for i in ids if i not in found]
+                if missing:
+                    raise BadRequestError(f"Unknown category id(s): {', '.join(map(str, missing))}.")
+            changes = {**changes, "pay_category_ids": ids}
+
         row = IncomeService.get_or_create(db)
-        row.monthly_net_income = monthly_net_income
+        for field, value in changes.items():
+            if value is None and field not in NULLABLE_FIELDS:
+                continue
+            setattr(row, field, value)
         db.commit()
         db.refresh(row)
-        logger.info("Updated monthly net income")
+        logger.info("Updated income settings: %s", ", ".join(sorted(changes)) or "nothing")
         return row

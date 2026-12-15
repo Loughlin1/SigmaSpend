@@ -14,6 +14,7 @@ from app.models.category_rules import CategoryRule
 from app.models.expense import Expense
 from app.models.holiday import Holiday
 from app.models.income_settings import IncomeSettings
+from app.models.pay_period import PayPeriod
 
 logger = logging.getLogger("sigmaspend")
 
@@ -135,9 +136,19 @@ def seed_dev_data(db: Session):
         if not db.query(BucketBudget).filter_by(bucket_key=key).first():
             db.add(BucketBudget(bucket_key=key, amount=Decimal(str(amount))))
 
-    # ── Income Setting ────────────────────────────────────────────────────────
+    # ── Pay history and planning settings ───────────────────────────────────
+    # A pay rise in July 2026, so past months show the lower take-home pay.
+    for start, net, gross, hours in [
+        (date(2025, 1, 1), "3900.00", "5400.00", "150"),
+        (date(2026, 7, 1), "4200.00", "5900.00", "150"),
+    ]:
+        if not db.query(PayPeriod).filter_by(effective_from=start).first():
+            db.add(PayPeriod(effective_from=start, monthly_net_income=Decimal(net),
+                             monthly_gross_income=Decimal(gross), monthly_hours=Decimal(hours)))
     if not db.query(IncomeSettings).first():
-        db.add(IncomeSettings(monthly_net_income=Decimal("4200.00")))
+        salary = cat_map.get("Salary")
+        db.add(IncomeSettings(annual_return_pct=Decimal("7"), birth_date=date(1994, 5, 12), retirement_age=67,
+                              pay_category_ids=[salary.id] if salary else None))
 
     # ── Holidays ──────────────────────────────────────────────────────────────
     def get_or_create_holiday(name, dest, start, end, flag, notes=None):
@@ -396,6 +407,10 @@ def seed_dev_data(db: Session):
         (s, date(2026,9,24),  500.00, True,  "Transfer from Current September","Emergency Fund",   None,         None),
         (s, date(2026,6,1),    12.50, True,  "Bank Interest Q2",               "Bank Interest",    None,         None),
         (s, date(2026,9,1),    14.80, True,  "Bank Interest Q3",               "Bank Interest",    None,         None),
+        # Side work, so the Pay page can show pay received from more than one source
+        (c, date(2026,3,18),  650.00, True,  "Freelance - Design work",        "Freelance",        None,         None),
+        (c, date(2026,5,20),  400.00, True,  "Freelance - Design work",        "Freelance",        None,         None),
+        (c, date(2026,7,16),  900.00, True,  "Freelance - Design work",        "Freelance",        None,         None),
     ]
 
     for row in transactions:

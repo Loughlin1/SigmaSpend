@@ -1,6 +1,6 @@
 // src/features/budget/hooks/useBudget.js
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { expenseApi, budgetApi, bucketBudgetApi, incomeApi, categoryApi } from '../../../api/client';
+import { expenseApi, budgetApi, bucketBudgetApi, payApi, categoryApi } from '../../../api/client';
 import { getLastMonthBounds } from '../../../utils/calendarUtils';
 import { EMPTY_FLOW, addFlows, flowOf } from '../../../utils/spending';
 
@@ -13,7 +13,7 @@ export default function useBudget() {
   const [bucketBudgets, setBucketBudgets] = useState({});
   const [actuals, setActuals] = useState({});
   const [subActuals, setSubActuals] = useState({});
-  const [monthlyIncome, setMonthlyIncome] = useState('');
+  const [payPeriods, setPayPeriods] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   // Only the latest month's request may set the actuals, so stepping quickly through months
@@ -58,12 +58,11 @@ export default function useBudget() {
     }
   }, [fetchBucketBudgets]);
 
-  const fetchIncome = useCallback(async () => {
+  const fetchPay = useCallback(async () => {
     try {
-      const data = await incomeApi.get();
-      setMonthlyIncome(data.monthly_net_income > 0 ? data.monthly_net_income : '');
+      setPayPeriods(await payApi.list());
     } catch (err) {
-      console.error('Failed to load income settings', err);
+      console.error('Failed to load pay history', err);
     }
   }, []);
 
@@ -82,18 +81,6 @@ export default function useBudget() {
       fetchBudgets();
     }
   }, [fetchBudgets]);
-
-  const updateIncome = useCallback(async (value) => {
-    const parsed = parseFloat(value);
-    setMonthlyIncome(value);
-    if (isNaN(parsed) || value === '') return;
-    try {
-      await incomeApi.update(parsed);
-    } catch (err) {
-      console.error('Failed to save income', err);
-      fetchIncome();
-    }
-  }, [fetchIncome]);
 
   const updateBucket = useCallback(async (categoryId, bucket) => {
     try {
@@ -156,10 +143,10 @@ export default function useBudget() {
   useEffect(() => {
     fetchBudgets();
     fetchBucketBudgets();
-    fetchIncome();
+    fetchPay();
     fetchActuals();
-  }, [fetchBudgets, fetchBucketBudgets, fetchIncome, fetchActuals]);
+  }, [fetchBudgets, fetchBucketBudgets, fetchPay, fetchActuals]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  return { budgets, updateBudget, bucketBudgets, updateBucketBudget, actuals, subActuals, monthlyIncome, updateIncome, updateBucket, loading, error, fetchActuals, fetchYearActuals, fetchRangeActuals };
+  return { budgets, updateBudget, bucketBudgets, updateBucketBudget, actuals, subActuals, payPeriods, updateBucket, loading, error, fetchActuals, fetchYearActuals, fetchRangeActuals };
 }

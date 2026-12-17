@@ -45,6 +45,7 @@ class ExpenseService:
         min_amount: Optional[float] = None,
         max_amount: Optional[float] = None,
         holiday_id: Optional[int] = None,
+        import_batch: Optional[str] = None,
     ):
         """The expenses matching the ledger's filters, as an unordered query. Shared by the
         paged list and the totals so both always describe the same set of rows."""
@@ -104,6 +105,8 @@ class ExpenseService:
                 query = query.filter(ExpenseModel.holiday_id.is_(None))
             else:
                 query = query.filter(ExpenseModel.holiday_id == holiday_id)
+        if import_batch:
+            query = query.filter(ExpenseModel.import_batch == import_batch)
 
         return query
 
@@ -119,11 +122,12 @@ class ExpenseService:
         min_amount: Optional[float] = None,
         max_amount: Optional[float] = None,
         holiday_id: Optional[int] = None,
+        import_batch: Optional[str] = None,
     ) -> dict:
         """Money in and out across every row matching the filters (not just one page)."""
         query = ExpenseService._filtered_query(
             db, category, account_id, is_income, start_date, end_date,
-            q, min_amount, max_amount, holiday_id,
+            q, min_amount, max_amount, holiday_id, import_batch,
         )
         income, expenses = query.with_entities(
             func.coalesce(func.sum(case((ExpenseModel.is_income.is_(True), ExpenseModel.amount), else_=0.0)), 0.0),
@@ -146,10 +150,11 @@ class ExpenseService:
         max_amount: Optional[float] = None,
         sort_date: Optional[str] = "desc",
         holiday_id: Optional[int] = None,
+        import_batch: Optional[str] = None,
     ) -> Tuple[List[ExpenseModel], int]:
         query = ExpenseService._filtered_query(
             db, category, account_id, is_income, start_date, end_date,
-            q, min_amount, max_amount, holiday_id,
+            q, min_amount, max_amount, holiday_id, import_batch,
         )
         total_count = query.count()
         query = query.options(

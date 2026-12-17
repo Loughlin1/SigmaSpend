@@ -34,16 +34,17 @@ def read_expenses(
     max_amount: Optional[float] = Query(None),
     sort_date: Optional[str] = Query("desc"),
     holiday_id: Optional[str] = Query(None),
+    import_batch: Optional[str] = Query(None, max_length=64),
 ):
     logger.info(f"Fetching expenses (skip={skip}, limit={limit})")
     parsed_holiday_id = None if holiday_id is None else (-1 if holiday_id == "none" else int(holiday_id))
     items, total_count = ExpenseService.get_filtered_expenses_with_count(
         db, skip, limit, category, account_id, is_income, start_date, end_date,
-        q, min_amount, max_amount, sort_date, parsed_holiday_id,
+        q, min_amount, max_amount, sort_date, parsed_holiday_id, import_batch,
     )
     totals = ExpenseService.get_filtered_totals(
         db, category, account_id, is_income, start_date, end_date,
-        q, min_amount, max_amount, parsed_holiday_id,
+        q, min_amount, max_amount, parsed_holiday_id, import_batch,
     )
     return {
         "items": items,

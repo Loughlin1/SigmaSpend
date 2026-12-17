@@ -9,7 +9,7 @@ A modern local personal finance tracker.
 ## Features
 
 - **Overview** — the month at a glance: spent, income, net and uncategorised count, a 12-month spending chart, where the money went, budgets and the latest transactions; every figure links through to the matching transactions. Spending is counted net per category: paybacks filed in the same category lower it, and both sides of a transfer between your accounts cancel out
-- **Import** — import CSV/PDF bank statements from any page via the sidebar's *Import statement* button
+- **Import** — import CSV/PDF bank statements from any page via the sidebar's *Import statement* button. When it finishes, the pop-up links straight to just the transactions that import added (or just its uncategorised ones), ready to categorise
 - **Transactions** — search (press `/`), filter and sort, with filters kept in the URL so views can be bookmarked and shared; money in / out / net totals for everything matching the filters; change a category straight from its chip (with Undo); bulk categorise, delete, export to CSV, re-run rules or assign a holiday
 - **Transaction panel** — open any transaction to view, edit or add it in one side panel: step through the page with ←/→, assign a holiday (with a suggestion when the date falls within a trip), and see *More like this* — the newest similar transactions, the last 12 months' total and monthly average
 - **Automation Rules** — keyword rules that auto-categorise transactions on import. Make one from the transaction panel with a suggested, editable keyword and a live preview of what it would match, optionally filing the matching uncategorised transactions straight away; add, edit, search and delete them in Settings → Rules; re-running rules only fills in uncategorised transactions
@@ -255,7 +255,7 @@ All endpoints are prefixed with `/api/v1`.
 ### Expenses — `/expenses`
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/expenses/` | Paginated + filtered list, with `total_income` / `total_expenses` across all matching rows |
+| `GET` | `/expenses/` | Paginated + filtered list, with `total_income` / `total_expenses` across all matching rows; `import_batch` limits it to one import |
 | `POST` | `/expenses/` | Create manual transaction |
 | `PUT` | `/expenses/{id}` | Update transaction |
 | `DELETE` | `/expenses/{id}` | Delete transaction |
@@ -327,7 +327,7 @@ All endpoints are prefixed with `/api/v1`.
 ### Ingestion — `/upload`
 | Method | Path | Description |
 |---|---|---|
-| `POST` | `/upload/statement?account_id=N` | Upload CSV or PDF statement |
+| `POST` | `/upload/statement?account_id=N` | Upload CSV or PDF statement; the summary's `import_batch` identifies the rows it added |
 
 ---
 
@@ -410,7 +410,7 @@ curl -X POST http://localhost:8100/api/v1/backup/trigger
 
 ## Testing
 
-### Backend (pytest) — 286 tests
+### Backend (pytest) — 290 tests
 
 ```bash
 cd backend
@@ -437,7 +437,7 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_expense_service.py` | Core business logic |
 | `test_utilities.py` | Date parsing |
 
-### Frontend (Vitest + React Testing Library) — 466 tests
+### Frontend (Vitest + React Testing Library) — 467 tests
 
 ```bash
 cd frontend

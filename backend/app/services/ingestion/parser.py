@@ -40,6 +40,26 @@ class StatementParserService:
             f"Bank configuration for account '{account_id}' is missing."
         )
     
+    # The CSV columns each amount style needs the account to name.
+    REQUIRED_CSV_COLUMNS = {
+        "single_column": ("date_column", "description_column", "amount_column"),
+        "split_columns": ("date_column", "description_column", "amount_out_column", "amount_in_column"),
+    }
+
+    @classmethod
+    def check_csv_mappings(cls, account_id: int, amount_style: str, mappings: dict) -> None:
+        """Fail clearly, before reading any rows, when the account doesn't say which CSV
+        columns hold the date, description and amount."""
+        required = cls.REQUIRED_CSV_COLUMNS.get(amount_style, cls.REQUIRED_CSV_COLUMNS["single_column"])
+        missing = [key for key in required if not str((mappings or {}).get(key) or "").strip()]
+        if missing:
+            labels = ", ".join(key.removesuffix("_column").replace("_", " ") for key in missing)
+            logger.warning(f"[parser] Account '{account_id}' has no CSV column set for: {missing}")
+            raise MissingBankConfigError(
+                f"This account doesn't say which statement columns to read ({labels}). "
+                "Set its column headings in Settings → Accounts, then import again."
+            )
+
     @staticmethod
     def generate_transaction_hash(
         account_id: int, date: str, amount: float, is_income: bool, description: str, occurrence: int
@@ -120,7 +140,9 @@ class StatementParserService:
         return None
 
     @classmethod
-    def process_csv(cls, file_contents: str, db: Session, account_id: int) -> dict:
+    def process_csv(
+        cls, file_contents: str, db: Session, account_id: int, import_batch: Optional[str] = None
+    ) -> dict:
         if account_id is None:
             logger.warning("[parser] Aborting CSV processing: No account_id provided to execution thread.")
             return {}
@@ -129,6 +151,7 @@ class StatementParserService:
         amount_style = bank_config.get("amount_style", "single_column")
         mappings = bank_config["mappings"]
         invert_amounts = bank_config["invert_amounts"]
+        cls.check_csv_mappings(account_id, amount_style, mappings)
         
         logger.info(f"[parser] Starting CSV ingestion pipeline for account: '{account_id}' (Format: {amount_style}, invert_amounts: {invert_amounts})")
 
@@ -194,7 +217,8 @@ class StatementParserService:
                     description=description,
                     notes=notes,
                     transaction_hash=tx_hash,
-                    category_id=None
+                    category_id=None,
+                    import_batch=import_batch,
                 )
 
                 # Rule Engine & AI Category Assignment

@@ -23,6 +23,47 @@ class TestIngestionEndpoints:
         assert data["account_id"] == test_bank_account["id"]
         assert data["summary"]["added"] == 3
 
+    def test_upload_returns_batch_that_filters_to_just_the_imported_rows(
+        self, client, test_bank_account, sample_csv_data
+    ):
+        """The upload's import_batch opens exactly the rows it added, not earlier ones."""
+        account_id = test_bank_account["id"]
+        earlier = ("earlier.csv", b"Date,Description,Amount\n2024-02-01,Book,-20.00\n", "text/csv")
+        first = client.post(f"{UPLOAD_URL}?account_id={account_id}", files=[("files", earlier)]).json()
+
+        response = client.post(
+            f"{UPLOAD_URL}?account_id={account_id}",
+            files=[("files", ("test.csv", sample_csv_data.encode(), "text/csv"))],
+        )
+        batch = response.json()["summary"]["import_batch"]
+        assert batch and batch != first["summary"]["import_batch"]
+
+        listed = client.get("/api/v1/expenses/", params={"import_batch": batch}).json()
+        assert listed["total_count"] == 3
+        assert "Book" not in {item["description"] for item in listed["items"]}
+
+        # Re-uploading the same file adds nothing, so there is no batch to open.
+        again = client.post(
+            f"{UPLOAD_URL}?account_id={account_id}",
+            files=[("files", ("test.csv", sample_csv_data.encode(), "text/csv"))],
+        ).json()
+        assert again["summary"]["added"] == 0
+        assert again["summary"]["import_batch"] is None
+
+    def test_upload_to_account_without_column_headings_is_a_clear_400(self, client):
+        """An account with no CSV columns set gets a readable error, not a server crash."""
+        account = client.post("/api/v1/accounts/", json={
+            "account_name": "No Columns", "bank_name": "Revolut",
+            "amount_style": "single_column", "invert_amounts": False, "mappings": {},
+        })
+        assert account.status_code in (200, 201), account.text
+        response = client.post(
+            f"{UPLOAD_URL}?account_id={account.json()['id']}",
+            files=[("files", ("s.csv", b"Date,Description,Amount\n01/01/2024,Shop,-5\n", "text/csv"))],
+        )
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "Settings → Accounts" in response.json()["detail"]
+
     def test_upload_csv_multiple_files(self, client, test_bank_account, sample_csv_data):
         """Test upload of multiple CSV files in one request."""
         csv_file1 = ("test1.csv", sample_csv_data.encode(), "text/csv")

@@ -51,7 +51,9 @@ describe('ImportStatementDialog', () => {
   });
 
   it('uploads, shows the results and links to the imported transactions', async () => {
-    ingestionApi.uploadStatement.mockResolvedValueOnce({ added: 12, skipped: 3, categorized: 9, uncategorized: 3, errors: 0 });
+    ingestionApi.uploadStatement.mockResolvedValueOnce({
+      summary: { added: 12, skipped: 3, categorized: 9, uncategorized: 3, errors: 0, import_batch: 'abc123' },
+    });
     const { onImported } = renderDialog();
     chooseAccount();
     const file = chooseFile();
@@ -63,9 +65,24 @@ describe('ImportStatementDialog', () => {
     expect(screen.getByText(/into/)).toHaveTextContent('Imported 1 file into Current Account.');
     expect(screen.getByText('Added').nextSibling).toHaveTextContent('12');
 
+    // Links open only the rows this import added, not the whole account.
+    expect(screen.getByRole('link', { name: 'View 12 imported transactions' }))
+      .toHaveAttribute('href', '/transactions?account_id=7&import_batch=abc123');
+    expect(screen.getByRole('link', { name: 'Categorise 3 uncategorised' }))
+      .toHaveAttribute('href', '/transactions?account_id=7&import_batch=abc123&category=Uncategorized');
+  });
+
+  it('falls back to the account when nothing new was added', async () => {
+    ingestionApi.uploadStatement.mockResolvedValueOnce({
+      summary: { added: 0, skipped: 8, categorized: 0, uncategorized: 0, errors: 0, import_batch: null },
+    });
+    renderDialog();
+    chooseAccount();
+    chooseFile();
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+    await waitFor(() => expect(screen.getByRole('link', { name: 'View transactions' })).toBeInTheDocument());
     expect(screen.getByRole('link', { name: 'View transactions' })).toHaveAttribute('href', '/transactions?account_id=7');
-    expect(screen.getByRole('link', { name: 'Review 3 uncategorised' }))
-      .toHaveAttribute('href', '/transactions?account_id=7&category=Uncategorized');
+    expect(screen.queryByRole('link', { name: /Categorise/ })).not.toBeInTheDocument();
   });
 
   it('hides the review link when everything was categorised', async () => {
@@ -74,8 +91,8 @@ describe('ImportStatementDialog', () => {
     chooseAccount();
     chooseFile();
     fireEvent.click(screen.getByRole('button', { name: 'Import' }));
-    await waitFor(() => expect(screen.getByRole('link', { name: 'View transactions' })).toBeInTheDocument());
-    expect(screen.queryByRole('link', { name: /Review/ })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('link', { name: /View .*transactions/ })).toBeInTheDocument());
+    expect(screen.queryByRole('link', { name: /Categorise/ })).not.toBeInTheDocument();
   });
 
   it('shows the server error and stays open when the upload fails', async () => {

@@ -77,6 +77,9 @@ export default function LedgerFilters({ filters, onFilterChange, accountNameMap 
 
   // ── Active-filter chips (always visible, even with the drawer closed) ──────
   const chips = [];
+  if (isActive(filters, 'import_batch')) {
+    chips.push({ key: 'import_batch', label: 'From statement import', clear: () => onFilterChange('import_batch', '') });
+  }
   if (isActive(filters, 'is_income')) {
     chips.push({ key: 'is_income', label: `Type: ${String(filters.is_income) === 'true' ? 'Income' : 'Expense'}`, clear: () => onFilterChange('is_income', '') });
   }

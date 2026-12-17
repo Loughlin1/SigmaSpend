@@ -33,7 +33,8 @@ class PDFStatementParser:
 
     @classmethod
     def parse_and_ingest(
-        cls, file_stream: io.BytesIO, db: Session, account_id: int, logger: logging.Logger
+        cls, file_stream: io.BytesIO, db: Session, account_id: int, logger: logging.Logger,
+        import_batch: Optional[str] = None,
     ) -> dict:
         if account_id is None:
             logger.warning("[PDF] Aborting: no account_id provided.")
@@ -85,7 +86,7 @@ class PDFStatementParser:
                         pending = cls._flush_and_parse(
                             pending, match, statement_years,
                             account_id, db, all_rules, category_map,
-                            file_combinations, counters, logger,
+                            file_combinations, counters, logger, import_batch,
                         )
                     elif pending is not None:
                         continuation = reconstructed.strip()
@@ -95,7 +96,7 @@ class PDFStatementParser:
 
                 cls._flush_pending(
                     pending, account_id, db, all_rules, category_map,
-                    file_combinations, counters, logger,
+                    file_combinations, counters, logger, import_batch,
                 )
                 pending = None
 
@@ -228,12 +229,12 @@ class PDFStatementParser:
     def _flush_and_parse(
         cls, pending, match, statement_years,
         account_id, db, all_rules, category_map,
-        file_combinations, counters, logger,
+        file_combinations, counters, logger, import_batch=None,
     ) -> Optional[dict]:
         """Flush the previous pending transaction, then build the next one from match."""
         cls._flush_pending(
             pending, account_id, db, all_rules, category_map,
-            file_combinations, counters, logger,
+            file_combinations, counters, logger, import_batch,
         )
         try:
             raw_date, raw_desc, amount, is_income = cls._parse_groups(match.groups())
@@ -252,7 +253,7 @@ class PDFStatementParser:
     @staticmethod
     def _flush_pending(
         pending, account_id, db, all_rules, category_map,
-        file_combinations, counters, logger,
+        file_combinations, counters, logger, import_batch=None,
     ):
         if pending is None:
             return
@@ -285,6 +286,7 @@ class PDFStatementParser:
                 notes="",
                 transaction_hash=tx_hash,
                 category_id=None,
+                import_batch=import_batch,
             )
 
             cat_id = StatementParserService._assign_category(new_expense, all_rules, category_map)

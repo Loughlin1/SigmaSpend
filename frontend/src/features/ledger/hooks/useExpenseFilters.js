@@ -16,6 +16,7 @@ export const INITIAL_FILTERS = {
   q: '',
   min_amount: '',
   max_amount: '',
+  import_batch: '',
   sort_date: 'desc',
 };
 

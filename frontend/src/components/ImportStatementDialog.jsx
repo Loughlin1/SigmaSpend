@@ -19,7 +19,7 @@ export default function ImportStatementDialog({ isOpen, onClose, accounts = [], 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [touched, setTouched] = useState(false);
-  const [result, setResult] = useState(null); // { metrics, accountId, fileCount }
+  const [result, setResult] = useState(null); // { metrics, accountId, fileCount, importBatch }
 
   const titleId = useId();
   const firstFieldRef = useRef(null);
@@ -71,6 +71,8 @@ export default function ImportStatementDialog({ isOpen, onClose, accounts = [], 
       setResult({
         accountId,
         fileCount: files.length,
+        // Tags just the rows this upload added, so the links below open only those.
+        importBatch: m.import_batch || null,
         metrics: {
           added: m.added ?? 0,
           skipped: m.skipped ?? 0,
@@ -140,7 +142,12 @@ export default function ImportStatementDialog({ isOpen, onClose, accounts = [], 
   );
 
   const renderResult = () => {
-    const { metrics, fileCount } = result;
+    const { metrics, fileCount, importBatch } = result;
+    // With an import batch the links open only what was just imported; without one
+    // (nothing was added) they fall back to the whole account.
+    const scope = importBatch
+      ? { account_id: result.accountId, import_batch: importBatch }
+      : { account_id: result.accountId };
     const stats = [
       { label: 'Added', value: metrics.added, tone: 'good' },
       { label: 'Categorised by rules', value: metrics.categorized },
@@ -164,16 +171,20 @@ export default function ImportStatementDialog({ isOpen, onClose, accounts = [], 
 
         <div className="import-dialog__actions">
           <button type="button" className="inlineButton" onClick={resetForm}>Import another</button>
-          <Link className="inlineButton import-dialog__link" to={transactionsUrl({ account_id: result.accountId })} onClick={close}>
-            View transactions
+          <Link
+            className={`${importBatch && !metrics.uncategorized ? 'button' : 'inlineButton'} import-dialog__link`}
+            to={transactionsUrl(scope)}
+            onClick={close}
+          >
+            {importBatch ? `View ${plural(metrics.added, 'imported transaction')}` : 'View transactions'}
           </Link>
-          {metrics.uncategorized > 0 && (
+          {importBatch && metrics.uncategorized > 0 && (
             <Link
               className="button import-dialog__link"
-              to={transactionsUrl({ account_id: result.accountId, category: 'Uncategorized' })}
+              to={transactionsUrl({ ...scope, category: 'Uncategorized' })}
               onClick={close}
             >
-              Review {metrics.uncategorized} uncategorised
+              Categorise {metrics.uncategorized} uncategorised
             </Link>
           )}
         </div>

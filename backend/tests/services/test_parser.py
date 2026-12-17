@@ -134,3 +134,22 @@ class TestStatementParserService:
         assert salary is not None
         assert salary.is_income is True
         assert salary.amount == 3000.00
+
+
+class TestMissingColumnMappings:
+    """An account with no CSV column headings set fails clearly instead of crashing."""
+
+    def test_empty_mappings_raise_a_clear_error(self, db_session):
+        from app.exceptions import MissingBankConfigError
+        acc = _seed_account(db_session, mappings={})
+        with pytest.raises(MissingBankConfigError, match="Settings → Accounts"):
+            StatementParserService.process_csv("Date,Description,Amount\n01/01/2024,Shop,-5\n", db_session, acc.id)
+
+    def test_split_columns_need_both_amount_columns(self, db_session):
+        from app.exceptions import MissingBankConfigError
+        acc = _seed_account(db_session, amount_style="split_columns", mappings={
+            "date_column": "Date", "description_column": "Description", "amount_out_column": "Out",
+        })
+        with pytest.raises(MissingBankConfigError, match="amount in"):
+            StatementParserService.process_csv("Date,Description,Out,In\n01/01/2024,Shop,5,\n", db_session, acc.id)
+        assert db_session.query(Expense).count() == 0

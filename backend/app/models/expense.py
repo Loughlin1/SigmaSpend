@@ -23,5 +23,8 @@ class Expense(Base):
     holiday_id = Column(Integer, ForeignKey("holidays.id", ondelete="SET NULL"), nullable=True, index=True)
     holiday_rel = relationship("Holiday", back_populates="expenses")
 
+    # Shared by every row added in one statement import, so the import can be reviewed as a set
+    import_batch = Column(String, nullable=True, index=True)
+
     # Enforces database-level structural constraint to guarantee no duplicates
     transaction_hash = Column(String, unique=True, index=True, nullable=False)

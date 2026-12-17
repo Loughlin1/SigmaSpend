@@ -1,5 +1,6 @@
 import io
 import logging
+import uuid
 from typing import List
 
 from fastapi import UploadFile
@@ -43,6 +44,8 @@ class UploadService:
 
     @staticmethod
     async def process_files(files: List[UploadFile], db: Session, account_id: int) -> dict:
+        # One id for every row this upload adds, so the import can be opened as a set afterwards.
+        import_batch = uuid.uuid4().hex
         totals = {"added": 0, "skipped": 0, "categorized": 0, "uncategorized": 0, "errors": 0}
 
         for file in files:
@@ -59,7 +62,7 @@ class UploadService:
                         f"File '{file.filename}' exceeds the maximum allowed size of {settings.MAX_UPLOAD_BYTES // (1024 * 1024)} MB."
                     )
                 result = StatementParserService.process_csv(
-                    contents.decode("utf-8"), db, account_id=account_id
+                    contents.decode("utf-8"), db, account_id=account_id, import_batch=import_batch
                 )
             elif filename_lower.endswith(".pdf"):
                 file_bytes = await file.read(settings.MAX_UPLOAD_BYTES + 1)
@@ -68,7 +71,8 @@ class UploadService:
                         f"File '{file.filename}' exceeds the maximum allowed size of {settings.MAX_UPLOAD_BYTES // (1024 * 1024)} MB."
                     )
                 result = PDFStatementParser.parse_and_ingest(
-                    io.BytesIO(file_bytes), db, account_id=account_id, logger=logger
+                    io.BytesIO(file_bytes), db, account_id=account_id, logger=logger,
+                    import_batch=import_batch,
                 )
             else:
                 raise InvalidFileFormatError(f"File extension not supported: '{file.filename}'")
@@ -81,4 +85,5 @@ class UploadService:
             for key in totals:
                 totals[key] += result.get(key, 0)
 
+        totals["import_batch"] = import_batch if totals["added"] else None
         return totals

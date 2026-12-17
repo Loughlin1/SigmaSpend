@@ -11,6 +11,7 @@ export const FILTER_DEFAULTS = {
   end_date: '',
   min_amount: '',
   max_amount: '',
+  import_batch: '',
 };
 
 export function isFilterActive(filters, key) {

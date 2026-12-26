@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ingestionApi } from '../api/client';
 import { transactionsUrl } from '../app/navigation';
+import { isBackdropPress } from './ui/backdrop';
 import '../styles/forms.css';
 import '../styles/importDialog.css';
 
@@ -193,7 +194,7 @@ export default function ImportStatementDialog({ isOpen, onClose, accounts = [], 
   };
 
   return (
-    <div className="import-dialog__backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+    <div className="import-dialog__backdrop" onMouseDown={(e) => { if (isBackdropPress(e)) close(); }}>
       <div className="import-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <div className="import-dialog__header">
           <h2 id={titleId} className="import-dialog__title">{result ? 'Import complete' : 'Import bank statement'}</h2>

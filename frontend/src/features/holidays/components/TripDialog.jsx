@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import FlagPicker from './FlagPicker';
 import { flagName, suggestFlag } from '../holidayUtils';
+import { isBackdropPress } from '../../../components/ui/backdrop';
 import '../../../styles/importDialog.css';
 
 const EMPTY = { name: '', destination: '', start_date: '', end_date: '', notes: '', flag: '' };
@@ -66,7 +67,7 @@ export default function TripDialog({ holiday, onSave, onClose }) {
   };
 
   return (
-    <div className="import-dialog__backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget && !saving) onClose(); }}>
+    <div className="import-dialog__backdrop" onMouseDown={(e) => { if (isBackdropPress(e) && !saving) onClose(); }}>
       <div className="import-dialog trip-dialog" role="dialog" aria-modal="true" aria-labelledby={ids.title}>
         <div className="import-dialog__header">
           <h2 id={ids.title} className="import-dialog__title">{editing ? 'Edit trip' : 'Add a trip'}</h2>

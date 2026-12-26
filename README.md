@@ -523,7 +523,7 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_expense_service.py` | Core business logic |
 | `test_utilities.py` | Date parsing |
 
-### Frontend (Vitest + React Testing Library) — 584 tests
+### Frontend (Vitest + React Testing Library) — 587 tests
 
 ```bash
 cd frontend

@@ -7,6 +7,7 @@ import ConfirmationModal from '../../../../components/ui/ConfirmationModal';
 import CustomModal from '../../../../components/ui/CustomModal';
 import Toast from '../../../../components/ui/Toast';
 import { getCategoryDisplay } from '../../../../utils/formatters';
+import { categoryLabel } from '../../utils/splits';
 import { formatMoney, parseLedgerDate, toIsoDate } from '../../utils/ledgerFormat';
 
 import '../../../../styles/lists.css';
@@ -16,6 +17,8 @@ const EMPTY_LIST = [];
 const DENSITY_KEY = 'sigmaspend.ledger.density';
 
 const plural = (n, word = 'transaction') => `${n} ${word}${n !== 1 ? 's' : ''}`;
+// Added to a bulk action's message when some of the selection was split, and so left alone.
+const splitNote = (n) => (n > 0 ? ` ${n} split or linked ${n === 1 ? 'transaction was' : 'transactions were'} left unchanged.` : '');
 const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
 function readStoredDensity() {
@@ -135,7 +138,8 @@ export default function LedgerTable({
       await finishBulkSuccess(typeof successMessage === 'function' ? successMessage(result) : successMessage);
     } catch (err) {
       console.error(`[SigmaSpend UI] ${errorTitle}:`, err);
-      triggerErrorModal(errorTitle, errorMessage);
+      const detail = err?.response?.data?.detail;
+      triggerErrorModal(errorTitle, typeof detail === 'string' ? detail : errorMessage);
     } finally {
       setBulkUpdating(false);
     }
@@ -147,7 +151,7 @@ export default function LedgerTable({
     const label = catId === null ? 'Uncategorized' : getCategoryDisplay(catId, categories).name;
     return runBulk(
       () => expenseApi.bulkClassify(selectedIds, catId),
-      `Set ${plural(selectedIds.length)} to ${label}.`,
+      (r) => `Set ${plural(r?.updated ?? selectedIds.length)} to ${label}.${splitNote(r?.split_skipped)}`,
       'Bulk Classification Failed',
       'Could not apply batch categories.',
     );
@@ -192,7 +196,10 @@ export default function LedgerTable({
       : null;
     return runBulk(
       () => expenseApi.bulkAssignHoliday(selectedIds, holidayId),
-      label ? `Assigned ${plural(selectedIds.length)} to ${label}.` : `Removed ${plural(selectedIds.length)} from their holiday.`,
+      (r) => {
+        const count = plural(r?.updated ?? selectedIds.length);
+        return (label ? `Assigned ${count} to ${label}.` : `Removed ${count} from their holiday.`) + splitNote(r?.split_skipped);
+      },
       'Holiday Assignment Failed',
       'Could not assign the selected transactions to this holiday.',
     );
@@ -207,7 +214,9 @@ export default function LedgerTable({
       csvCell(e.description),
       e.amount,
       e.is_income ? 'Income' : 'Expense',
-      csvCell(e.category_metadata?.full_path || 'Uncategorized'),
+      csvCell(e.splits?.length > 1
+        ? e.splits.map(s => `${categoryLabel(s.category_path)}: ${Number(s.amount).toFixed(2)}`).join('; ')
+        : e.category_metadata?.full_path || 'Uncategorized'),
       csvCell(e.notes),
       csvCell(accountNameMap[e.account_id] || e.account_id),
       csvCell(e.holiday_name),
@@ -429,7 +438,7 @@ export default function LedgerTable({
                 onSelectRow={(shiftKey) => handleSelectRow(exp.id, index, shiftKey)}
                 rowPadding={rowPadding}
                 accountName={accountNameMap[exp.account_id] || `Account ${exp.account_id}`}
-                displayCategory={getCategoryDisplay(exp.category_id, categories)}
+                displayCategory={getCategoryDisplay(exp.splits?.length === 1 ? exp.splits[0].category_id : exp.category_id, categories)}
                 onStartEdit={onEditRow}
                 categories={categories}
                 onQuickCategorize={onExpenseSaved ? handleQuickCategorize : undefined}

@@ -222,7 +222,7 @@ export default function DepositsWithdrawals({
                 </thead>
                 <tbody>
                   {shown.map(t => (
-                    <tr key={t.id}>
+                    <tr key={`${t.id}-${t.part ?? 0}`}>
                       <td>{dayLabel(t.date)}</td>
                       <th scope="row">
                         {t.description}

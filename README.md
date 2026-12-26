@@ -12,6 +12,7 @@ A modern local personal finance tracker.
 - **Import** — import CSV/PDF bank statements from any page via the sidebar's *Import statement* button. When it finishes, the pop-up links straight to just the transactions that import added (or just its uncategorised ones), ready to categorise
 - **Transactions** — search (press `/`), filter and sort, with filters kept in the URL so views can be bookmarked and shared; money in / out / net totals for everything matching the filters; change a category straight from its chip (with Undo); bulk categorise, delete, export to CSV, re-run rules or assign a holiday
 - **Transaction panel** — open any transaction to view, edit or add it in one side panel: step through the page with ←/→, assign a holiday (with a suggestion when the date falls within a trip), and see *More like this* — the newest similar transactions, the last 12 months' total and monthly average. To work out what a purchase was for, jump to that day in Google Calendar, search the web for the bank's description, or search Gmail for a receipt or for the exact amount
+- **Splits and paybacks** — split a transaction into parts, each with its own category and holiday, when it covers several things. When someone pays you back, link the money (or each part of it) to the purchase it is for: it then lowers that purchase's category in the month you bought it, even if the money arrives months later, and the purchase shows how much has been paid back. The Transactions page keeps the real bank dates and amounts, so its totals for a month can differ from the Overview and Budget
 - **Automation Rules** — keyword rules that auto-categorise transactions on import. Make one from the transaction panel with a suggested, editable keyword and a live preview of what it would match, optionally filing the matching uncategorised transactions straight away; add, edit, search and delete them in Settings → Rules; re-running rules only fills in uncategorised transactions
 - **Budget** — split your take-home pay 60/30/10 into Needs, Wants and Savings and see how each month measured up (Savings counts what you moved into savings), with your own target per bucket if you prefer; set a monthly budget and bucket per category or subcategory, or one budget for a whole category with subcategories (shown on the Overview too); switch between a month, a whole year or a range of months, with the view kept in the URL; click any amount to see its transactions. Each month is measured against the take-home pay you had then (from your pay history on the Pay page, shown here read-only), so a pay rise doesn't rewrite past months
 - **Holidays** — trips coming up and past trips, each with its total, cost per night and a breakdown of where the money went (reimbursements netted off); headline figures across all trips; add and edit trips in a dialog with a searchable flag picker that suggests a flag from the destination
@@ -37,6 +38,10 @@ To recapture them, run the dev app (`make dev`) with the sample data, then `node
 <p>
   <img src="docs/screenshots/05-transaction-panel.png" width="49%" alt="Transaction panel: a coffee purchase with its details and More like Starbucks, showing the 12-month total and recent visits, and links to search Google Calendar, the web and Gmail" />
   <img src="docs/screenshots/06-rule-builder.png" width="49%" alt="Editing a transaction and making a rule, with a live preview of the transactions the keyword matches" />
+</p>
+
+<p>
+  <img src="docs/screenshots/14-split-payback.png" width="49%" alt="A £128.50 transfer from a friend split into two parts: £36 paying back a restaurant and £92.50 paying back flights, both bought in August" />
 </p>
 
 <p>
@@ -99,7 +104,7 @@ sigmaspend/
 │       │   ├── budget/               # Budget: 60/30/10 plan, category budgets, month / year / range views
 │       │   ├── categories/           # Categories tab: categories, subcategories and add dialog
 │       │   ├── holidays/             # Trips: cards with spending breakdowns, add/edit dialog, flag picker
-│       │   ├── ledger/               # Transactions table, filters, bulk actions, transaction panel, rule builder
+│       │   ├── ledger/               # Transactions table, filters, bulk actions, transaction panel, split and payback editor, rule builder
 │       │   ├── pay/                  # Pay: today's pay tiles, pay-received chart by source, pay history editor
 │       │   ├── investments/          # Investments & savings: accounts and balances, groups, totals over time by type / account / group, monthly contributions, projections
 │       │   ├── purchase-check/       # Purchase check: work-hours, missed growth and cost-per-use calculator
@@ -150,6 +155,7 @@ sigmaspend/
     │       ├── log.py                # Log file reader and filter
     │       ├── pay_period.py         # Pay history: set pay from a month, find the pay in effect
     │       ├── rule.py               # Automation rule logic
+    │       ├── split.py              # Split transactions and payback links; the per-part amounts every total is built from
     │       ├── utilities.py          # Shared helpers (date parsing etc.)
     │       └── ingestion/            # Statement upload pipeline
     │           ├── upload.py         # UploadService — orchestrates file ingestion
@@ -189,6 +195,19 @@ sigmaspend/
 | `account_id` | Integer FK → `bank_accounts` | |
 | `holiday_id` | Integer FK → `holidays` | `NULL` = not assigned; `SET NULL` on holiday delete |
 | `transaction_hash` | String (unique) | Deduplication fingerprint |
+
+### `expense_splits`
+The parts of a split or linked transaction. They add up to its amount and replace its own category and holiday in every total. A transaction with no rows here counts as a whole.
+
+| Column | Type | Description |
+|---|---|---|
+| `id` | Integer PK | |
+| `expense_id` | Integer FK → `expenses` | The transaction this is part of |
+| `position` | Integer | Order within the transaction |
+| `amount` | Float | |
+| `category_id` | Integer FK → `categories` | `NULL` = Uncategorized |
+| `holiday_id` | Integer FK → `holidays` | `NULL` = not assigned |
+| `repays_id` | Integer FK → `expenses` | The purchase this part pays back, or `NULL`. It counts on that purchase's date, and under its category and holiday unless the purchase is split itself |
 
 ### `categories`
 Self-referential, two-level hierarchy (parent → subcategory).
@@ -299,17 +318,17 @@ All endpoints are prefixed with `/api/v1`.
 ### Expenses — `/expenses`
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/expenses/` | Paginated + filtered list, with `total_income` / `total_expenses` across all matching rows; `import_batch` limits it to one import |
-| `POST` | `/expenses/` | Create manual transaction |
-| `PUT` | `/expenses/{id}` | Update transaction |
+| `GET` | `/expenses/` | Paginated + filtered list, with `total_income` / `total_expenses` across all matching rows; `import_batch` limits it to one import. With a category or holiday filter, only the matching parts of a split transaction are totalled |
+| `POST` | `/expenses/` | Create manual transaction, optionally with `splits` |
+| `PUT` | `/expenses/{id}` | Update transaction. `splits` replaces its parts (`amount`, `category_id`, `holiday_id`, `repays_id`); `[]` stops splitting it; leaving it out keeps them |
 | `DELETE` | `/expenses/{id}` | Delete transaction |
-| `GET` | `/expenses/analytics/summary` | Category/period aggregation |
+| `GET` | `/expenses/analytics/summary` | Category/period aggregation, with splits in each part's category and paybacks in the month of their purchase |
 | `GET` | `/expenses/analytics/years` | Years with data |
-| `POST` | `/expenses/bulk-classify` | Bulk assign category |
+| `POST` | `/expenses/bulk-classify` | Bulk assign category (split and linked transactions are left alone) |
 | `POST` | `/expenses/bulk-delete` | Bulk delete |
 | `POST` | `/expenses/bulk-update-type` | Bulk toggle income/expense |
 | `POST` | `/expenses/bulk-reclassify` | Re-run automation rules |
-| `POST` | `/expenses/bulk-assign-holiday` | Bulk assign holiday |
+| `POST` | `/expenses/bulk-assign-holiday` | Bulk assign holiday (split and linked transactions are left alone) |
 
 ### Holidays — `/holidays`
 | Method | Path | Description |
@@ -471,7 +490,7 @@ curl -X POST http://localhost:8100/api/v1/backup/trigger
 
 ## Testing
 
-### Backend (pytest) — 350 tests
+### Backend (pytest) — 380 tests
 
 ```bash
 cd backend
@@ -484,6 +503,8 @@ source .venv/bin/activate && pytest --tb=short -q
 |---|---|
 | `test_accounts.py` | Account CRUD |
 | `test_expenses.py` | Expense CRUD, filtering, bulk actions |
+| `test_splits.py` | Splitting transactions, linking paybacks to purchases, and how both count in totals, filters, trips, rules and investments |
+| `test_dev_seeder_payback.py` | The sample data's payback |
 | `test_holidays.py` | Holiday CRUD, expense unlinking, computed fields |
 | `test_budgets.py` | Budget upsert/delete |
 | `test_bucket_budgets.py` | Bucket budget upsert/delete |
@@ -499,7 +520,7 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_expense_service.py` | Core business logic |
 | `test_utilities.py` | Date parsing |
 
-### Frontend (Vitest + React Testing Library) — 556 tests
+### Frontend (Vitest + React Testing Library) — 574 tests
 
 ```bash
 cd frontend
@@ -508,11 +529,11 @@ npm run test:watch   # watch mode
 npm run test:coverage
 ```
 
-Helpers tested: net spending (`spending`), budget maths (`budgetMath`), trip dates, breakdowns and flags (`holidayUtils`), Overview figures (`dashboard`), rule keywords (`ruleKeyword`), pay history (`pay`), purchase check maths (`purchaseMath`), pay changes and pay received by source (`payUtils`), investment projections, balance history, account and group totals, the type / account / group split, and deposit periods and totals (`investmentMath`)
+Helpers tested: net spending (`spending`), budget maths (`budgetMath`), trip dates, breakdowns and flags (`holidayUtils`), Overview figures (`dashboard`), rule keywords (`ruleKeyword`), splits and paybacks (`splits`), pay history (`pay`), purchase check maths (`purchaseMath`), pay changes and pay received by source (`payUtils`), investment projections, balance history, account and group totals, the type / account / group split, and deposit periods and totals (`investmentMath`)
 
 Hooks tested: `useExpenses`, `useExpenseAnalytics`, `useRules`, `useAccounts`, `useBanks`, `useBudget`, `useCategories`, `useHolidays`, `useExpenseFilters`, `useLogs`, `usePaySettings`
 
-Components tested: `TransactionPanel`, `PurchaseSearchLinks`, `SimilarTransactions`, `LedgerSection`, `LedgerTable`, `LedgerRowRead`, `LedgerFilters`, `BulkActionsPanel`, `CategoryPicker`, `ConfirmationModal`, `ImportStatementDialog`, `Dashboard`, `BudgetSection`, `Trips`, `TripDialog`, `BackupSection`, `PurchaseCheck`, `PayOverview`, plus the app routes
+Components tested: `TransactionPanel`, `SplitEditor`, `PurchaseSearchLinks`, `SimilarTransactions`, `LedgerSection`, `LedgerTable`, `LedgerRowRead`, `LedgerFilters`, `BulkActionsPanel`, `CategoryPicker`, `ConfirmationModal`, `ImportStatementDialog`, `Dashboard`, `BudgetSection`, `Trips`, `TripDialog`, `BackupSection`, `PurchaseCheck`, `PayOverview`, plus the app routes
 
 ---
 

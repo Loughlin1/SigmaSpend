@@ -1,17 +1,19 @@
 import logging
 import re
+from dataclasses import dataclass
 from collections import defaultdict
 from datetime import date, timedelta
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.exceptions import BadRequestError, ConflictError, NotFoundError
 from app.models.investment_account import AccountBalance, InvestmentAccount, InvestmentAccountGroup
 from app.models.category import Category
 from app.models.expense import Expense
 from app.services.income import IncomeService
+from app.services.split import lines
 
 logger = logging.getLogger("sigmaspend")
 
@@ -41,6 +43,35 @@ def _month_key(d: date) -> str:
 def _shift_month(d: date, delta: int) -> date:
     index = d.year * 12 + (d.month - 1) + delta
     return date(index // 12, index % 12 + 1, 1)
+
+
+@dataclass(frozen=True)
+class Movement:
+    """Money in or out of an investing or saving category: a transaction, or one part of a
+    split one (so `id` is only unique together with the part's id)."""
+    id: Tuple[int, int]
+    expense: Expense
+    date: date
+    amount: float
+    is_income: bool
+    category_id: int
+    category_name: Optional[str]
+
+    @property
+    def account_id(self):
+        return self.expense.account_id
+
+    @property
+    def account_rel(self):
+        return self.expense.account_rel
+
+    @property
+    def description(self):
+        return self.expense.description
+
+    @property
+    def notes(self):
+        return self.expense.notes
 
 
 class InvestmentService:
@@ -485,22 +516,28 @@ class InvestmentService:
         ids = inv_set | sav_set
         if not ids:
             return [], {}, inv_set, ids
-        q = db.query(Expense).filter(Expense.category_id.in_(ids))
-        if start_d:
-            q = q.filter(Expense.date >= start_d)
-        if end_d:
-            q = q.filter(Expense.date <= end_d)
-        rows = q.order_by(Expense.date.desc(), Expense.id.desc()).all()
+        # By the date the money moved, since balances are compared with it.
         # Look a few days past the range so a transfer that crosses its edge still pairs.
         pad = timedelta(days=InvestmentService.TRANSFER_DAYS)
-        wider = rows
-        if start_d or end_d:
-            wq = db.query(Expense).filter(Expense.category_id.in_(ids))
-            if start_d:
-                wq = wq.filter(Expense.date >= start_d - pad)
-            if end_d:
-                wq = wq.filter(Expense.date <= end_d + pad)
-            wider = wq.all()
+        line = lines().c
+        q = (
+            db.query(Expense, line.split_id, line.amount, line.category_id, Category.name)
+            .join(line.expense_id.table, line.expense_id == Expense.id)
+            .outerjoin(Category, Category.id == line.category_id)
+            .options(joinedload(Expense.account_rel))
+            .filter(line.category_id.in_(ids))
+        )
+        if start_d:
+            q = q.filter(line.bank_date >= start_d - pad)
+        if end_d:
+            q = q.filter(line.bank_date <= end_d + pad)
+        wider = [
+            Movement((e.id, split_id or 0), e, e.date, amount, e.is_income, category_id, name)
+            for e, split_id, amount, category_id, name
+            in q.order_by(Expense.date.desc(), Expense.id.desc(), line.split_id)
+        ]
+        rows = [m for m in wider
+                if (not start_d or m.date >= start_d) and (not end_d or m.date <= end_d)]
         paired = InvestmentService._pair_transfers(wider, InvestmentService.TRANSFER_DAYS)
         by_id = {r.id: r for r in wider}
         arrived = {dep.id: by_id[inc_id] for inc_id, dep in paired.items()}
@@ -534,10 +571,10 @@ class InvestmentService:
         for e in rows:
             linked = InvestmentService._link(match, e, arrived)
             out.append({
-                "id": e.id, "date": e.date, "description": e.description, "notes": e.notes,
+                "id": e.expense.id, "part": e.id[1] or None, "date": e.date, "description": e.description, "notes": e.notes,
                 "amount": float(e.amount), "is_income": bool(e.is_income),
                 "account_name": e.account_rel.account_name if e.account_rel else None,
-                "category_name": e.category_rel.name if e.category_rel else None,
+                "category_name": e.category_name,
                 "kind": "investing" if e.category_id in inv_set else "saving",
                 "transfer_to": (arrived[e.id].account_rel.account_name
                                 if e.id in arrived and arrived[e.id].account_rel else None),

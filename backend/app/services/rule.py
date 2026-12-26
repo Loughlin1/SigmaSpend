@@ -72,7 +72,7 @@ class RuleService:
         kw = keyword.strip().lower()
         field = match_field.strip().lower()
         matches = RuleService.matching_expenses(db, kw, field)
-        uncategorised = sum(1 for e in matches if e.category_id is None)
+        uncategorised = sum(1 for e in matches if e.category_id is None and not e.splits)
         same = sum(1 for e in matches if category_id is not None and e.category_id == category_id)
         duplicate = bool(kw) and db.query(CategoryRule).filter(
             CategoryRule.keyword == kw, CategoryRule.match_field == field,
@@ -122,7 +122,7 @@ class RuleService:
         applied = 0
         if rule_in.apply_to_uncategorised:
             for expense in RuleService.matching_expenses(db, normalized_keyword, target_field):
-                if expense.category_id is None:
+                if expense.category_id is None and not expense.splits:
                     expense.category_id = rule_in.category_id
                     applied += 1
 

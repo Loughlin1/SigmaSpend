@@ -107,8 +107,8 @@ def delete_expense(expense_id: int, db: Session = Depends(deps.get_db)):
 @router.post("/bulk-classify", status_code=200)
 def bulk_classify_expenses(payload: BulkCategoryUpdate, db: Session = Depends(deps.get_db)):
     logger.info(f"Bulk classifying {len(payload.expense_ids)} transactions to Category ID {payload.category_id}")
-    count = ExpenseService.bulk_classify(db, payload.expense_ids, payload.category_id)
-    return {"message": f"Successfully updated {count} transactions"}
+    counts = ExpenseService.bulk_classify(db, payload.expense_ids, payload.category_id)
+    return {"message": f"Successfully updated {counts['updated']} transactions", **counts}
 
 
 @router.post("/bulk-delete", status_code=200)
@@ -139,5 +139,4 @@ def bulk_reclassify_expenses(payload: BulkReclassifyRequest, db: Session = Depen
 @router.post("/bulk-assign-holiday", status_code=200)
 def bulk_assign_holiday(payload: BulkHolidayAssign, db: Session = Depends(deps.get_db)):
     logger.info(f"Bulk assigning holiday_id={payload.holiday_id} to {len(payload.expense_ids)} transactions")
-    updated = ExpenseService.bulk_assign_holiday(db, payload.expense_ids, payload.holiday_id)
-    return {"updated": updated}
+    return ExpenseService.bulk_assign_holiday(db, payload.expense_ids, payload.holiday_id)

@@ -435,6 +435,7 @@
 }
 
 .ledger-tag--holiday { background: #ebf8ff; color: #2b6cb0; }
+.ledger-tag--paid-back { background: #f0fff4; color: #276749; }
 .ledger-tag--suggested { background: #fffff0; color: #975a16; border: 1px dashed #ecc94b; }
 
 .ledger-cell-account {

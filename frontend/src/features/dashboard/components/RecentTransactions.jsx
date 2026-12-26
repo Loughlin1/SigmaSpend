@@ -18,7 +18,10 @@ export default function RecentTransactions({ items, categories, accountNameMap, 
   return (
     <ul className="recent-tx">
       {items.map(tx => {
-        const cat = getCategoryDisplay(tx.category_id, categories);
+        const splits = tx.splits ?? [];
+        const cat = splits.length > 1
+          ? { icon: '✂️', name: `Split in ${splits.length}` }
+          : getCategoryDisplay(splits.length ? splits[0].category_id : tx.category_id, categories);
         const account = accountNameMap?.[tx.account_id];
         return (
           <li key={tx.id} className="recent-tx__row">

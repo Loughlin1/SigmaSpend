@@ -11,10 +11,13 @@ import CategoryPicker from '../../../components/ui/CategoryPicker/CategoryPicker
 import PurchaseSearchLinks from './PurchaseSearchLinks';
 import RuleBuilder from './RuleBuilder';
 import SimilarTransactions from './SimilarTransactions';
+import { PaidBack, SplitParts } from './SplitDetails';
+import SplitEditor from './SplitEditor';
 import useRulePreview from '../hooks/useRulePreview';
 import { getCategoryDisplay } from '../../../utils/formatters';
 import { formatLedgerDate, formatMoney, parseLedgerDate, toIsoDate } from '../utils/ledgerFormat';
 import { emptyRule, ruleProblem, suggestRuleKeyword } from '../utils/ruleKeyword';
+import { partsFromExpense, partsPayload, splitProblem, withAmount, withType } from '../utils/splits';
 import '../../../styles/transactionPanel.css';
 
 const todayIso = () => toIsoDate(new Date());
@@ -23,7 +26,7 @@ function formFromExpense(expense, defaults = {}) {
   if (!expense) {
     return {
       description: '', amount: '', is_income: false, date: todayIso(),
-      account_id: defaults.account_id ?? '', category_id: '', holiday_id: '', notes: '',
+      account_id: defaults.account_id ?? '', category_id: '', holiday_id: '', notes: '', splits: [],
     };
   }
   const date = parseLedgerDate(expense.date);
@@ -36,6 +39,7 @@ function formFromExpense(expense, defaults = {}) {
     category_id: expense.category_id != null ? String(expense.category_id) : '',
     holiday_id: expense.holiday_id != null ? String(expense.holiday_id) : '',
     notes: expense.notes ?? '',
+    splits: partsFromExpense(expense),
   };
 }
 
@@ -46,6 +50,7 @@ function validate(form) {
   if (form.amount === '' || Number.isNaN(amount) || amount <= 0) errors.amount = 'Enter an amount above zero';
   if (!form.date) errors.date = 'Pick a date';
   if (!form.account_id) errors.account_id = 'Choose an account';
+  if (splitProblem(form.amount, form.splits, formatMoney)) errors.splits = 'The parts don’t add up';
   return errors;
 }
 
@@ -76,6 +81,7 @@ export default function TransactionPanel({
   onSave,                   // async (payload, { rule }) => void; throws on failure
   startWithRule = false,
   onOpenTransaction,        // open another transaction (from "More like this")
+  onOpenLinked,             // (id) => open the transaction at the other end of a payback
   onSeeAll,                 // (searchTerm) => show all matches on the Transactions page    // open the edit form with "Make a rule" already ticked
   onDelete,                 // async (id) => void
   savedMessage = '',
@@ -108,6 +114,11 @@ export default function TransactionPanel({
   const dirty = formChanged || (editing && rule.on);
   const ruleError = editing ? ruleProblem(rule, form.category_id, rulePreview) : '';
   const errors = validate(form);
+  // A rule files a transaction under one category, so it doesn't go with a split.
+  const changeSplit = (next) => {
+    setForm(next);
+    if (next.splits.length) setRule(emptyRule());
+  };
   const set = (key) => (value) => setForm(f => ({ ...f, [key]: value }));
 
   // Move focus into the panel when it opens or changes mode.
@@ -143,6 +154,7 @@ export default function TransactionPanel({
         notes: form.notes.trim() || null,
         category_id: form.category_id ? Number(form.category_id) : null,
         holiday_id: form.holiday_id ? Number(form.holiday_id) : null,
+        ...(form.splits.length || initial.splits.length ? { splits: partsPayload(form.splits) } : {}),
       }, {
         rule: rule.on ? {
           keyword: rule.keyword.trim().toLowerCase(),
@@ -191,12 +203,17 @@ export default function TransactionPanel({
     return () => document.removeEventListener('keydown', onKey);
   });
 
-  const category = getCategoryDisplay(editing ? Number(form.category_id) || null : expense?.category_id, categories);
+  // A payback (one linked part) shows the category and holiday of the purchase it is for.
+  const partCount = expense?.splits?.length ?? 0;
+  const shown = partCount === 1 ? expense.splits[0] : expense;
+  const shownCategoryId = shown?.category_id;
+  const holidayName = shown?.holiday_name;
+  const category = getCategoryDisplay(editing ? Number(form.category_id) || null : shownCategoryId, categories);
   const categoryPath = expense?.category_metadata?.full_path;
   const formDate = form.date ? parseLedgerDate(form.date) : null;
-  const suggested = editing && !form.holiday_id ? holidayOn(holidays, formDate) : null;
-  const viewSuggested = !editing && expense && !expense.holiday_id ? holidayOn(holidays, parseLedgerDate(expense.date)) : null;
-  const assignedHoliday = expense?.holiday_id ? holidays.find(h => h.id === expense.holiday_id) : null;
+  const suggested = editing && !form.splits.length && !form.holiday_id ? holidayOn(holidays, formDate) : null;
+  const viewSuggested = !editing && expense && !expense.splits?.length && !expense.holiday_id ? holidayOn(holidays, parseLedgerDate(expense.date)) : null;
+  const assignedHoliday = shown?.holiday_id ? holidays.find(h => h.id === shown.holiday_id) : null;
   const fid = (key) => `${titleId}-${key}`;
   const showError = (key) => touched && !!errors[key];
   const fieldError = (key) => showError(key)
@@ -260,36 +277,38 @@ export default function TransactionPanel({
             </section>
 
             <dl className="tx-facts">
-              <div className="tx-facts__row">
+              {partCount > 0 && <SplitParts expense={expense} onOpen={onOpenLinked} />}
+              {partCount < 2 && <div className="tx-facts__row">
                 <dt>Category</dt>
                 <dd>
-                  <span className={`ledger-cat${expense.category_id ? '' : ' ledger-cat--none'}`}>
-                    {expense.category_id && <span aria-hidden="true">{category.icon} </span>}
-                    {categoryPath && expense.category_id ? categoryPath.replace(' > ', ' › ') : category.name}
+                  <span className={`ledger-cat${shownCategoryId ? '' : ' ledger-cat--none'}`}>
+                    {shownCategoryId && <span aria-hidden="true">{category.icon} </span>}
+                    {categoryPath && shownCategoryId ? categoryPath.replace(' > ', ' › ') : category.name}
                   </span>
-                  {expense.category_id && onEdit && (
+                  {expense.category_id && !partCount && onEdit && (
                     <button type="button" className="tx-link-btn tx-facts__action" onClick={() => onEdit({ withRule: true })}>
                       Make a rule
                     </button>
                   )}
                 </dd>
-              </div>
+              </div>}
+              <PaidBack expense={expense} onOpen={onOpenLinked} />
               <div className="tx-facts__row">
                 <dt>Account</dt>
                 <dd>{accountNameMap[expense.account_id] || `Account ${expense.account_id}`}</dd>
               </div>
-              <div className="tx-facts__row">
+              {partCount < 2 && <div className="tx-facts__row">
                 <dt>Holiday</dt>
                 <dd>
-                  {expense.holiday_name ? (
-                    <span className="ledger-tag ledger-tag--holiday">{assignedHoliday?.flag || '✈️'} {expense.holiday_name}</span>
+                  {holidayName ? (
+                    <span className="ledger-tag ledger-tag--holiday">{assignedHoliday?.flag || '✈️'} {holidayName}</span>
                   ) : viewSuggested ? (
                     <span className="tx-facts__muted">None · dated during {viewSuggested.flag || '✈️'} {viewSuggested.name}</span>
                   ) : (
                     <span className="tx-facts__muted">None</span>
                   )}
                 </dd>
-              </div>
+              </div>}
               <div className="tx-facts__row">
                 <dt>Notes</dt>
                 <dd>{expense.notes ? <span className="tx-facts__notes">{expense.notes}</span> : <span className="tx-facts__muted">None</span>}</dd>
@@ -349,7 +368,7 @@ export default function TransactionPanel({
                   min="0"
                   step="0.01"
                   value={form.amount}
-                  onChange={e => set('amount')(e.target.value)}
+                  onChange={e => setForm(f => withAmount(f, e.target.value))}
                   {...errorProps('amount')}
                 />
                 {fieldError('amount')}
@@ -359,7 +378,7 @@ export default function TransactionPanel({
                 <div className="tx-segmented__options">
                   {[[false, 'Spending'], [true, 'Income']].map(([value, label]) => (
                     <label key={label} className={`tx-segmented__option${form.is_income === value ? ' tx-segmented__option--on' : ''}`}>
-                      <input type="radio" name="tx-type" checked={form.is_income === value} onChange={() => set('is_income')(value)} />
+                      <input type="radio" name="tx-type" checked={form.is_income === value} onChange={() => setForm(f => withType(f, value))} />
                       {label}
                     </label>
                   ))}
@@ -383,7 +402,7 @@ export default function TransactionPanel({
               </div>
             </div>
 
-            <div className="tx-field">
+            {form.splits.length === 0 && <div className="tx-field">
               <label className="tx-field__label" htmlFor={fid('category')}>Category</label>
               <CategoryPicker
                 id={fid('category')}
@@ -403,9 +422,18 @@ export default function TransactionPanel({
                 categoryLabel={form.category_id ? `${category.icon} ${category.name}` : ''}
                 preview={rulePreviewState}
               />
-            </div>
+            </div>}
 
-            <div className="tx-field">
+            <SplitEditor
+              form={form}
+              onChange={changeSplit}
+              categories={categories}
+              holidays={holidays}
+              expenseId={expense?.id ?? null}
+              showErrors={touched}
+            />
+
+            {form.splits.length === 0 && <div className="tx-field">
               <label className="tx-field__label" htmlFor={fid('holiday')}>Holiday</label>
               <select id={fid('holiday')} value={form.holiday_id} onChange={e => set('holiday_id')(e.target.value)}>
                 <option value="">None</option>
@@ -419,7 +447,7 @@ export default function TransactionPanel({
                   <button type="button" className="tx-link-btn" onClick={() => set('holiday_id')(String(suggested.id))}>Add it</button>
                 </span>
               )}
-            </div>
+            </div>}
 
             <div className="tx-field">
               <label className="tx-field__label" htmlFor={fid('notes')}>Notes</label>

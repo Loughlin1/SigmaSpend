@@ -94,6 +94,15 @@ const SHOTS = [
       await page.getByText(/^Links \d+ transactions?/).waitFor();
     },
   },
+  {
+    // Opens the sample payback that covers two August purchases; nothing is saved.
+    name: "14-split-payback",
+    path: "/transactions?start_date=2026-08-15&end_date=2026-09-30",
+    act: async (page) => {
+      await page.getByText("Sam Murphy - dinner & flights").first().click();
+      await page.getByText("Split into", { exact: true }).waitFor();
+    },
+  },
 ];
 
 async function launch() {

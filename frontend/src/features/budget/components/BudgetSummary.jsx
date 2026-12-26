@@ -1,7 +1,7 @@
 // The month against the 60/30/10 plan: how take-home pay was split, and each bucket's target.
 import { useState } from 'react';
 import { BUCKETS } from '../budgetConstants';
-import { bucketTarget, bucketTotals, budgetStatus } from '../budgetMath';
+import { bucketTarget, bucketTotals, budgetStatus, planSpent } from '../budgetMath';
 import { formatGBP, monthLabel } from '../../dashboard/utils/dashboard';
 import { Link } from 'react-router';
 import MoneyInput from './MoneyInput';
@@ -22,7 +22,7 @@ function StatusText({ status, spent, limit }) {
 
 /** One bar showing how take-home pay was split between the buckets, and what's left. */
 function SplitBar({ totals, income }) {
-  const spent = BUCKETS.reduce((s, b) => s + totals[b.key], 0);
+  const spent = planSpent(totals);
   const scale = Math.max(income, spent);
   if (!(scale > 0)) return null;
   const left = Math.max(0, income - spent);
@@ -84,9 +84,9 @@ function BucketCard({ bucket, spent, target, onTargetChange }) {
         aria-label={`${bucket.name} target used`}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={target.amount > 0 ? Math.min(100, pct(spent, target.amount)) : 0}
+        aria-valuenow={target.amount > 0 ? Math.max(0, Math.min(100, pct(spent, target.amount))) : 0}
       >
-        <span className="bucket-card__fill" style={{ width: `${target.amount > 0 ? Math.min(100, (spent / target.amount) * 100) : 0}%` }} />
+        <span className="bucket-card__fill" style={{ width: `${target.amount > 0 ? Math.max(0, Math.min(100, (spent / target.amount) * 100)) : 0}%` }} />
       </div>
 
       <div className="bucket-card__foot">
@@ -123,7 +123,7 @@ function BucketCard({ bucket, spent, target, onTargetChange }) {
 export default function BudgetSummary({ lines, income, bucketBudgets, onBucketBudgetChange, monthName, incomeFrom }) {
   const takeHome = Number(income) || 0;
   const totals = bucketTotals(lines);
-  const spent = BUCKETS.reduce((s, b) => s + totals[b.key], 0);
+  const spent = planSpent(totals);
   const untagged = totals[''];
   const overall = budgetStatus(spent, takeHome);
 

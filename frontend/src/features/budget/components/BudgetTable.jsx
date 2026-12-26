@@ -31,9 +31,9 @@ function BudgetUsed({ spent, limit }) {
         aria-label="Budget used"
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={Math.min(100, Math.round((spent / limit) * 100))}
+        aria-valuenow={Math.max(0, Math.min(100, Math.round((spent / limit) * 100)))}
       >
-        <span className="budget-used__fill" style={{ width: `${Math.min(100, (spent / limit) * 100)}%` }} />
+        <span className="budget-used__fill" style={{ width: `${Math.max(0, Math.min(100, (spent / limit) * 100))}%` }} />
       </span>
       <span className={`budget-status budget-status--${status}`}>
         {status === 'over'
@@ -131,7 +131,7 @@ function BucketSection({ bucket, lines, allCount, budgets, target, onBudgetChang
                         )}
                       </td>
                       <td className="num">
-                        {line.spent > 0 && onOpen ? (
+                        {line.spent !== 0 && onOpen ? (
                           <button
                             type="button"
                             className="link-button budget-amount"
@@ -219,7 +219,7 @@ export function WholeCategoryBudgets({ items, budgets = {}, onBudgetChange, onOp
                       />
                     </td>
                     <td className="num">
-                      {item.spent > 0 && onOpen ? (
+                      {item.spent !== 0 && onOpen ? (
                         <button
                           type="button"
                           className="link-button budget-amount"

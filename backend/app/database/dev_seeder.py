@@ -43,12 +43,12 @@ def seed_dev_data(db: Session):
     """Populates the dev database with realistic example data for 2026."""
 
     # ── Bank Accounts ─────────────────────────────────────────────────────────
-    def get_or_create_account(name, bank, style="single_column", invert=False):
+    def get_or_create_account(name, bank, style="single_column", invert=False, is_savings=False):
         acc = db.query(BankAccount).filter_by(account_name=name).first()
         if not acc:
             acc = BankAccount(
                 account_name=name, bank_name=bank,
-                amount_style=style, invert_amounts=invert,
+                amount_style=style, invert_amounts=invert, is_savings=is_savings,
                 mappings={"date_column": "Date", "description_column": "Description", "amount_column": "Amount"},
             )
             db.add(acc)
@@ -56,7 +56,7 @@ def seed_dev_data(db: Session):
         return acc
 
     current  = get_or_create_account("Current Account", "Revolut")
-    savings  = get_or_create_account("Savings Account", "Revolut")
+    savings  = get_or_create_account("Savings Account", "Revolut", is_savings=True)
     _credit  = get_or_create_account("Credit Card", "AIB", invert=True)
 
     # ── Categories ────────────────────────────────────────────────────────────

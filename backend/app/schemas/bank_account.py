@@ -9,6 +9,7 @@ class BankAccountBase(BaseModel):
     amount_style: str = "single_column"
     mappings: Dict[str, Any]
     invert_amounts: bool
+    is_savings: bool = False
 
 class BankAccountCreate(BankAccountBase):
     pass
@@ -20,6 +21,7 @@ class BankAccountUpdate(BaseModel):
     mappings: Optional[Dict[str, Any]] = None
     is_active: Optional[bool] = None
     invert_amounts: Optional[bool] = None
+    is_savings: Optional[bool] = None
 
 class BankAccountResponse(BankAccountBase):
     id: int

@@ -1,7 +1,7 @@
 // src/features/dashboard/utils/dashboard.js
 // Pure helpers behind the Overview dashboard. Months are "YYYY-MM" keys in local time.
 
-import { flowOf, leafFlows, netIncome, netSpend, spendByParent } from '../../../utils/spending';
+import { SAVINGS_BUCKET, leafFlows, netIncome, netSpend, savedAmount, spendByParent } from '../../../utils/spending';
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -39,30 +39,33 @@ const rowsByPeriod = (rows) => {
   return by;
 };
 
-// Monthly totals: { "2026-09": { income, expenses, net } }. Spending and income are netted per
+// Monthly totals: { "2026-09": { income, expenses, saved, net } }. Spending and income are netted per
 // category (see utils/spending.js), so paybacks lower spending instead of counting as income,
-// and transfers between your own accounts filed in one category don't inflate either. Net is
-// unchanged: it is still money in − money out. A month with no category rows falls back to
-// its raw totals.
+// and transfers between your own accounts filed in one category don't inflate either. Money
+// moved in or out of savings is neither: what was put in, less what was taken out, is `saved`. Net is income − spending,
+// so it includes whatever was saved. A month with no category rows falls back to its raw totals.
 export function monthlyTotals(rows = []) {
   const totals = {};
   Object.entries(rowsByPeriod(rows)).forEach(([period, periodRows]) => {
     const leaves = leafFlows(periodRows);
     if (leaves.length) {
-      const expenses = round2(leaves.reduce((s, l) => s + netSpend(l.flow), 0));
-      const income = round2(leaves.reduce((s, l) => s + netIncome(l.flow), 0));
-      totals[period] = { income, expenses, net: round2(income - expenses) };
+      const sum = (list, amountOf) => round2(list.reduce((s, l) => s + amountOf(l.flow), 0));
+      const rest = leaves.filter(l => !l.saving);
+      const expenses = sum(rest, netSpend);
+      const income = sum(rest, netIncome);
+      const saved = sum(leaves.filter(l => l.saving), savedAmount);
+      totals[period] = { income, expenses, saved, net: round2(income - expenses) };
       return;
     }
     const total = periodRows.find(r => String(r.type).toLowerCase() === 'total');
-    if (total) totals[period] = { income: num(total.total_income), expenses: num(total.total_expenses), net: num(total.net) };
+    if (total) totals[period] = { income: num(total.total_income), expenses: num(total.total_expenses), saved: 0, net: num(total.net) };
   });
   return totals;
 }
 
-export const EMPTY_TOTALS = Object.freeze({ income: 0, expenses: 0, net: 0 });
+export const EMPTY_TOTALS = Object.freeze({ income: 0, expenses: 0, saved: 0, net: 0 });
 
-const hasActivity = (t) => !!t && (t.income > 0 || t.expenses > 0);
+const hasActivity = (t) => !!t && (t.income > 0 || t.expenses > 0 || t.saved !== 0);
 
 // Show the current month, unless it has nothing in it yet (e.g. the 1st, or before the
 // statement is imported): then the most recent month that does.
@@ -99,6 +102,7 @@ export function topCategories(rows = [], monthKey, limit = 5) {
 
 // Budget progress for a month, matching the Budget page: spent is the category's money out
 // net of money back (see utils/spending.js) and yearly budgets are spread evenly over 12 months.
+// In the Savings bucket it's what was saved, and the budget is a target to reach (`isSaving`).
 export function budgetProgress(budgets = [], categories = [], rows = [], monthKey) {
   // Categories arrive as parents with nested `subcategories`; index every level by id.
   const byId = new Map();
@@ -109,13 +113,16 @@ export function budgetProgress(budgets = [], categories = [], rows = [], monthKe
     });
   });
   const monthRows = rows.filter(r => r.period === monthKey);
-  const parentSpend = spendByParent(monthRows);
+  const leaves = leafFlows(monthRows);
   const spentFor = (cat) => {
     const isSub = cat.parent_id != null || cat.is_subcategory;
-    if (!isSub) return parentSpend[cat.name] || 0;
-    const row = monthRows.find(r => String(r.type).toLowerCase() === 'subcategory' && r.category_name === cat.name);
-    return row ? netSpend(flowOf(row)) : 0;
+    return round2(leaves
+      .filter(l => (isSub ? l.sub : l.parent) === cat.name)
+      .reduce((s, l) => s + (l.saving ? savedAmount(l.flow) : netSpend(l.flow)), 0));
   };
+  // A whole-category budget is a savings target only if everything in it is savings.
+  const isSaving = (cat) => (cat.subcategories?.length ? cat.subcategories : [cat])
+    .every(c => c.bucket === SAVINGS_BUCKET);
 
   return budgets
     .map(b => {
@@ -123,7 +130,7 @@ export function budgetProgress(budgets = [], categories = [], rows = [], monthKe
       if (!cat) return null;
       const limit = b.period === 'yearly' ? num(b.amount) / 12 : num(b.amount);
       if (limit <= 0) return null;
-      const spent = Math.max(0, spentFor(cat));
+      const spent = spentFor(cat);
       const ratio = spent / limit;
       const status = ratio > 1 ? 'over' : ratio >= 0.85 ? 'near' : 'ok';
       return {
@@ -131,6 +138,7 @@ export function budgetProgress(budgets = [], categories = [], rows = [], monthKe
         name: cat.name,
         parentName: cat.parent_name || null,
         isSubcategory: cat.parent_id != null || !!cat.is_subcategory,
+        isSaving: isSaving(cat),
         period: b.period,
         limit,
         spent,

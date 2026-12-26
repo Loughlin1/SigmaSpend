@@ -8,13 +8,13 @@ A modern local personal finance tracker.
 
 ## Features
 
-- **Overview** — the month at a glance: spent, income, net and uncategorised count, a 12-month spending chart, where the money went, budgets and the latest transactions; every figure links through to the matching transactions. Spending is counted net per category: paybacks filed in the same category lower it, and both sides of a transfer between your accounts cancel out
+- **Overview** — the month at a glance: spent, income, saved, net and uncategorised count, a 12-month spending chart, where the money went, budgets and the latest transactions; every figure links through to the matching transactions. Spending is counted net per category: paybacks filed in the same category lower it, and both sides of a transfer between your accounts cancel out. Money moved into a category in the Savings bucket is shown as saved, never as spending or income, whether or not you import the savings account, and money you take back out comes off it; a budget on one is a target to reach
 - **Import** — import CSV/PDF bank statements from any page via the sidebar's *Import statement* button. When it finishes, the pop-up links straight to just the transactions that import added (or just its uncategorised ones), ready to categorise
 - **Transactions** — search (press `/`), filter and sort, with filters kept in the URL so views can be bookmarked and shared; money in / out / net totals for everything matching the filters; change a category straight from its chip (with Undo); bulk categorise, delete, export to CSV, re-run rules or assign a holiday
 - **Transaction panel** — open any transaction to view, edit or add it in one side panel: step through the page with ←/→, assign a holiday (with a suggestion when the date falls within a trip), and see *More like this* — the newest similar transactions, the last 12 months' total and monthly average. To work out what a purchase was for, jump to that day in Google Calendar, search the web for the bank's description, or search Gmail for a receipt or for the exact amount
 - **Splits and paybacks** — split a transaction into parts, each with its own category and holiday, when it covers several things. When someone pays you back, link the money (or each part of it) to the purchase it is for: it then lowers that purchase's category in the month you bought it, even if the money arrives months later, and the purchase shows how much has been paid back. The Transactions page keeps the real bank dates and amounts, so its totals for a month can differ from the Overview and Budget
 - **Automation Rules** — keyword rules that auto-categorise transactions on import. Make one from the transaction panel with a suggested, editable keyword and a live preview of what it would match, optionally filing the matching uncategorised transactions straight away; add, edit, search and delete them in Settings → Rules; re-running rules only fills in uncategorised transactions
-- **Budget** — split your take-home pay 60/30/10 into Needs, Wants and Savings and see how each month measured up (Savings counts what you moved into savings), with your own target per bucket if you prefer; set a monthly budget and bucket per category or subcategory, or one budget for a whole category with subcategories (shown on the Overview too); switch between a month, a whole year or a range of months, with the view kept in the URL; click any amount to see its transactions. Each month is measured against the take-home pay you had then (from your pay history on the Pay page, shown here read-only), so a pay rise doesn't rewrite past months
+- **Budget** — split your take-home pay 60/30/10 into Needs, Wants and Savings and see how each month measured up (Savings counts what you put in to savings, less what you took out), with your own target per bucket if you prefer; set a monthly budget and bucket per category or subcategory, or one budget for a whole category with subcategories (shown on the Overview too); switch between a month, a whole year or a range of months, with the view kept in the URL; click any amount to see its transactions. Each month is measured against the take-home pay you had then (from your pay history on the Pay page, shown here read-only), so a pay rise doesn't rewrite past months
 - **Holidays** — trips coming up and past trips, each with its total, cost per night and a breakdown of where the money went (reimbursements netted off); headline figures across all trips; add and edit trips in a dialog with a searchable flag picker that suggests a flag from the destination
 - **Purchase check** — before you buy something, enter its price to see how many hours of work it costs (from your take-home pay and hours worked, with your hourly pay before and after tax), what the money could grow to by retirement if you invested it instead (at a yearly return you choose, up to the retirement age you set), and its cost per use over the years and how often you expect to use it. It shows your pay, hours and hourly rates read-only from the Pay page, with a link to change them there; your expected return and retirement date are summed up in one line under the item, with Change to edit them
 - **Pay** — your pay now (take-home, before tax, tax and deductions, hourly pay and hours a week, with the change since your last pay rise), a *Pay received* chart of the money that actually came in each month to the categories you choose as pay (for example Income › Salary and Freelance), stacked by source (biggest first) and compared with the take-home your pay history expected (click a bar to see its transactions), and your full pay history: add a pay change from any month, edit or remove one. Each pay applies from its month until the next change, so the Budget page shows each month against the pay you had then
@@ -31,7 +31,7 @@ A modern local personal finance tracker.
 To recapture them, run the dev app (`make dev`) with the sample data, then `node scripts/take-screenshots.js` (needs `npm install` in `scripts/` once).
 
 <p>
-  <img src="docs/screenshots/01-overview.png" width="49%" alt="Overview: the month's spending, income and net, a 12-month spending chart and where the money went" />
+  <img src="docs/screenshots/01-overview.png" width="49%" alt="Overview: the month's spending, income, savings and net, a 12-month spending chart and where the money went" />
   <img src="docs/screenshots/04-ledger.png" width="49%" alt="Transactions: search, filters, money in and out totals and the transaction table" />
 </p>
 
@@ -143,6 +143,7 @@ sigmaspend/
     │   └── services/
     │       ├── account.py            # Bank account business logic
     │       ├── analytics.py          # Multi-tier aggregation queries
+    │       ├── savings.py            # Money put in to and taken out of savings, transfers counted once
     │       ├── backup.py             # SQLite backup (safe live copy + pruning)
     │       ├── bank.py               # Bank profile loader (banks.yaml)
     │       ├── bucket_budget.py      # Bucket budget logic
@@ -179,6 +180,7 @@ sigmaspend/
 | `bank_name` | String | Bank display name |
 | `amount_style` | String | `single_column` or `split_columns` |
 | `invert_amounts` | Boolean | Flips direction for credit cards |
+| `is_savings` | Boolean | A savings account: money leaving it, filed in a savings category, counts as taken out of savings |
 | `mappings` | JSON | CSV header names, pdf_regex, bypass keywords |
 | `is_active` | Boolean | Soft-delete flag |
 
@@ -322,7 +324,7 @@ All endpoints are prefixed with `/api/v1`.
 | `POST` | `/expenses/` | Create manual transaction, optionally with `splits` |
 | `PUT` | `/expenses/{id}` | Update transaction. `splits` replaces its parts (`amount`, `category_id`, `holiday_id`, `repays_id`); `[]` stops splitting it; leaving it out keeps them |
 | `DELETE` | `/expenses/{id}` | Delete transaction |
-| `GET` | `/expenses/analytics/summary` | Category/period aggregation, with splits in each part's category and paybacks in the month of their purchase |
+| `GET` | `/expenses/analytics/summary` | Category/period aggregation, with splits in each part's category and paybacks in the month of their purchase; category rows carry their own `bucket`, so savings can be told apart from spending, and `total_saved`: money put in to savings less money taken out, with a transfer between your own accounts counted once |
 | `GET` | `/expenses/analytics/years` | Years with data |
 | `POST` | `/expenses/bulk-classify` | Bulk assign category (split and linked transactions are left alone) |
 | `POST` | `/expenses/bulk-delete` | Bulk delete |
@@ -385,7 +387,7 @@ All endpoints are prefixed with `/api/v1`.
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/investments/summary?months=12` | Accounts with their latest balances and change, groups, totals on each date (with every account's balance counted that day) balances were entered (each with money put in less money taken out, what accounts added since already held, and growth since the date before), the investing and saving categories, and the average net amount put in to each a month over the last `months` months (1–24): money out less money back in, with a transfer between your own accounts counted once |
-| `GET` | `/investments/transactions?start_date=…&end_date=…` | Transactions in the investing and saving categories, newest first (each with its account, category and whether it's investing or saving), with deposits (money out) and withdrawals (money in) totalled; a transfer between your own accounts is listed once, as its deposit with `transfer_to`; each is linked to an investment or savings account by the words set on the accounts (`linked_account_id`, longest matching word wins), with a count of those `unlinked`; both dates optional |
+| `GET` | `/investments/transactions?start_date=…&end_date=…` | Transactions in the investing and saving categories, newest first (each with its account, category and whether it's investing or saving), with deposits (money out) and withdrawals (money in) totalled, the other way round for a bank account marked as a savings account; a transfer between your own accounts is listed once, as a deposit with `transfer_to` or a withdrawal with `transfer_from`, and one between two savings accounts as both; each is linked to an investment or savings account by the words set on the accounts (`linked_account_id`, longest matching word wins), with a count of those `unlinked`; both dates optional |
 | `GET` | `/investments/match-preview?terms=…&terms=…&account_id=…` | How many transactions (all time) these words would link to an account, the latest five, and how many go to another account with a longer matching word instead; `account_id` is the account being edited |
 | `GET` | `/investments/accounts/` | Investment and savings accounts: open first, then closed |
 | `POST` | `/investments/accounts/` | Add an account (`name`, optional `provider`, `kind`: `investments` or `savings`, optional `match_terms`, optional `group_ids`) |
@@ -490,7 +492,7 @@ curl -X POST http://localhost:8100/api/v1/backup/trigger
 
 ## Testing
 
-### Backend (pytest) — 380 tests
+### Backend (pytest) — 393 tests
 
 ```bash
 cd backend
@@ -517,10 +519,11 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_rules.py` | Rule CRUD, match preview, filing uncategorised matches |
 | `test_upload.py` | CSV/PDF statement upload |
 | `test_analytics.py` | Aggregation queries |
+| `test_savings.py` | Money put in to and taken out of savings, transfers between accounts, the savings account setting |
 | `test_expense_service.py` | Core business logic |
 | `test_utilities.py` | Date parsing |
 
-### Frontend (Vitest + React Testing Library) — 574 tests
+### Frontend (Vitest + React Testing Library) — 584 tests
 
 ```bash
 cd frontend
@@ -529,7 +532,7 @@ npm run test:watch   # watch mode
 npm run test:coverage
 ```
 
-Helpers tested: net spending (`spending`), budget maths (`budgetMath`), trip dates, breakdowns and flags (`holidayUtils`), Overview figures (`dashboard`), rule keywords (`ruleKeyword`), splits and paybacks (`splits`), pay history (`pay`), purchase check maths (`purchaseMath`), pay changes and pay received by source (`payUtils`), investment projections, balance history, account and group totals, the type / account / group split, and deposit periods and totals (`investmentMath`)
+Helpers tested: net spending and savings (`spending`), budget maths (`budgetMath`), trip dates, breakdowns and flags (`holidayUtils`), Overview figures (`dashboard`), rule keywords (`ruleKeyword`), splits and paybacks (`splits`), pay history (`pay`), purchase check maths (`purchaseMath`), pay changes and pay received by source (`payUtils`), investment projections, balance history, account and group totals, the type / account / group split, and deposit periods and totals (`investmentMath`)
 
 Hooks tested: `useExpenses`, `useExpenseAnalytics`, `useRules`, `useAccounts`, `useBanks`, `useBudget`, `useCategories`, `useHolidays`, `useExpenseFilters`, `useLogs`, `usePaySettings`
 

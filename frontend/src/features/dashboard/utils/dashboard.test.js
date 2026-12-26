@@ -62,11 +62,24 @@ describe('monthlyTotals', () => {
       cat('2026-09', 'Bills', 170, 60),
     ]);
     // Spent: 80 + 0 + 110 = 190 (not 790). Income: 4,200 (not 4,800). Net: 4,010 either way.
-    expect(totals['2026-09']).toEqual({ income: 4200, expenses: 190, net: 4010 });
+    expect(totals['2026-09']).toEqual({ income: 4200, expenses: 190, saved: 0, net: 4010 });
+  });
+
+  it('counts the Savings bucket as saved, not as spending or income', () => {
+    const saving = (row, saved) => ({ ...row, bucket: '20_savings', total_saved: saved });
+    const totals = monthlyTotals([
+      cat('2026-09', 'Salary', 0, 4200),
+      cat('2026-09', 'Food', 400),
+      saving(cat('2026-09', 'Rainy day', 500, 500), 500),  // both sides imported
+      saving(cat('2026-09', 'ISA', 300), 300),             // only the money leaving imported
+      saving(cat('2026-08', 'Rainy day', 0, 200), -200),    // a withdrawal isn't income
+    ]);
+    expect(totals['2026-09']).toEqual({ income: 4200, expenses: 400, saved: 800, net: 3800 });
+    expect(totals['2026-08']).toEqual({ income: 0, expenses: 0, saved: -200, net: 0 });
   });
 
   it('falls back to the raw totals for a month with no category rows', () => {
-    expect(monthlyTotals([total('2026-08', 2000, 900)])['2026-08']).toEqual({ income: 2000, expenses: 900, net: 1100 });
+    expect(monthlyTotals([total('2026-08', 2000, 900)])['2026-08']).toEqual({ income: 2000, expenses: 900, saved: 0, net: 1100 });
   });
 });
 
@@ -131,6 +144,23 @@ describe('budgetProgress', () => {
       ['Fun', 0, 50, 'ok'],
     ]);
     expect(items[1]).toMatchObject({ isSubcategory: true, parentName: 'Food' });
+  });
+});
+
+describe('budgetProgress for savings', () => {
+  it('counts what was saved, and marks budgets that are savings targets', () => {
+    const bucket = '20_savings';
+    const items = budgetProgress(
+      [{ category_id: 1, amount: 1000, period: 'monthly' }, { category_id: 11, amount: 500, period: 'monthly' },
+        { category_id: 2, amount: 100, period: 'monthly' }],
+      [{ id: 1, name: 'Savings', bucket: null, subcategories: [{ id: 11, name: 'Fund', bucket }, { id: 12, name: 'ISA', bucket }] },
+        { id: 2, name: 'Food', bucket: '50_needs', subcategories: [] }],
+      [{ ...cat('2026-09', 'Savings', 800, 500), total_saved: 800 }, cat('2026-09', 'Food', 50),
+        { ...cat('2026-09', 'Fund', 500, 500, 'subcategory', 'Savings'), bucket, total_saved: 500 },
+        { ...cat('2026-09', 'ISA', 300, 0, 'subcategory', 'Savings'), bucket, total_saved: 300 }],
+      '2026-09',
+    );
+    expect(items.map(b => [b.name, b.spent, b.isSaving])).toEqual([['Fund', 500, true], ['Savings', 800, true], ['Food', 50, false]]);
   });
 });
 

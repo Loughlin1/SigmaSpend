@@ -1,19 +1,18 @@
 import logging
 import re
-from dataclasses import dataclass
 from collections import defaultdict
 from datetime import date, timedelta
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 from sqlalchemy import func
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 
 from app.exceptions import BadRequestError, ConflictError, NotFoundError
 from app.models.investment_account import AccountBalance, InvestmentAccount, InvestmentAccountGroup
 from app.models.category import Category
 from app.models.expense import Expense
 from app.services.income import IncomeService
-from app.services.split import lines
+from app.services.savings import SAVINGS_BUCKET, Movement, movements
 
 logger = logging.getLogger("sigmaspend")
 
@@ -24,7 +23,6 @@ INVEST_WORDS = re.compile(
     r"\b(invest\w*|pensions?|isas?|sipps?|stocks?|shares?|etfs?|index funds?|brokerage|portfolio)\b",
     re.IGNORECASE,
 )
-SAVINGS_BUCKET = "20_savings"
 
 
 def parse_date(value: str) -> date:
@@ -43,35 +41,6 @@ def _month_key(d: date) -> str:
 def _shift_month(d: date, delta: int) -> date:
     index = d.year * 12 + (d.month - 1) + delta
     return date(index // 12, index % 12 + 1, 1)
-
-
-@dataclass(frozen=True)
-class Movement:
-    """Money in or out of an investing or saving category: a transaction, or one part of a
-    split one (so `id` is only unique together with the part's id)."""
-    id: Tuple[int, int]
-    expense: Expense
-    date: date
-    amount: float
-    is_income: bool
-    category_id: int
-    category_name: Optional[str]
-
-    @property
-    def account_id(self):
-        return self.expense.account_id
-
-    @property
-    def account_rel(self):
-        return self.expense.account_rel
-
-    @property
-    def description(self):
-        return self.expense.description
-
-    @property
-    def notes(self):
-        return self.expense.notes
 
 
 class InvestmentService:
@@ -321,8 +290,7 @@ class InvestmentService:
     def contributions(db: Session, investing: Set[int], saving: Set[int], months: int) -> dict:
         """Average net money put in to investing and saving each month over the `months`
         months up to and including the latest month with any transactions: money out to
-        those categories less money back in, with a transfer between two of your own
-        accounts counted once (as in Deposits & withdrawals)."""
+        those categories less money back in, counted as in Deposits & withdrawals (see savings.py)."""
         latest = db.query(func.max(Expense.date)).scalar()
         if latest is None:
             return {"start_month": None, "end_month": None, "months": months,
@@ -332,12 +300,12 @@ class InvestmentService:
         end = _shift_month(end_month, 1)
         keys = [_month_key(_shift_month(start, i)) for i in range(months)]
         totals: Dict[str, Dict[str, float]] = {k: {"investing": 0.0, "saving": 0.0} for k in keys}
-        rows, _, inv_set, ids = InvestmentService._movements(db, start, end - timedelta(days=1))
+        rows, inv_set, ids = InvestmentService._movements(db, start, end - timedelta(days=1))
         for e in rows:
             if e.category_id not in ids:
                 continue
             kind = "investing" if e.category_id in inv_set else "saving"
-            totals[_month_key(e.date)][kind] += -float(e.amount) if e.is_income else float(e.amount)
+            totals[_month_key(e.date)][kind] += e.put_in
         by_month = [{"month": k, "investing": round(totals[k]["investing"], 2),
                      "saving": round(totals[k]["saving"], 2)} for k in keys]
         return {
@@ -370,13 +338,12 @@ class InvestmentService:
         net_by_date: Dict[date, float] = defaultdict(float)
         match = InvestmentService.matcher(accounts)
         linked_by_date: Dict[date, Dict[int, float]] = defaultdict(lambda: defaultdict(float))
-        rows, arrived, _, _ = InvestmentService._movements(db, dates[0] + timedelta(days=1), dates[-1])
+        rows, _, _ = InvestmentService._movements(db, dates[0] + timedelta(days=1), dates[-1])
         for e in rows:
-            amount = -float(e.amount) if e.is_income else float(e.amount)
-            net_by_date[e.date] += amount
-            account_id = InvestmentService._link(match, e, arrived)
+            net_by_date[e.date] += e.put_in
+            account_id = InvestmentService._link(match, e)
             if account_id is not None:
-                linked_by_date[e.date][account_id] += amount
+                linked_by_date[e.date][account_id] += e.put_in
 
         current: Dict[int, float] = {}
         points, prev = [], None
@@ -452,32 +419,6 @@ class InvestmentService:
         return out
 
     # ── Deposits & withdrawals ────────────────────────────────────────────
-    TRANSFER_DAYS = 5
-
-    @staticmethod
-    def _pair_transfers(rows: list, days: int) -> Dict[int, object]:
-        """Match money arriving in one of your bank accounts with the same amount leaving
-        another account, in the same kind of category, within `days` days: one transfer
-        seen from both ends. Each deposit pairs at most once, with the nearest in date.
-        Returns {incoming expense id: its deposit}."""
-        def key(e):
-            return (e.category_id, round(float(e.amount), 2))
-        outs: Dict[tuple, list] = {}
-        for e in rows:
-            if not e.is_income:
-                outs.setdefault(key(e), []).append(e)
-        paired: Dict[int, object] = {}
-        used: Set[int] = set()
-        for e in sorted((r for r in rows if r.is_income), key=lambda r: (r.date, r.id)):
-            options = [o for o in outs.get(key(e), [])
-                       if o.id not in used and o.account_id != e.account_id
-                       and abs((o.date - e.date).days) <= days]
-            if options:
-                best = min(options, key=lambda o: (abs((o.date - e.date).days), o.id))
-                used.add(best.id)
-                paired[e.id] = best
-        return paired
-
     @staticmethod
     def matcher(accounts: Iterable[InvestmentAccount]):
         """A function from transaction texts to the id of the account whose words they
@@ -502,66 +443,36 @@ class InvestmentService:
         return match
 
     @staticmethod
-    def _texts(e) -> Tuple[str, ...]:
-        return (f"{e.description or ''} {e.notes or ''}",)
-
-    @staticmethod
     def _movements(db: Session, start_d: Optional[date] = None, end_d: Optional[date] = None):
-        """Transactions in the investing and saving categories between two dates (either
-        may be None), newest first, with a transfer between two of your own accounts left
-        as its deposit only. Returns (rows, {deposit id: its arrival}, investing ids,
-        all category ids)."""
+        """Money in and out of the investing and saving categories between two dates (either
+        may be None), newest first. Returns (movements, investing ids, all category ids)."""
         investing, saving, _ = InvestmentService.chosen_categories(db)
         inv_set, sav_set = InvestmentService._contribution_sets(db, investing, saving)
         ids = inv_set | sav_set
-        if not ids:
-            return [], {}, inv_set, ids
-        # By the date the money moved, since balances are compared with it.
-        # Look a few days past the range so a transfer that crosses its edge still pairs.
-        pad = timedelta(days=InvestmentService.TRANSFER_DAYS)
-        line = lines().c
-        q = (
-            db.query(Expense, line.split_id, line.amount, line.category_id, Category.name)
-            .join(line.expense_id.table, line.expense_id == Expense.id)
-            .outerjoin(Category, Category.id == line.category_id)
-            .options(joinedload(Expense.account_rel))
-            .filter(line.category_id.in_(ids))
-        )
-        if start_d:
-            q = q.filter(line.bank_date >= start_d - pad)
-        if end_d:
-            q = q.filter(line.bank_date <= end_d + pad)
-        wider = [
-            Movement((e.id, split_id or 0), e, e.date, amount, e.is_income, category_id, name)
-            for e, split_id, amount, category_id, name
-            in q.order_by(Expense.date.desc(), Expense.id.desc(), line.split_id)
-        ]
-        rows = [m for m in wider
-                if (not start_d or m.date >= start_d) and (not end_d or m.date <= end_d)]
-        paired = InvestmentService._pair_transfers(wider, InvestmentService.TRANSFER_DAYS)
-        by_id = {r.id: r for r in wider}
-        arrived = {dep.id: by_id[inc_id] for inc_id, dep in paired.items()}
-        return [e for e in rows if e.id not in paired], arrived, inv_set, ids
+        return movements(db, ids, start_d, end_d), inv_set, ids
 
     @staticmethod
-    def _link(match, e, arrived) -> Optional[int]:
-        """The account a movement is linked to: by its own text, or for a transfer whose
-        arrival was imported too, by the arrival's."""
-        texts = InvestmentService._texts(e)
-        if e.id in arrived:
-            texts += InvestmentService._texts(arrived[e.id])
-        return match(*texts)
+    def _link(match, m: Movement) -> Optional[int]:
+        """The account a movement is linked to: by its own text, or for a transfer whose other
+        end was imported too, by that end's. Between two savings accounts each end's text names
+        the other account, so only the other end's text is used."""
+        def text(x):
+            return f"{x.description or ''} {x.notes or ''}"
+        if m.other is None:
+            return match(text(m))
+        if m.on_savings_account and m.other.on_savings_account:
+            return match(text(m.other))
+        return match(text(m), text(m.other))
 
     @staticmethod
     def transactions(db: Session, start: Optional[str] = None, end: Optional[str] = None) -> dict:
         """Every transaction in an investing or saving category (subcategories included),
-        newest first, with deposits (money out) and withdrawals (money in) totalled, and
-        each linked to an investment or savings account by the words set on the accounts."""
+        newest first, with deposits and withdrawals (`is_income`) totalled, and each linked to an investment or savings account by the words set on the accounts."""
         start_d = parse_date(start) if start else None
         end_d = parse_date(end) if end else None
         if start_d and end_d and start_d > end_d:
             raise BadRequestError("The start date is after the end date.")
-        rows, arrived, inv_set, ids = InvestmentService._movements(db, start_d, end_d)
+        rows, inv_set, ids = InvestmentService._movements(db, start_d, end_d)
         if not ids:
             return {"transactions": [], "deposits": 0.0, "withdrawals": 0.0, "count": 0, "transfers": 0, "unlinked": 0}
         accounts = InvestmentService.list_accounts(db)
@@ -569,15 +480,16 @@ class InvestmentService:
         match = InvestmentService.matcher(accounts)
         out = []
         for e in rows:
-            linked = InvestmentService._link(match, e, arrived)
+            linked = InvestmentService._link(match, e)
+            other = e.other.account_rel.account_name if e.other and e.other.account_rel else None
             out.append({
                 "id": e.expense.id, "part": e.id[1] or None, "date": e.date, "description": e.description, "notes": e.notes,
-                "amount": float(e.amount), "is_income": bool(e.is_income),
+                "amount": float(e.amount), "is_income": e.is_withdrawal,
                 "account_name": e.account_rel.account_name if e.account_rel else None,
                 "category_name": e.category_name,
                 "kind": "investing" if e.category_id in inv_set else "saving",
-                "transfer_to": (arrived[e.id].account_rel.account_name
-                                if e.id in arrived and arrived[e.id].account_rel else None),
+                "transfer_to": None if e.is_withdrawal else other,
+                "transfer_from": other if e.is_withdrawal else None,
                 "linked_account_id": linked,
                 "linked_account_name": names.get(linked),
             })
@@ -586,7 +498,7 @@ class InvestmentService:
             "deposits": round(sum(t["amount"] for t in out if not t["is_income"]), 2),
             "withdrawals": round(sum(t["amount"] for t in out if t["is_income"]), 2),
             "count": len(out),
-            "transfers": sum(1 for t in out if t["transfer_to"]),
+            "transfers": sum(1 for t in out if t["transfer_to"] or t["transfer_from"]),
             "unlinked": sum(1 for t in out if t["linked_account_id"] is None),
         }
 
@@ -600,12 +512,12 @@ class InvestmentService:
         mine = InvestmentAccount(id=-1, name="", match_terms=terms)
         alone = InvestmentService.matcher([mine])
         match = InvestmentService.matcher([*accounts, mine])
-        rows, arrived, _, _ = InvestmentService._movements(db)
+        rows, _, _ = InvestmentService._movements(db)
         hits, taken = [], defaultdict(int)
         for e in rows:
-            if InvestmentService._link(alone, e, arrived) is None:
+            if InvestmentService._link(alone, e) is None:
                 continue
-            winner = InvestmentService._link(match, e, arrived)
+            winner = InvestmentService._link(match, e)
             if winner == -1:
                 hits.append(e)
             else:
@@ -613,7 +525,7 @@ class InvestmentService:
         return {
             "count": len(hits),
             "examples": [{"date": e.date, "description": e.description, "amount": float(e.amount),
-                          "is_income": bool(e.is_income)} for e in hits[:5]],
+                          "is_income": e.is_withdrawal} for e in hits[:5]],
             "taken": sum(taken.values()),
             "taken_by": sorted(taken),
         }

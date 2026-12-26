@@ -2,9 +2,7 @@
 // and in per category: { categoryName: { out, in } } (parents include their subcategories) and
 // { subcategoryName: { out, in } }.
 import { BUCKETS } from './budgetConstants';
-import { EMPTY_FLOW, addFlows, netSpend, subtractFlows } from '../../utils/spending';
-
-export const SAVINGS_BUCKET = '20_savings';
+import { EMPTY_FLOW, SAVINGS_BUCKET, addFlows, netSpend, savedAmount, subtractFlows } from '../../utils/spending';
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -50,12 +48,11 @@ export function lineFlow(line, catFlows = {}, subFlows = {}) {
 /**
  * A line's spending. Money that came back in to the same category (a payback, the other side
  * of a transfer) is netted off, never below zero. Savings-bucket lines are the exception: they
- * count what you moved into savings, because both sides of a transfer to your savings account
- * are usually filed there and would otherwise cancel out.
+ * count what you put in to savings less what you took out, so they can be negative.
  */
 export function lineSpent(line, catFlows, subFlows) {
   const flow = lineFlow(line, catFlows, subFlows);
-  return line.bucket === SAVINGS_BUCKET ? round2(Math.max(0, flow.out)) : netSpend(flow);
+  return line.bucket === SAVINGS_BUCKET ? savedAmount(flow) : netSpend(flow);
 }
 
 /** Lines with their spending for one period. "No subcategory" lines are dropped when empty. */
@@ -92,6 +89,12 @@ export function bucketTotals(lines) {
   Object.keys(totals).forEach(k => { totals[k] = round2(totals[k]); });
   return totals;
 }
+
+/**
+ * How much of take-home pay was used across the buckets. A month that took more out of savings
+ * than it put in counts nothing for Savings: the withdrawal doesn't make spending any smaller.
+ */
+export const planSpent = (totals) => round2(BUCKETS.reduce((s, b) => s + Math.max(0, totals[b.key]), 0));
 
 /** A bucket's monthly target: the amount you set, or its share of take-home pay. */
 export function bucketTarget(bucket, bucketBudgets = {}, income = 0) {

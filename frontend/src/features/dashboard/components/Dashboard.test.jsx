@@ -131,6 +131,30 @@ describe('Dashboard', () => {
     expect(within(card).getByRole('progressbar', { name: 'Food budget used' })).toHaveAttribute('aria-valuenow', '250');
   });
 
+  it('shows money moved into savings as saved, not spent', async () => {
+    const isa = { ...row('2026-12', 'category', 'ISA', 0, 300), bucket: '20_savings', total_saved: 300 };
+    expenseApi.getSummary.mockResolvedValue([...SUMMARY, isa]);
+    budgetApi.getAll.mockResolvedValue([{ category_id: 3, amount: 250, period: 'monthly' }]);
+    renderDashboard('/', { categories: [...CATEGORIES, { id: 3, name: 'ISA', bucket: '20_savings', subcategories: [] }] });
+    await loaded();
+    expect(tile('Spent')).toHaveTextContent('£240');
+    expect(tile('Saved')).toHaveTextContent('£300');
+    expect(tile('Saved')).toHaveAttribute('href', '/budget?month=2026-12');
+    const card = screen.getByRole('region', { name: 'Budgets' });
+    expect(within(card).getByText(/Target reached/)).toBeInTheDocument();
+    expect(within(card).queryByText(/over/)).not.toBeInTheDocument();
+  });
+
+  it('shows a month when more was taken out of savings than put in', async () => {
+    const pot = { ...row('2026-12', 'category', 'Pot', 200, 200), bucket: '20_savings', total_saved: -200 };
+    expenseApi.getSummary.mockResolvedValue([...SUMMARY, pot]);
+    renderDashboard();
+    await loaded();
+    expect(tile('Saved')).toHaveTextContent('−£200');
+    expect(tile('Saved')).toHaveTextContent('More taken out than put in');
+    expect(tile('Income')).toHaveTextContent('£0');
+  });
+
   it('invites setting budgets when there are none', async () => {
     budgetApi.getAll.mockResolvedValue([]);
     renderDashboard();

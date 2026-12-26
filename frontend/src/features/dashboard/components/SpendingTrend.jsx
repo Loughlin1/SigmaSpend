@@ -17,6 +17,7 @@ function TrendTooltip({ active, payload }) {
       <div className="trend-tooltip__title">{monthLabel(d.key)}</div>
       <div className="trend-tooltip__row"><span>Spent</span><strong>{formatGBP(d.expenses)}</strong></div>
       <div className="trend-tooltip__row"><span>Income</span><strong>{formatGBP(d.income)}</strong></div>
+      <div className="trend-tooltip__row"><span>Saved</span><strong>{formatGBP(d.saved)}</strong></div>
       <div className="trend-tooltip__hint">Click to view this month</div>
     </div>
   );
@@ -28,6 +29,7 @@ export default function SpendingTrend({ months, totals, selected, onSelect }) {
     label: monthLabel(key, { month: 'short' }),
     expenses: totals[key]?.expenses ?? 0,
     income: totals[key]?.income ?? 0,
+    saved: totals[key]?.saved ?? 0,
   }));
   const active = data.filter(d => d.expenses > 0);
   const average = active.length ? active.reduce((s, d) => s + d.expenses, 0) / active.length : 0;
@@ -66,7 +68,7 @@ export default function SpendingTrend({ months, totals, selected, onSelect }) {
         <summary>Show as table</summary>
         <table>
           <thead>
-            <tr><th scope="col">Month</th><th scope="col">Spent</th><th scope="col">Income</th><th scope="col">Net</th></tr>
+            <tr><th scope="col">Month</th><th scope="col">Spent</th><th scope="col">Income</th><th scope="col">Saved</th><th scope="col">Net</th></tr>
           </thead>
           <tbody>
             {[...data].reverse().map(d => (
@@ -78,6 +80,7 @@ export default function SpendingTrend({ months, totals, selected, onSelect }) {
                 </th>
                 <td>{formatGBP(d.expenses)}</td>
                 <td>{formatGBP(d.income)}</td>
+                <td>{formatGBP(d.saved)}</td>
                 <td>{formatGBP(d.income - d.expenses, { signed: true })}</td>
               </tr>
             ))}

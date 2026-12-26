@@ -96,6 +96,7 @@ export default function Dashboard({ categories = [], accountNameMap = {}, refres
             previous={totals[prevKey] ?? EMPTY_TOTALS}
             previousLabel={prevName}
             range={range}
+            month={month}
             uncategorisedCount={data.uncategorisedCount}
           />
 

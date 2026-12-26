@@ -8,10 +8,10 @@
 // the form while editing.
 import { useEffect, useId, useRef, useState } from 'react';
 import CategoryPicker from '../../../components/ui/CategoryPicker/CategoryPicker';
+import PurchaseSearchLinks from './PurchaseSearchLinks';
 import RuleBuilder from './RuleBuilder';
 import SimilarTransactions from './SimilarTransactions';
 import useRulePreview from '../hooks/useRulePreview';
-import { getGmailReceiptSearchUrl, getGoogleCalendarDayUrl } from '../../../utils/calendarUtils';
 import { getCategoryDisplay } from '../../../utils/formatters';
 import { formatLedgerDate, formatMoney, parseLedgerDate, toIsoDate } from '../utils/ledgerFormat';
 import { emptyRule, ruleProblem, suggestRuleKeyword } from '../utils/ruleKeyword';
@@ -300,14 +300,7 @@ export default function TransactionPanel({
               <button type="button" className="button" onClick={() => onEdit()}>Edit</button>
             </div>
 
-            <div className="tx-links">
-              <a href={getGoogleCalendarDayUrl(expense.date)} target="_blank" rel="noopener noreferrer">
-                <span aria-hidden="true">📅</span> See that day in Google Calendar
-              </a>
-              <a href={getGmailReceiptSearchUrl(expense.date, expense.description)} target="_blank" rel="noopener noreferrer">
-                <span aria-hidden="true">✉️</span> Search Gmail for a receipt
-              </a>
-            </div>
+            <PurchaseSearchLinks expense={expense} />
 
             <SimilarTransactions expense={expense} onOpen={onOpenTransaction} onSeeAll={onSeeAll} />
 

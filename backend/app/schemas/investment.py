@@ -138,6 +138,8 @@ class InvestmentTransaction(BaseModel):
     """A transaction in an investing or saving category. Money out of a bank account is
     a deposit; money in to one is a withdrawal."""
     id: int
+    # Set when this is one part of a split transaction: the part's id.
+    part: Optional[int] = None
     date: Date
     description: str
     notes: Optional[str] = None

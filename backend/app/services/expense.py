@@ -2,15 +2,16 @@
 import hashlib
 import logging
 from typing import Optional, List, Tuple
-from sqlalchemy import case, func
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.expense import Expense as ExpenseModel
 from app.models.category import Category as CategoryModel
 from app.models.category_rules import CategoryRule as CategoryRuleModel
 from app.schemas.expense import ExpenseCreate, ExpenseUpdate
+from app.services.split import SplitService, lines, load_options
 from app.services.utilities import parse_uk_date
-from app.exceptions import ExpenseNotFoundError
+from app.exceptions import BadRequestError, ExpenseNotFoundError
 
 logger = logging.getLogger("sigmaspend")
 
@@ -34,6 +35,30 @@ class ExpenseService:
         return items
 
     @staticmethod
+    def _line_filters(db: Session, line, category: Optional[str], holiday_id: Optional[int]) -> list:
+        """The category and holiday filters, as conditions on `lines()`."""
+        filters = []
+        if category:
+            allowed_ids = set()
+            include_uncategorized = False
+            for cat_value in (c.strip() for c in category.split(',') if c.strip()):
+                if cat_value.lower() == "uncategorized":
+                    include_uncategorized = True
+                    continue
+                direct_only = cat_value.endswith('::direct')
+                cat_name = cat_value[:-8] if direct_only else cat_value
+                matched_cat = db.query(CategoryModel).filter(CategoryModel.name == cat_name).first()
+                if matched_cat:
+                    allowed_ids.add(matched_cat.id)
+                    if not direct_only:
+                        allowed_ids.update(sub.id for sub in matched_cat.subcategories)
+            matches = line.c.category_id.in_(allowed_ids)
+            filters.append(or_(matches, line.c.category_id.is_(None)) if include_uncategorized else matches)
+        if holiday_id is not None:
+            filters.append(line.c.holiday_id.is_(None) if holiday_id == -1 else line.c.holiday_id == holiday_id)
+        return filters
+
+    @staticmethod
     def _filtered_query(
         db: Session,
         category: Optional[str] = None,
@@ -51,36 +76,11 @@ class ExpenseService:
         paged list and the totals so both always describe the same set of rows."""
         query = db.query(ExpenseModel)
 
-        if category:
-            cat_values = [c.strip() for c in category.split(',') if c.strip()]
-            allowed_ids = set()
-            include_uncategorized = False
-
-            for cat_value in cat_values:
-                if cat_value.lower() == "uncategorized":
-                    include_uncategorized = True
-                    continue
-                direct_only = cat_value.endswith('::direct')
-                cat_name = cat_value[:-8] if direct_only else cat_value
-                matched_cat = db.query(CategoryModel).filter(CategoryModel.name == cat_name).first()
-                if matched_cat:
-                    if not direct_only and matched_cat.subcategories:
-                        allowed_ids.add(matched_cat.id)
-                        allowed_ids.update(sub.id for sub in matched_cat.subcategories)
-                    else:
-                        allowed_ids.add(matched_cat.id)
-
-            if include_uncategorized and allowed_ids:
-                query = query.filter(
-                    (ExpenseModel.category_id.is_(None)) |
-                    (ExpenseModel.category_id.in_(allowed_ids))
-                )
-            elif include_uncategorized:
-                query = query.filter(ExpenseModel.category_id.is_(None))
-            elif allowed_ids:
-                query = query.filter(ExpenseModel.category_id.in_(allowed_ids))
-            else:
-                query = query.filter(ExpenseModel.category_id == -1)
+        # A split transaction is listed if any of its parts is in the category and holiday.
+        line = lines()
+        line_filters = ExpenseService._line_filters(db, line, category, holiday_id)
+        if line_filters:
+            query = query.filter(ExpenseModel.id.in_(select(line.c.expense_id).where(*line_filters)))
 
         if account_id:
             query = query.filter(ExpenseModel.account_id == account_id)
@@ -100,11 +100,6 @@ class ExpenseService:
             query = query.filter(ExpenseModel.amount >= min_amount)
         if max_amount is not None:
             query = query.filter(ExpenseModel.amount <= max_amount)
-        if holiday_id is not None:
-            if holiday_id == -1:
-                query = query.filter(ExpenseModel.holiday_id.is_(None))
-            else:
-                query = query.filter(ExpenseModel.holiday_id == holiday_id)
         if import_batch:
             query = query.filter(ExpenseModel.import_batch == import_batch)
 
@@ -124,14 +119,19 @@ class ExpenseService:
         holiday_id: Optional[int] = None,
         import_batch: Optional[str] = None,
     ) -> dict:
-        """Money in and out across every row matching the filters (not just one page)."""
-        query = ExpenseService._filtered_query(
+        """Money in and out across every row matching the filters (not just one page). With a
+        category or holiday filter, only the matching parts of a split transaction count."""
+        matching = ExpenseService._filtered_query(
             db, category, account_id, is_income, start_date, end_date,
             q, min_amount, max_amount, holiday_id, import_batch,
-        )
-        income, expenses = query.with_entities(
-            func.coalesce(func.sum(case((ExpenseModel.is_income.is_(True), ExpenseModel.amount), else_=0.0)), 0.0),
-            func.coalesce(func.sum(case((ExpenseModel.is_income.is_(True), 0.0), else_=ExpenseModel.amount)), 0.0),
+        ).with_entities(ExpenseModel.id)
+        line = lines()
+        income, expenses = db.query(
+            func.coalesce(func.sum(case((line.c.is_income.is_(True), line.c.amount), else_=0.0)), 0.0),
+            func.coalesce(func.sum(case((line.c.is_income.is_(True), 0.0), else_=line.c.amount)), 0.0),
+        ).filter(
+            line.c.expense_id.in_(matching.scalar_subquery()),
+            *ExpenseService._line_filters(db, line, category, holiday_id),
         ).one()
         return {"total_income": round(float(income), 2), "total_expenses": round(float(expenses), 2)}
 
@@ -160,6 +160,7 @@ class ExpenseService:
         query = query.options(
             joinedload(ExpenseModel.category_rel).joinedload(CategoryModel.parent),
             joinedload(ExpenseModel.holiday_rel),
+            *load_options(),
         )
         date_order = ExpenseModel.date.asc() if sort_date == "asc" else ExpenseModel.date.desc()
         items = query.order_by(date_order).offset(skip).limit(limit).all()
@@ -170,6 +171,7 @@ class ExpenseService:
         expense = db.query(ExpenseModel).options(
             joinedload(ExpenseModel.category_rel).joinedload(CategoryModel.parent),
             joinedload(ExpenseModel.holiday_rel),
+            *load_options(),
         ).filter(ExpenseModel.id == expense_id).first()
         if not expense:
             raise ExpenseNotFoundError(f"Expense '{expense_id}' not found")
@@ -177,7 +179,7 @@ class ExpenseService:
 
     @staticmethod
     def create_manual_expense(db: Session, expense_in: ExpenseCreate) -> ExpenseModel:
-        expense_data = expense_in.dict()
+        expense_data = expense_in.dict(exclude={"splits"})
         expense_data["date"] = parse_uk_date(expense_data["date"], logger)
 
         fallback_seed = f"manual-{expense_in.account_id}-{expense_data['date']}-{expense_in.amount}-{expense_in.description}"
@@ -185,6 +187,8 @@ class ExpenseService:
         expense_data["transaction_hash"] = generated_hash
 
         db_obj = ExpenseModel(**expense_data)
+        if expense_in.splits:
+            SplitService.set_parts(db, db_obj, expense_in.splits)
         db.add(db_obj)
         db.commit()
         db.refresh(db_obj)
@@ -193,12 +197,27 @@ class ExpenseService:
     @staticmethod
     def update(db: Session, expense_id: int, expense_in: ExpenseUpdate) -> ExpenseModel:
         expense = ExpenseService.get_by_id(db, expense_id)
-        update_data = expense_in.dict(exclude_unset=True)
+        update_data = expense_in.dict(exclude_unset=True, exclude={"splits"})
+        new_parts = expense_in.splits or [] if "splits" in expense_in.model_fields_set else None
+        if expense.splits and new_parts is None:
+            # The parts hold these, so changing them on the whole transaction does nothing.
+            update_data.pop("category_id", None)
+            update_data.pop("holiday_id", None)
         if "date" in update_data and update_data["date"] is not None:
             update_data["date"] = parse_uk_date(update_data["date"], logger)
 
         for field, value in update_data.items():
             setattr(expense, field, value)
+
+        try:
+            SplitService.check_paybacks(db, expense)
+            if new_parts is not None:
+                SplitService.set_parts(db, expense, new_parts)
+            else:
+                SplitService.refit_parts(db, expense)
+        except BadRequestError:
+            db.expunge_all()  # drop the half-made edit
+            raise
 
         db.add(expense)
         db.commit()
@@ -209,6 +228,7 @@ class ExpenseService:
     @staticmethod
     def delete(db: Session, expense_id: int) -> None:
         expense = ExpenseService.get_by_id(db, expense_id)
+        SplitService.before_delete(db, [expense_id])
         db.delete(expense)
         db.commit()
         logger.info(f"Permanently deleted expense ID {expense_id}")
@@ -223,15 +243,20 @@ class ExpenseService:
         return [int(r.year) for r in rows if r.year]
 
     @staticmethod
-    def bulk_classify(db: Session, expense_ids: List[int], category_id: int) -> int:
-        db.query(ExpenseModel).filter(ExpenseModel.id.in_(expense_ids)).update(
+    def bulk_classify(db: Session, expense_ids: List[int], category_id: int) -> dict:
+        """Set the category of each transaction, leaving split and linked ones alone: their
+        categories belong to their parts."""
+        split = SplitService.split_ids(db, expense_ids)
+        whole = [i for i in expense_ids if i not in split]
+        updated = db.query(ExpenseModel).filter(ExpenseModel.id.in_(whole)).update(
             {ExpenseModel.category_id: category_id}, synchronize_session=False
         )
         db.commit()
-        return len(expense_ids)
+        return {"updated": updated, "split_skipped": len(split)}
 
     @staticmethod
     def bulk_delete(db: Session, expense_ids: List[int]) -> int:
+        SplitService.before_delete(db, expense_ids)
         deleted = db.query(ExpenseModel).filter(ExpenseModel.id.in_(expense_ids)).delete(
             synchronize_session=False
         )
@@ -240,6 +265,13 @@ class ExpenseService:
 
     @staticmethod
     def bulk_update_type(db: Session, expense_ids: List[int], is_income: bool) -> int:
+        linked = SplitService.linked_ids(db, expense_ids)
+        changing = db.query(ExpenseModel).filter(
+            ExpenseModel.id.in_(linked), ExpenseModel.is_income != is_income).count() if linked else 0
+        if changing:
+            raise BadRequestError(
+                f"{changing} of these {'is' if changing == 1 else 'are'} part of a payback link. "
+                "Unlink the payback before changing between income and spending.")
         db.query(ExpenseModel).filter(ExpenseModel.id.in_(expense_ids)).update(
             {ExpenseModel.is_income: is_income}, synchronize_session=False
         )
@@ -247,12 +279,15 @@ class ExpenseService:
         return len(expense_ids)
 
     @staticmethod
-    def bulk_assign_holiday(db: Session, expense_ids: List[int], holiday_id: Optional[int]) -> int:
-        updated = db.query(ExpenseModel).filter(ExpenseModel.id.in_(expense_ids)).update(
+    def bulk_assign_holiday(db: Session, expense_ids: List[int], holiday_id: Optional[int]) -> dict:
+        """Set the holiday of each transaction, leaving split and linked ones alone."""
+        split = SplitService.split_ids(db, expense_ids)
+        whole = [i for i in expense_ids if i not in split]
+        updated = db.query(ExpenseModel).filter(ExpenseModel.id.in_(whole)).update(
             {ExpenseModel.holiday_id: holiday_id}, synchronize_session=False
         )
         db.commit()
-        return updated
+        return {"updated": updated, "split_skipped": len(split)}
 
     @staticmethod
     def bulk_reclassify(db: Session, expense_ids: List[int]) -> dict:
@@ -270,7 +305,8 @@ class ExpenseService:
         expenses = db.query(ExpenseModel).filter(ExpenseModel.id.in_(expense_ids)).all()
 
         counts = {"updated": 0, "no_match": 0, "skipped": 0}
-        uncategorised = [e for e in expenses if e.category_id is None]
+        split = SplitService.split_ids(db, expense_ids)
+        uncategorised = [e for e in expenses if e.category_id is None and e.id not in split]
         counts["skipped"] = len(expenses) - len(uncategorised)
         if not uncategorised:
             return counts

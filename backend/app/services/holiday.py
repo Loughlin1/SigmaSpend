@@ -1,11 +1,13 @@
 import logging
 from typing import List
 from sqlalchemy.orm import Session
-from sqlalchemy import func, case
+from sqlalchemy import func, case, distinct
 
 from app.models.holiday import Holiday as HolidayModel
 from app.models.expense import Expense as ExpenseModel
+from app.models.expense_split import ExpenseSplit
 from app.schemas.holiday import HolidayCreate, HolidayUpdate, HolidayResponse
+from app.services.split import lines
 from app.exceptions import HolidayNotFoundError
 
 logger = logging.getLogger("sigmaspend")
@@ -14,12 +16,12 @@ logger = logging.getLogger("sigmaspend")
 class HolidayService:
     @staticmethod
     def _get_aggregates(db: Session, holiday_id: int) -> tuple[int, float]:
-        expense_count = func.sum(case((ExpenseModel.is_income == False, 1), else_=0))
-        expense_sum = func.sum(case((ExpenseModel.is_income == False, ExpenseModel.amount), else_=0.0))
-        income_sum = func.sum(case((ExpenseModel.is_income == True, ExpenseModel.amount), else_=0.0))
-        count, expenses, income = db.query(expense_count, expense_sum, income_sum).filter(
-            ExpenseModel.holiday_id == holiday_id,
-        ).one()
+        line = lines().c
+        count, expenses, income = db.query(
+            func.count(distinct(case((line.is_income.is_(False), line.expense_id)))),
+            func.sum(case((line.is_income.is_(False), line.amount), else_=0.0)),
+            func.sum(case((line.is_income.is_(True), line.amount), else_=0.0)),
+        ).filter(line.holiday_id == holiday_id).one()
         # Net spend: expenses minus any income (e.g. reimbursements) logged against the holiday.
         total_spend = round(float(expenses or 0.0) - float(income or 0.0), 2)
         return int(count or 0), total_spend
@@ -72,6 +74,7 @@ class HolidayService:
     def delete(db: Session, holiday_id: int) -> None:
         h = HolidayService.get_by_id(db, holiday_id)
         db.query(ExpenseModel).filter(ExpenseModel.holiday_id == h.id).update({"holiday_id": None})
+        db.query(ExpenseSplit).filter(ExpenseSplit.holiday_id == h.id).update({"holiday_id": None})
         db.delete(h)
         db.commit()
         logger.info(f"Deleted holiday id={h.id}")

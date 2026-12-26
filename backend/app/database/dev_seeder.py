@@ -12,6 +12,7 @@ from app.models.budget import Budget
 from app.models.category import Category
 from app.models.category_rules import CategoryRule
 from app.models.expense import Expense
+from app.models.expense_split import ExpenseSplit
 from app.models.holiday import Holiday
 from app.models.income_settings import IncomeSettings
 from app.models.investment_account import AccountBalance, InvestmentAccount, InvestmentAccountGroup
@@ -424,7 +425,30 @@ def seed_dev_data(db: Session):
                      category_id=cat.id if cat else None,
                      holiday_id=holiday_id, notes=notes)
 
+    db.flush()
+    seed_payback(db, c)
+
     logger.info(f"[DevSeeder] Loaded {len(transactions)} example transactions, 3 holidays, budgets & income setting.")
+
+
+def seed_payback(db: Session, account_id: int):
+    """A friend pays back half of two August purchases in one September transfer."""
+    description = "Sam Murphy - dinner & flights"
+    _add_expense(db, account_id, date(2026, 9, 29), 128.50, True, description)
+    db.flush()
+    payback = db.query(Expense).filter_by(description=description).first()
+    if payback.splits:
+        return
+    for i, (amount, bought, day) in enumerate([
+        (36.00, "Restaurant Chapter One", date(2026, 8, 18)),
+        (92.50, "Ryanair Dublin-Edinburgh Return", date(2026, 8, 20)),
+    ]):
+        purchase = db.query(Expense).filter_by(description=bought, date=day).first()
+        payback.splits.append(ExpenseSplit(
+            position=i, amount=amount, repays_id=purchase.id,
+            category_id=purchase.category_id, holiday_id=purchase.holiday_id,
+        ))
+    payback.category_id = payback.splits[1].category_id  # its biggest part
 
 
 def seed_investment_accounts(db: Session):

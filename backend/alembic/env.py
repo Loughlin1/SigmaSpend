@@ -25,6 +25,7 @@ config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
 # for 'autogenerate' support
 from app.database.session import Base
 from app.models.expense import Expense
+from app.models.expense_split import ExpenseSplit
 from app.models.bank_account import BankAccount
 from app.models.category import Category
 from app.models.category_rules import CategoryRule

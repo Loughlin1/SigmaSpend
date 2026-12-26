@@ -1,7 +1,52 @@
 # app/schemas/expense.py
 import datetime
 from typing import Optional, Dict, Any, List
-from pydantic import BaseModel, field_serializer, Field, model_validator
+from pydantic import BaseModel, ConfigDict, field_serializer, Field, model_validator
+
+
+class SplitIn(BaseModel):
+    """One part of a transaction. `repays_id` is the purchase this part pays back."""
+    model_config = ConfigDict(from_attributes=True)
+
+    amount: float
+    category_id: Optional[int] = None
+    holiday_id: Optional[int] = None
+    repays_id: Optional[int] = None
+
+
+class LinkedExpense(BaseModel):
+    """Enough of a transaction to name it at the other end of a payback link."""
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    date: datetime.date
+    description: str
+    amount: float
+
+    @field_serializer('date')
+    def serialize_date(self, dt: datetime.date, _info) -> str:
+        return dt.strftime("%d/%m/%Y")
+
+
+class SplitResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    amount: float
+    # A payback of an unsplit purchase follows that purchase's category and holiday.
+    category_id: Optional[int] = Field(default=None, validation_alias="effective_category_id")
+    category_path: str = "Uncategorized"
+    holiday_id: Optional[int] = Field(default=None, validation_alias="effective_holiday_id")
+    holiday_name: Optional[str] = None
+    repays: Optional[LinkedExpense] = None
+
+
+class PaybackResponse(BaseModel):
+    """A part of another transaction that pays this one back."""
+    model_config = ConfigDict(from_attributes=True)
+
+    amount: float
+    expense: LinkedExpense
 
 class ExpenseBase(BaseModel):
     account_id: int
@@ -20,10 +65,12 @@ class ExpenseBase(BaseModel):
 
 # Properties received via API on manual creation
 class ExpenseCreate(ExpenseBase):
-    pass
+    # Parts that add up to the amount; they replace category_id and holiday_id.
+    splits: Optional[List[SplitIn]] = None
 
 class ExpenseUpdate(ExpenseBase):
-    pass
+    # Left out: the parts stay as they are. An empty list: no longer split.
+    splits: Optional[List[SplitIn]] = None
 
 
 # Properties returned to the React frontend client
@@ -31,6 +78,8 @@ class ExpenseResponse(ExpenseBase):
     id: int
     transaction_hash: str
     holiday_name: Optional[str] = None
+    splits: List[SplitResponse] = []
+    paid_back_by: List[PaybackResponse] = []
     category_metadata: Dict[str, Any] = Field(
         default={
             "name": "Uncategorized",
@@ -52,6 +101,9 @@ class ExpenseResponse(ExpenseBase):
         """
         # 1. Standardize access because 'before' can receive an object or a dict
         category_rel = getattr(data, "category_rel", None)
+        splits = getattr(data, "splits", None) or []
+        if len(splits) == 1 and hasattr(splits[0], "effective_category"):
+            category_rel = splits[0].effective_category  # a payback shows its purchase's category
         
         # 2. Establish fallback dictionary layout
         metadata = {

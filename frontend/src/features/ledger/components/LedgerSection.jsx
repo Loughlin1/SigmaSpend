@@ -192,6 +192,13 @@ export default function LedgerSection({
           savedMessage={panel.saved}
           startWithRule={!!panel.withRule}
           onOpenTransaction={(e) => openPanel(e)}
+          onOpenLinked={async (id) => {
+            try {
+              openPanel(expenses.find(e => e.id === id) ?? await expenseApi.getById(id));
+            } catch (err) {
+              console.error('Failed opening linked transaction', err);
+            }
+          }}
           onSeeAll={(term) => {
             setPanel(null);
             updateFilter('reset', null);

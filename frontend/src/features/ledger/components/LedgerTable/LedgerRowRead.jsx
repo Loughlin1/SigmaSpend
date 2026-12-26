@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import CategoryPicker from '../../../../components/ui/CategoryPicker/CategoryPicker';
 import { formatLedgerDate, formatMoney, parseLedgerDate, toIsoDate } from '../../utils/ledgerFormat';
+import { categoryLabel, paidBackPence, toPence } from '../../utils/splits';
 
 export default function LedgerRowRead({
   expense,
@@ -41,7 +42,8 @@ export default function LedgerRowRead({
 
   // Suggest a holiday whose dates cover this transaction, if it isn't assigned to one.
   const expDate = parseLedgerDate(expense.date);
-  const suggestedHoliday = !expense.holiday_id && expDate
+  const splits = expense.splits ?? [];
+  const suggestedHoliday = !expense.holiday_id && !splits.length && expDate
     ? holidays.find(h => {
         if (!h.start_date || !h.end_date) return false;
         const start = parseLedgerDate(h.start_date);
@@ -52,7 +54,8 @@ export default function LedgerRowRead({
   const assignedHoliday = expense.holiday_id ? holidays.find(h => h.id === expense.holiday_id) : null;
 
   const date = formatLedgerDate(expense.date);
-  const isUncategorised = !expense.category_id;
+  const paidBack = paidBackPence(expense);
+  const isUncategorised = splits.length === 1 ? !splits[0].category_id : !expense.category_id;
   const label = expense.description || 'transaction';
 
   return (
@@ -85,6 +88,11 @@ export default function LedgerRowRead({
               {assignedHoliday?.flag || '✈️'} {expense.holiday_name}
             </span>
           )}
+          {paidBack > 0 && (
+            <span className="ledger-tag ledger-tag--paid-back">
+              {paidBack >= toPence(expense.amount) ? 'Paid back' : `${formatMoney(paidBack / 100)} paid back`}
+            </span>
+          )}
           {suggestedHoliday && (
             <span
               className="ledger-tag ledger-tag--suggested"
@@ -94,13 +102,33 @@ export default function LedgerRowRead({
             </span>
           )}
         </div>
+        {splits.length > 0 && (
+          <div className="ledger-cell-desc__notes">
+            {splits.map(s => [
+              splits.length > 1 && formatMoney(s.amount),
+              s.repays ? `pays back ${s.repays.description}` : categoryLabel(s.category_path),
+            ].filter(Boolean).join(' ')).join(' · ').replace(/^p/, 'P')}
+          </div>
+        )}
         {expense.notes && <div className="ledger-cell-desc__notes" title={expense.notes}>{expense.notes}</div>}
       </td>
 
       <td className="ledger-cell-account" style={tdStyle} title={accountName}>{accountName}</td>
 
       <td className="ledger-cell-category" style={tdStyle}>
-        {pickingCategory ? (
+        {splits.length > 0 ? (
+          <button
+            type="button"
+            className={`ledger-cat ledger-cat--button${splits.length === 1 && isUncategorised ? ' ledger-cat--none' : ''}`}
+            title={`${splits.map(s => categoryLabel(s.category_path)).join(', ')}. Click to edit`}
+            aria-label={`${splits.length > 1 ? `Split into ${splits.length} parts` : `Category: ${displayCategory.name}`}. Edit ${label}`}
+            onClick={() => onStartEdit?.(expense)}
+          >
+            {splits.length > 1 ? `Split in ${splits.length}` : (
+              <>{!isUncategorised && <span aria-hidden="true">{displayCategory.icon} </span>}{displayCategory.name}</>
+            )}
+          </button>
+        ) : pickingCategory ? (
           <CategoryPicker
             categories={categories}
             value={expense.category_id != null ? String(expense.category_id) : ''}

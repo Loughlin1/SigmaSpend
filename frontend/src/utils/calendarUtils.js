@@ -28,14 +28,8 @@ const parseDateStr = (dateStr) => {
 const toGmailDateStr = (date) =>
   `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')}`;
 
-/**
- * Generates a Gmail deep-link that searches for receipt/invoice emails
- * within a ±3 day window around the transaction date, filtered by description.
- * @param {string} dateStr
- * @param {string} description - Transaction description / merchant name
- * @returns {string} - Gmail search URL
- */
-export const getGmailReceiptSearchUrl = (dateStr, description) => {
+// Opens Gmail on a search of the emails within 3 days either side of the transaction.
+const gmailSearchUrl = (dateStr, terms) => {
   const parsed = parseDateStr(dateStr);
   if (!parsed) return '#';
 
@@ -45,6 +39,18 @@ export const getGmailReceiptSearchUrl = (dateStr, description) => {
   const after = new Date(parsed);
   after.setDate(after.getDate() - 3);
 
+  const query = `${terms} after:${toGmailDateStr(after)} before:${toGmailDateStr(before)}`;
+  return `https://mail.google.com/mail/#search/${encodeURIComponent(query)}`;
+};
+
+/**
+ * Generates a Gmail deep-link that searches for receipt/invoice emails
+ * within a ±3 day window around the transaction date, filtered by description.
+ * @param {string} dateStr
+ * @param {string} description - Transaction description / merchant name
+ * @returns {string} - Gmail search URL
+ */
+export const getGmailReceiptSearchUrl = (dateStr, description) => {
   // Take the first 1-2 meaningful words from the description as the search term
   const searchTerm = (description || '')
     .trim()
@@ -52,9 +58,32 @@ export const getGmailReceiptSearchUrl = (dateStr, description) => {
     .slice(0, 2)
     .join(' ');
 
-  const query = `(receipt OR invoice OR "order confirmation") "${searchTerm}" after:${toGmailDateStr(after)} before:${toGmailDateStr(before)}`;
-  return `https://mail.google.com/mail/#search/${encodeURIComponent(query)}`;
+  return gmailSearchUrl(dateStr, `(receipt OR invoice OR "order confirmation") "${searchTerm}"`);
 };
+
+/**
+ * Generates a Gmail deep-link that searches for the exact amount in the same ±3 day
+ * window. Finds receipts from shops whose name differs from the one on the statement.
+ * @param {string} dateStr
+ * @param {number|string} amount
+ * @returns {string} - Gmail search URL
+ */
+export const getGmailAmountSearchUrl = (dateStr, amount) => {
+  const value = Math.abs(Number(amount));
+  if (!value) return '#';
+  const plain = value.toFixed(2);
+  // Receipts write thousands both ways: 1,800.00 and 1800.00
+  const grouped = plain.replace(/\B(?=(\d{3})+\.)/g, ',');
+  return gmailSearchUrl(dateStr, grouped === plain ? `"${plain}"` : `("${grouped}" OR "${plain}")`);
+};
+
+/**
+ * Generates a Google search for the description exactly as the bank wrote it.
+ * @param {string} description
+ * @returns {string} - Google search URL
+ */
+export const getWebSearchUrl = (description) =>
+  `https://www.google.com/search?q=${encodeURIComponent((description || '').trim())}`;
 
 // iCloud Mail and WhatsApp have no link that fills in a search, so these only open the app.
 export const ICLOUD_MAIL_URL = 'https://www.icloud.com/mail/';

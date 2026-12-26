@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   formatTransactionDate,
   getGoogleCalendarDayUrl,
+  getGmailAmountSearchUrl,
   getGmailReceiptSearchUrl,
+  getWebSearchUrl,
   getCurrentMonthBounds,
   getLastMonthBounds,
 } from './calendarUtils';
@@ -128,6 +130,34 @@ describe('getGmailReceiptSearchUrl', () => {
 
   it('returns "#" for unparseable date', () => {
     expect(getGmailReceiptSearchUrl('garbage', 'Tesco')).toBe('#');
+  });
+});
+
+// ============================================================================
+// getGmailAmountSearchUrl, getWebSearchUrl
+// ============================================================================
+
+describe('getGmailAmountSearchUrl', () => {
+  it.each([
+    [44, '"44.00"'],
+    ['12.5', '"12.50"'],
+    [-999.99, '"999.99"'],
+    [1234567.8, '("1,234,567.80" OR "1234567.80")'],
+  ])('searches for %s as %s near the date', (amount, terms) => {
+    const url = decodeURIComponent(getGmailAmountSearchUrl('15/06/2024', amount));
+    expect(url).toBe(`https://mail.google.com/mail/#search/${terms} after:2024/06/12 before:2024/06/19`);
+  });
+
+  it('returns "#" without a usable date or amount', () => {
+    expect(getGmailAmountSearchUrl('garbage', 44)).toBe('#');
+    expect(getGmailAmountSearchUrl('15/06/2024', null)).toBe('#');
+  });
+});
+
+describe('getWebSearchUrl', () => {
+  it('keeps the whole description, special characters included', () => {
+    const url = new URL(getWebSearchUrl(' SQ *XYZ & CO #12 '));
+    expect(url.searchParams.get('q')).toBe('SQ *XYZ & CO #12');
   });
 });
 

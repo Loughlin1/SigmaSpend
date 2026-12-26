@@ -195,6 +195,9 @@
 
 .tx-links a { color: #2b6cb0; text-decoration: none; }
 .tx-links a:hover { text-decoration: underline; }
+.tx-links__note { margin-left: 0.3rem; font-size: 0.78rem; color: #718096; }
+.tx-links__hint { margin: 0; padding: 0.5rem 0.6rem; border-radius: 8px; background: #f7fafc; color: #2d3748; line-height: 1.4; }
+.tx-links__hint:empty { display: none; }
 
 .tx-panel__footer {
   margin-top: auto;

@@ -14,6 +14,7 @@ from app.models.category_rules import CategoryRule
 from app.models.expense import Expense
 from app.models.holiday import Holiday
 from app.models.income_settings import IncomeSettings
+from app.models.investment_account import AccountBalance, InvestmentAccount, InvestmentAccountGroup
 from app.models.pay_period import PayPeriod
 
 logger = logging.getLogger("sigmaspend")
@@ -149,6 +150,9 @@ def seed_dev_data(db: Session):
         salary = cat_map.get("Salary")
         db.add(IncomeSettings(annual_return_pct=Decimal("7"), birth_date=date(1994, 5, 12), retirement_age=67,
                               pay_category_ids=[salary.id] if salary else None))
+
+    seed_investment_accounts(db)
+    seed_investment_groups(db)
 
     # ── Holidays ──────────────────────────────────────────────────────────────
     def get_or_create_holiday(name, dest, start, end, flag, notes=None):
@@ -421,3 +425,55 @@ def seed_dev_data(db: Session):
                      holiday_id=holiday_id, notes=notes)
 
     logger.info(f"[DevSeeder] Loaded {len(transactions)} example transactions, 3 holidays, budgets & income setting.")
+
+
+def seed_investment_accounts(db: Session):
+    """Investment and savings accounts with month-end balances for the Investments page.
+
+    The ISA grows by a made-up monthly market return plus the £300 a month invested
+    from April; the pension by the market alone, checked once a quarter; the savings
+    account by the £500 a month moved across plus interest.
+    """
+    if db.query(InvestmentAccount).first():
+        return
+    # The words link the sample transfers to each account; the pension is paid from
+    # salary, so no bank transaction mentions it.
+    isa = InvestmentAccount(name="Stocks & Shares ISA", provider="Vanguard", kind="investments",
+                            match_terms=["Investment Transfer"])
+    pension = InvestmentAccount(name="Workplace pension", provider="Aviva", kind="investments")
+    cash = InvestmentAccount(name="Easy-access savings", provider="Revolut", kind="savings",
+                             match_terms=["Transfer to Savings"])
+    db.add_all([isa, pension, cash])
+    db.flush()
+
+    market = [0.012, -0.018, 0.021, 0.009, 0.015, -0.006, 0.017, 0.011, -0.004]  # Jan–Sep 2026
+    savings_in = [500, 500, 500, 500, 500, 512.50, 500, 500, 514.80]
+    month_ends = [date(2026, m, d) for m, d in
+                  [(1, 31), (2, 28), (3, 31), (4, 30), (5, 31), (6, 30), (7, 31), (8, 31), (9, 30)]]
+    values = {isa.id: 11000.0, pension.id: 7400.0, cash.id: 6200.0}
+
+    def add(account_id, day):
+        db.add(AccountBalance(account_id=account_id, date=day, balance=Decimal(f"{values[account_id]:.2f}")))
+
+    for account_id in values:
+        add(account_id, date(2025, 12, 31))
+    for i, day in enumerate(month_ends):
+        values[isa.id] = values[isa.id] * (1 + market[i]) + (300 if day.month >= 4 else 0)
+        values[pension.id] *= 1 + market[i]
+        values[cash.id] += savings_in[i]
+        add(isa.id, day)
+        add(cash.id, day)
+        if day.month % 3 == 0:
+            add(pension.id, day)
+
+
+def seed_investment_groups(db: Session):
+    """Two overlapping groups, so the Investments page can show totals by group."""
+    if db.query(InvestmentAccountGroup).first():
+        return
+    by_name = {a.name: a for a in db.query(InvestmentAccount)}
+    for name, members in [
+        ("Retirement", ["Workplace pension", "Stocks & Shares ISA"]),
+        ("Can get at quickly", ["Easy-access savings", "Stocks & Shares ISA"]),
+    ]:
+        db.add(InvestmentAccountGroup(name=name, accounts=[by_name[m] for m in members if m in by_name]))

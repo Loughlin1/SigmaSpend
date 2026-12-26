@@ -10,6 +10,9 @@ class IncomeSettingsUpdate(BaseModel):
     birth_date: Optional[date] = None
     retirement_age: Optional[int] = Field(default=None, ge=16, le=100)
     pay_category_ids: Optional[List[int]] = Field(default=None, max_length=50)
+    investment_category_ids: Optional[List[int]] = Field(default=None, max_length=50)
+    savings_category_ids: Optional[List[int]] = Field(default=None, max_length=50)
+    savings_interest_pct: Optional[condecimal(max_digits=5, decimal_places=2, ge=0, le=25)] = None
 
 
 class IncomeSettingsResponse(BaseModel):
@@ -18,6 +21,10 @@ class IncomeSettingsResponse(BaseModel):
     birth_date: Optional[date] = None
     retirement_age: int = 67
     pay_category_ids: List[int] = []
+    # None means never chosen (the Investments page then suggests categories).
+    investment_category_ids: Optional[List[int]] = None
+    savings_category_ids: Optional[List[int]] = None
+    savings_interest_pct: float = 0.0
     updated_at: Optional[datetime] = None
 
     @field_validator("pay_category_ids", mode="before")

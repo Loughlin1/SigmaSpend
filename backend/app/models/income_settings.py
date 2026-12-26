@@ -4,7 +4,7 @@ from app.database.session import Base
 
 
 class IncomeSettings(Base):
-    """Single-row table of settings for the Purchase check and Pay pages.
+    """Single-row table of settings for the Purchase check, Pay and Investments pages.
 
     Pay itself changes over time, so it lives in pay_periods (see PayPeriod).
     """
@@ -16,4 +16,10 @@ class IncomeSettings(Base):
     retirement_age = Column(Integer, nullable=False, default=67, server_default="67")
     # Categories / subcategories whose money in counts as pay on the Pay page.
     pay_category_ids = Column(JSON, nullable=True)
+    # Categories / subcategories whose money out counts as investing or saving on the
+    # Investments page. None = never chosen, so the page suggests some.
+    investment_category_ids = Column(JSON, nullable=True)
+    savings_category_ids = Column(JSON, nullable=True)
+    # Yearly interest assumed on cash savings in projections, in %.
+    savings_interest_pct = Column(Numeric(5, 2), nullable=False, default=0, server_default="0")
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

@@ -25,6 +25,9 @@ vi.mock('../features/holidays/components/Trips', () => ({
     </>
   ),
 }));
+vi.mock('../features/investments/components/InvestmentsOverview', () => ({
+  default: ({ adding }) => <div>Investments section{adding && ' (adding balances)'}</div>,
+}));
 vi.mock('../features/budget/components/BudgetSection', () => ({ default: () => <div>Budget section</div> }));
 vi.mock('../features/bank-accounts/components/BankAccountList/BankAccountList', () => ({ default: () => <div>Accounts section</div> }));
 vi.mock('../features/categories/components/CategoryManager', () => ({ default: () => <div>Categories section</div> }));
@@ -148,6 +151,15 @@ describe('app routes', () => {
 
     await act(() => router.navigate(-1));
     expect(router.state.location.pathname).toBe('/holidays');
+  });
+
+  it('opens the Investments page from the sidebar, and adds balances from its header', () => {
+    renderAt('/');
+    fireEvent.click(screen.getByRole('link', { name: /Investments/ }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Investments & savings' })).toBeInTheDocument();
+    expect(document.title).toBe('Investments & savings · SigmaSpend');
+    fireEvent.click(screen.getByRole('button', { name: 'Update balances' }));
+    expect(screen.getByText('Investments section (adding balances)')).toBeInTheDocument();
   });
 
   it('shows the ledger on the Transactions page', () => {

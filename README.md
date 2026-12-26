@@ -17,6 +17,7 @@ A modern local personal finance tracker.
 - **Holidays** — trips coming up and past trips, each with its total, cost per night and a breakdown of where the money went (reimbursements netted off); headline figures across all trips; add and edit trips in a dialog with a searchable flag picker that suggests a flag from the destination
 - **Purchase check** — before you buy something, enter its price to see how many hours of work it costs (from your take-home pay and hours worked, with your hourly pay before and after tax), what the money could grow to by retirement if you invested it instead (at a yearly return you choose, up to the retirement age you set), and its cost per use over the years and how often you expect to use it. It shows your pay, hours and hourly rates read-only from the Pay page, with a link to change them there; your expected return and retirement date are summed up in one line under the item, with Change to edit them
 - **Pay** — your pay now (take-home, before tax, tax and deductions, hourly pay and hours a week, with the change since your last pay rise), a *Pay received* chart of the money that actually came in each month to the categories you choose as pay (for example Income › Salary and Freelance), stacked by source (biggest first) and compared with the take-home your pay history expected (click a bar to see its transactions), and your full pay history: add a pay change from any month, edit or remove one. Each pay applies from its month until the next change, so the Budget page shows each month against the pay you had then
+- **Investments & savings** — links at the top (Accounts, Over time, Deposits, Projections) jump to each part of the page and stay in view as you scroll, and each part has a one-line summary with *How this works* for the details. On a phone, the tables drop their less important columns so each balance and amount stays on screen. Add your investment and savings accounts (an ISA, a pension, a savings account…), kept apart from your bank accounts, each with a provider and a type (investments or cash savings). *Update balances* asks for what each open account is worth on a date, starting from its last balance, with a running total; skip any you didn't check and they keep their last balance. When your latest balances are over a month old, a note at the top of the page says how long ago you last updated them, with a button to update them now. *Your accounts* lists each one, split into investments and cash savings, with its balance, when you last updated it (in amber, with how long ago, once it's over a month old) and the change since the time before, totalled for investments, cash savings and overall; close an account to keep its history without being asked for it again. *Growth* shows how much each account has grown since its first balance, as a percentage and in pounds, not counting the money you put in from its linked transactions (shown once the account has words that link them). Each row's Edit and Delete buttons appear when you point at or tab into the row (they're always shown on touch screens). Give an account the words its transactions mention (*Transactions mentioning*, for example `VANGUARD` or a payment reference) to link those transactions to it; the dialog shows how many transactions the words match, with the latest few. *New group* puts accounts together under a name you choose (for example Retirement: a pension and an ISA), and an account can be in as many groups as you want; you can also tick an account's groups when you add or edit it. *Your accounts* then lists your accounts under their groups, each with its total and the change since last time, a ✏️ to rename the group in place, and Edit and Delete for the group, then any not in a group (an account in two groups is listed under both and counted once in the totals); switch to *By type* to see your investment and savings accounts apart again, each with its own total and change. Tiles show the latest totals and the change since last time, with the total's change split into money put in and growth; *Balances over time* charts the totals on each date you updated, shown by type, by account (balances you didn't update that day shown in grey, and each change split into the money put in to that account from its linked transactions and growth) or by group (split the same way), with a table that splits each change into money you put in (from your transactions, less anything you took out) and growth, shows what an account you added later already held separately from both, and lets you edit or remove a date. *Deposits & Withdrawals* starts with the categories that count as investing and saving (suggested from your category names and the Savings bucket until you choose them; *Change categories* to pick others) and two tiles: the average you put in to investing and to saving each month over the period you choose, after any withdrawals, with a transfer between your own accounts counted once. Those averages also fill the *Putting away a month* tile and are where *Projections* start; click a tile to show only its transactions. It then lists every transaction in those categories, with its date, account, category and the investment or savings account it's linked to (filter by an account or a group, or show those not linked): money out of a bank account as a deposit, money in as a withdrawal, with totals and the net put in. The totals come first; then a table totals the deposits, withdrawals and net put in for each linked account (and those not linked), or for each group from its accounts' transactions; click a name to list only its transactions. A transaction not linked to an account has a *Link…* button: choose the account it went to and the words from its description to add to that account (the dialog shows what they'd link), so others like it link too. A transfer between two of your own accounts (the same amount and category leaving one and arriving in the other within 5 days) is shown once, with the account it went to, and isn't counted as a withdrawal; choose the last 6 or 12 months or all time, and open the same list on the Transactions page. *Projections* shows what your balances could grow to over any number of years (or until you retire), at a yearly return and interest on cash you set, starting from your monthly averages; change the monthly amounts to try other plans (a minus amount takes money out, stopping at £0), with a table of what you'd have put in and what would be growth
 - **Settings** — accounts, categories, rules, backups and logs in one tabbed page. Each tab is a card with its main action at the top right; adding and editing happen in dialogs like the rest of the app, with edit and delete buttons that appear as you hover a row. Picking a bank fills in its usual statement layout and column headings; adding a subcategory starts from its parent's row; editing a rule shows how many transactions its keyword matches as you type
 - **Database Backups** — a copy of the database is saved every time SigmaSpend stops; make one any time from Settings → Backup; keeps the last 30 copies
 - **Logs Viewer** — structured log browser with level and module filters
@@ -49,8 +50,15 @@ To recapture them, run the dev app (`make dev`) with the sample data, then `node
 </p>
 
 <p>
-  <img src="docs/screenshots/08-purchase-check.png" width="49%" alt="Purchase check: a £249.99 item costs 8 hours 14 minutes of work, could grow to £2,564 by retirement, and costs £1.60 per use, with a one-line investing and retirement summary under the item and your pay from the Pay page (read-only) alongside" />
+  <img src="docs/screenshots/08-purchase-check.png" width="49%" alt="Purchase check: a £249.99 item costs 8 hours 14 minutes of work, could grow to £2,558 by retirement, and costs £1.60 per use, with a one-line investing and retirement summary under the item and your pay from the Pay page (read-only) alongside" />
   <img src="docs/screenshots/09-pay.png" width="49%" alt="Pay: today's take-home, before-tax and hourly pay, and a Pay received bar chart of monthly pay by source against the expected take-home, which steps up at a July pay rise" />
+</p>
+
+<p>
+  <img src="docs/screenshots/10-investments.png" width="49%" alt="Investments and savings page: a note that balances were last updated 12 weeks ago, links to each section, tiles for investments (£21,286), cash savings (£10,727) and the total (£32,014, up £946: £800 put in and £146 growth), then Your accounts by group with out-of-date dates in amber and each linked account's growth, such as +5.1% for the Stocks and Shares ISA" />
+  <img src="docs/screenshots/11-investment-history.png" width="49%" alt="Balances over time shown by account: a stacked chart of a Stocks and Shares ISA, a workplace pension and easy-access savings, with a table of each date where each balance shows the money put in from linked transactions and the growth, and balances carried forward are grey" />
+  <img src="docs/screenshots/12-investment-deposits.png" width="49%" alt="Deposits and Withdrawals: the suggested investing and saving categories, tiles for £150 invested and £375 saved a month on average over the last 12 months, then £6,300 deposited and nothing withdrawn over 15 transactions, totals by account, and a table of transfers with the account each is linked to" />
+  <img src="docs/screenshots/13-investment-account-links.png" width="49%" alt="Editing the Stocks and Shares ISA: its two groups ticked, the words its transactions mention (Investment Transfer), and a preview showing they link 6 transactions and the latest five" />
 </p>
 
 ---
@@ -80,7 +88,7 @@ sigmaspend/
 │   └── src/
 │       ├── api/                      # Centralised Axios API client
 │       ├── app/                      # Routes, layout (sidebar), shared app data
-│       ├── pages/                    # Overview, Transactions, Budget, Holidays, Purchase check, Pay, Settings
+│       ├── pages/                    # Overview, Transactions, Budget, Holidays, Purchase check, Pay, Investments, Settings
 │       ├── components/               # Shared UI components (form dialog, modals, category picker, toasts, Settings panel)
 │       ├── features/
 │       │   ├── analytics/            # Charts and summary views
@@ -93,6 +101,7 @@ sigmaspend/
 │       │   ├── holidays/             # Trips: cards with spending breakdowns, add/edit dialog, flag picker
 │       │   ├── ledger/               # Transactions table, filters, bulk actions, transaction panel, rule builder
 │       │   ├── pay/                  # Pay: today's pay tiles, pay-received chart by source, pay history editor
+│       │   ├── investments/          # Investments & savings: accounts and balances, groups, totals over time by type / account / group, monthly contributions, projections
 │       │   ├── purchase-check/       # Purchase check: work-hours, missed growth and cost-per-use calculator
 │       │   └── logs-viewer/          # Structured log browser
 │       ├── styles/                   # Global CSS
@@ -112,7 +121,8 @@ sigmaspend/
     │   │   ├── categories.py         # Category management
     │   │   ├── expenses.py           # Expense CRUD, bulk actions, analytics
     │   │   ├── holidays.py           # Holiday CRUD
-    │   │   ├── income.py             # Planning settings (expected return, date of birth, retirement age)
+    │   │   ├── income.py             # Planning settings (expected return, date of birth, retirement age, pay / investing / saving categories)
+    │   │   ├── investments.py        # Investment accounts, account groups, balances by date, and the Investments page summary
     │   │   ├── logs.py               # Log file browser
     │   │   ├── pay_periods.py        # Pay history (take-home, before-tax pay, hours from a month on)
     │   │   ├── rules.py              # Automation rule engine
@@ -136,6 +146,7 @@ sigmaspend/
     │       ├── expense.py            # Expense query and creation logic
     │       ├── holiday.py            # Holiday logic
     │       ├── income.py             # Planning settings logic
+    │       ├── investment.py         # Investment accounts, groups and balances, totals over time, monthly contributions, money put in vs growth
     │       ├── log.py                # Log file reader and filter
     │       ├── pay_period.py         # Pay history: set pay from a month, find the pay in effect
     │       ├── rule.py               # Automation rule logic
@@ -229,6 +240,39 @@ Self-referential, two-level hierarchy (parent → subcategory).
 | `birth_date` | Date | Optional; used to work out years until retirement |
 | `retirement_age` | Integer | Default 67 |
 | `pay_category_ids` | JSON | Category / subcategory ids whose money in counts as pay on the Pay page |
+| `investment_category_ids` | JSON | Category ids whose money out counts as investing (null until chosen: the page suggests some) |
+| `savings_category_ids` | JSON | Category ids whose money out counts as saving (null until chosen) |
+| `savings_interest_pct` | Numeric | Yearly interest assumed on cash savings in projections, in % (default 0) |
+
+### `investment_accounts`
+| Column | Type | Description |
+|---|---|---|
+| `id` | Integer PK | |
+| `name` | String (unique) | e.g. Stocks & Shares ISA |
+| `provider` | String | Optional, e.g. Vanguard |
+| `kind` | String | `investments` or `savings` |
+| `is_closed` | Boolean | Closed accounts keep their history but aren't asked for new balances |
+| `match_terms` | JSON (list of strings) | Words in this account's transaction descriptions (e.g. `VANGUARD`); transactions in the investing and saving categories that mention one are linked to the account |
+
+### `account_balances`
+| Column | Type | Description |
+|---|---|---|
+| `id` | Integer PK | |
+| `account_id` | Integer FK → `investment_accounts` | Deleted with its account |
+| `date` | Date | Unique per account; the balance applies until the account's next one |
+| `balance` | Numeric | What the account was worth that day |
+
+### `investment_account_groups`
+| Column | Type | Description |
+|---|---|---|
+| `id` | Integer PK | |
+| `name` | String (unique) | e.g. Retirement |
+
+### `investment_group_members`
+| Column | Type | Description |
+|---|---|---|
+| `group_id` | Integer FK → `investment_account_groups` | Part of the primary key |
+| `account_id` | Integer FK → `investment_accounts` | Part of the primary key; an account can be in several groups |
 
 ### `pay_periods`
 | Column | Type | Description |
@@ -308,7 +352,7 @@ All endpoints are prefixed with `/api/v1`.
 ### Income — `/income`
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/income/` | Get settings (expected return, date of birth, retirement age, pay categories) |
+| `GET` | `/income/` | Get settings (expected return, date of birth, retirement age, pay categories, investing and saving categories, interest on savings) |
 | `PUT` | `/income/` | Update any of them; fields left out are unchanged |
 
 ### Pay history — `/pay-periods`
@@ -317,6 +361,23 @@ All endpoints are prefixed with `/api/v1`.
 | `GET` | `/pay-periods/` | Every pay change, oldest first |
 | `PUT` | `/pay-periods/{YYYY-MM}` | Set pay from that month on; fields left out are kept, or carried over from the pay before |
 | `DELETE` | `/pay-periods/{YYYY-MM}` | Remove the pay change starting that month |
+
+### Investments — `/investments`
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/investments/summary?months=12` | Accounts with their latest balances and change, groups, totals on each date (with every account's balance counted that day) balances were entered (each with money put in less money taken out, what accounts added since already held, and growth since the date before), the investing and saving categories, and the average net amount put in to each a month over the last `months` months (1–24): money out less money back in, with a transfer between your own accounts counted once |
+| `GET` | `/investments/transactions?start_date=…&end_date=…` | Transactions in the investing and saving categories, newest first (each with its account, category and whether it's investing or saving), with deposits (money out) and withdrawals (money in) totalled; a transfer between your own accounts is listed once, as its deposit with `transfer_to`; each is linked to an investment or savings account by the words set on the accounts (`linked_account_id`, longest matching word wins), with a count of those `unlinked`; both dates optional |
+| `GET` | `/investments/match-preview?terms=…&terms=…&account_id=…` | How many transactions (all time) these words would link to an account, the latest five, and how many go to another account with a longer matching word instead; `account_id` is the account being edited |
+| `GET` | `/investments/accounts/` | Investment and savings accounts: open first, then closed |
+| `POST` | `/investments/accounts/` | Add an account (`name`, optional `provider`, `kind`: `investments` or `savings`, optional `match_terms`, optional `group_ids`) |
+| `PUT` | `/investments/accounts/{id}` | Rename, change provider, type, words (`match_terms`) or groups (`group_ids`, replacing the account's groups), or close / reopen; fields left out are kept |
+| `DELETE` | `/investments/accounts/{id}` | Delete an account and all its balances |
+| `GET` | `/investments/groups/` | Account groups by name, each with its account ids |
+| `POST` | `/investments/groups/` | Make a group: `{"name", "account_ids"}` |
+| `PUT` | `/investments/groups/{id}` | Rename a group or replace its accounts; fields left out are kept |
+| `DELETE` | `/investments/groups/{id}` | Delete a group (its accounts are kept) |
+| `PUT` | `/investments/balances/{YYYY-MM-DD}` | Save balances on a date: `{"balances": [{"account_id", "balance"}]}`; a null balance removes that account's balance on the day |
+| `DELETE` | `/investments/balances/{YYYY-MM-DD}` | Remove every account's balance on that date |
 
 ### Backup — `/backup`
 | Method | Path | Description |
@@ -410,7 +471,7 @@ curl -X POST http://localhost:8100/api/v1/backup/trigger
 
 ## Testing
 
-### Backend (pytest) — 290 tests
+### Backend (pytest) — 350 tests
 
 ```bash
 cd backend
@@ -428,6 +489,7 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_bucket_budgets.py` | Bucket budget upsert/delete |
 | `test_income.py` | Settings get/partial update, validation, pay categories |
 | `test_pay_periods.py` | Pay history: set from a month, carry-over, delete, pay in effect for a date |
+| `test_investments.py` | Investment accounts (and choosing their groups), account groups, balances by date, deposits and withdrawals, linking transactions to accounts by their words, totals carried forward per account, suggested and chosen categories, monthly contribution averages, money put in vs growth |
 | `test_backup.py` | Backup endpoints |
 | `test_backup_service.py` | `run_backup()`, `list_backups()`, pruning, backup on shutdown |
 | `test_logs.py` | Log filtering |
@@ -437,7 +499,7 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_expense_service.py` | Core business logic |
 | `test_utilities.py` | Date parsing |
 
-### Frontend (Vitest + React Testing Library) — 467 tests
+### Frontend (Vitest + React Testing Library) — 547 tests
 
 ```bash
 cd frontend
@@ -446,7 +508,7 @@ npm run test:watch   # watch mode
 npm run test:coverage
 ```
 
-Helpers tested: net spending (`spending`), budget maths (`budgetMath`), trip dates, breakdowns and flags (`holidayUtils`), Overview figures (`dashboard`), rule keywords (`ruleKeyword`), pay history (`pay`), purchase check maths (`purchaseMath`), pay changes and pay received by source (`payUtils`)
+Helpers tested: net spending (`spending`), budget maths (`budgetMath`), trip dates, breakdowns and flags (`holidayUtils`), Overview figures (`dashboard`), rule keywords (`ruleKeyword`), pay history (`pay`), purchase check maths (`purchaseMath`), pay changes and pay received by source (`payUtils`), investment projections, balance history, account and group totals, the type / account / group split, and deposit periods and totals (`investmentMath`)
 
 Hooks tested: `useExpenses`, `useExpenseAnalytics`, `useRules`, `useAccounts`, `useBanks`, `useBudget`, `useCategories`, `useHolidays`, `useExpenseFilters`, `useLogs`, `usePaySettings`
 

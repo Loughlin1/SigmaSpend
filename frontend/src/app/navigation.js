@@ -10,6 +10,7 @@ export const NAV_ITEMS = [
   { to: '/holidays', label: 'Holidays', icon: '✈️' },
   { to: '/purchase-check', label: 'Purchase check', icon: '🛒' },
   { to: '/pay', label: 'Pay', icon: '💷' },
+  { to: '/investments', label: 'Investments', icon: '📈' },
   { to: '/settings', label: 'Settings', icon: '⚙️' },
 ];
 

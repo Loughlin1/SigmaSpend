@@ -78,6 +78,7 @@ export default function BudgetSection({ categories = [], onCategoryUpdated, onDr
   const handleBucketChange = async (categoryId, bucket) => {
     await updateBucket(categoryId, bucket);
     onCategoryUpdated?.();
+    fetchActuals(range); // what counts as saved depends on the bucket
   };
 
   const openLine = (line, filters = range) => onDrillDown?.({ category: line.categoryFilter, ...filters });

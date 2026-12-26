@@ -12,6 +12,11 @@ const STATUS_TEXT = {
   ok: (b) => <>{formatGBP(b.limit - b.spent)} left</>,
 };
 
+// A savings budget is a target to reach, so passing it is good news.
+const savingText = (b) => (b.spent >= b.limit
+  ? <><span aria-hidden="true">✓ </span>Target reached</>
+  : <>{formatGBP(b.limit - b.spent)} to go</>);
+
 export default function BudgetWatch({ items }) {
   if (!items.length) {
     return (
@@ -21,7 +26,7 @@ export default function BudgetWatch({ items }) {
     );
   }
   const shown = items.slice(0, BUDGET_LIMIT);
-  const overCount = items.filter(b => b.status === 'over').length;
+  const overCount = items.filter(b => b.status === 'over' && !b.isSaving).length;
 
   return (
     <>
@@ -32,7 +37,7 @@ export default function BudgetWatch({ items }) {
       )}
       <ul className="budget-watch">
         {shown.map(b => (
-          <li key={b.categoryId} className={`budget-watch__item budget-watch__item--${b.status}`}>
+          <li key={b.categoryId} className={`budget-watch__item budget-watch__item--${b.isSaving ? 'ok' : b.status}`}>
             <div className="budget-watch__top">
               <span className="budget-watch__name">
                 {b.name}
@@ -43,14 +48,14 @@ export default function BudgetWatch({ items }) {
             <div
               className="budget-watch__track"
               role="progressbar"
-              aria-label={`${b.name} budget used`}
+              aria-label={b.isSaving ? `${b.name} saved towards target` : `${b.name} budget used`}
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-valuenow={Math.round(b.ratio * 100)}
+              aria-valuenow={Math.max(0, Math.round(b.ratio * 100))}
             >
-              <span className="budget-watch__fill" style={{ width: `${Math.min(100, b.ratio * 100)}%` }} />
+              <span className="budget-watch__fill" style={{ width: `${Math.max(0, Math.min(100, b.ratio * 100))}%` }} />
             </div>
-            <span className="budget-watch__status">{STATUS_TEXT[b.status](b)}</span>
+            <span className="budget-watch__status">{b.isSaving ? savingText(b) : STATUS_TEXT[b.status](b)}</span>
           </li>
         ))}
       </ul>

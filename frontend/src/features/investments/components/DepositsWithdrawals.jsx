@@ -59,7 +59,10 @@ export default function DepositsWithdrawals({
         <div>
           <h2 id="inv-dw-title" className="dash-card__title">Deposits &amp; Withdrawals</h2>
           <HowItWorks summary="What you put in to your investing and saving categories, and what you took back out.">
-            <p>Money out of a bank account is a deposit; money in to one is a withdrawal.</p>
+            <p>
+              Money out of a bank account is a deposit; money in to one is a withdrawal. For a bank account marked
+              as a savings account in Settings it’s the other way round.
+            </p>
             <p>
               Investing and Saving show the average put in each month over the period you choose, after any
               withdrawals. They’re also the monthly amounts your projections start from.
@@ -231,6 +234,7 @@ export default function DepositsWithdrawals({
                       <td className="inv-hide-narrow">
                         {t.account_name ?? <span className="pay-table__muted">—</span>}
                         {t.transfer_to && <span className="inv-note">→ {t.transfer_to}</span>}
+                        {t.transfer_from && <span className="inv-note">← {t.transfer_from}</span>}
                       </td>
                       <td className="inv-hide-narrow">
                         <span className={`inv-kind inv-kind--${t.kind === 'investing' ? 'investments' : 'savings'}`}>{t.category_name}</span>

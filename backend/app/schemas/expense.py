@@ -156,9 +156,11 @@ class AnalyticalBreakdownResponse(BaseModel):
     type: str                # "total", "category", or "subcategory"
     category_name: Optional[str] = None  # Name of the category/subcategory (None for type="total")
     parent_name: Optional[str] = None    # Direct bridge link for subcategories to group on the UI
+    bucket: Optional[str] = None         # The category's own bucket (None for type="total")
     total_income: float
     total_expenses: float
     net: float
+    total_saved: float = 0.0  # Put in to Savings-bucket categories, less what was taken out
 
 
 class BulkCategoryUpdate(BaseModel):

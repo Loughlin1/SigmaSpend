@@ -13,6 +13,8 @@ class BankAccount(Base):
 
     amount_style = Column(String, nullable=False, default="single_column")
     invert_amounts = Column(Boolean, default=False, nullable=False)
+    # Money leaving a savings account is taken out of savings; money arriving is put in.
+    is_savings = Column(Boolean, default=False, nullable=False, server_default="0")
     mappings = Column(JSON, nullable=False)
 
     expenses = relationship("Expense", back_populates="account_rel", cascade="all, delete-orphan")

@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
-  budgetLines, bucketTarget, bucketTotals, budgetStatus, linesWithSpent, monthRange, monthSlice,
+  budgetLines, bucketTarget, bucketTotals, budgetStatus, linesWithSpent, monthRange, monthSlice, planSpent,
   wholeCategories,
 } from './budgetMath';
 import { BUCKETS } from './budgetConstants';
 
-const f = (out, inn = 0) => ({ out, in: inn });
+const f = (out, inn = 0, saved = 0) => ({ out, in: inn, saved });
 
 const categories = [
   { id: 1, name: 'Food', icon: '🍔', bucket: '50_needs', subcategories: [
@@ -47,10 +47,12 @@ describe('budgetLines / linesWithSpent', () => {
     expect(spent['cat-3']).toBe(0); // a salary is nothing spent, not negative spending
   });
 
-  it('counts what was moved into savings, even when the other side of the transfer is filed there too', () => {
+  it('counts what was put in to savings less what was taken out, which can be negative', () => {
     const cats = [{ id: 7, name: 'Savings', bucket: null, subcategories: [{ id: 71, name: 'Emergency Fund', bucket: '20_savings' }] }];
-    const [fund] = linesWithSpent(cats, { Savings: f(500, 500) }, { 'Emergency Fund': f(500, 500) });
+    const [fund] = linesWithSpent(cats, { Savings: f(500, 500, 500) }, { 'Emergency Fund': f(500, 500, 500) });
     expect(fund.spent).toBe(500);
+    const [drawn] = linesWithSpent(cats, { Savings: f(200, 200, -200) }, { 'Emergency Fund': f(200, 200, -200) });
+    expect(drawn.spent).toBe(-200);
   });
 
   it('drops the parent line when nothing was filed on it directly', () => {
@@ -63,6 +65,13 @@ describe('bucketTotals', () => {
   it('adds up each bucket, with unbucketed spending under ""', () => {
     const lines = linesWithSpent(categories, { Food: f(230), Rent: f(900), Salary: f(0, 3000) }, { Groceries: f(150), Coffee: f(50) });
     expect(bucketTotals(lines)).toEqual({ '50_needs': 1080, '30_wants': 50, '20_savings': 0, '': 0 });
+  });
+});
+
+describe('planSpent', () => {
+  it('adds up the buckets, without letting a withdrawal from savings hide spending', () => {
+    expect(planSpent({ '50_needs': 2000, '30_wants': 500, '20_savings': 300, '': 99 })).toBe(2800);
+    expect(planSpent({ '50_needs': 2000, '30_wants': 500, '20_savings': -200, '': 0 })).toBe(2500);
   });
 });
 

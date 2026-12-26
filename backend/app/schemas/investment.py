@@ -151,6 +151,8 @@ class InvestmentTransaction(BaseModel):
     # Set on a deposit whose arrival in another of your accounts was also imported: the
     # account it went to. That arrival is left out, so the transfer is counted once.
     transfer_to: Optional[str] = None
+    # For money taken out of a savings account whose own side was imported too: that account.
+    transfer_from: Optional[str] = None
     # The investment or savings account this went to (or came from), by the words set on
     # the account; None when no account's words match.
     linked_account_id: Optional[int] = None

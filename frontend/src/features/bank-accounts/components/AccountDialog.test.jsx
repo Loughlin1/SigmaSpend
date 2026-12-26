@@ -55,6 +55,7 @@ describe('AccountDialog', () => {
       bank_name: 'Amex',
       amount_style: 'split_columns',
       invert_amounts: true,
+      is_savings: false,
       mappings: { date_column: 'Date', description_column: 'Description', amount_out_column: 'Charges', amount_in_column: 'Payments' },
     }));
     expect(onSaved).toHaveBeenCalled();
@@ -70,6 +71,14 @@ describe('AccountDialog', () => {
       account_name: 'Joint account',
       mappings: { date_column: 'Date', description_column: 'Name', amount_column: 'Amount', extra_key: 'kept' },
     })));
+  });
+
+  it('marks an account as a savings account', async () => {
+    accountsApi.updateAccount.mockResolvedValueOnce({});
+    render(<AccountDialog account={ACCOUNT} onSaved={vi.fn()} onClose={() => {}} />);
+    fireEvent.click(screen.getByLabelText(/It’s a savings account/));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(accountsApi.updateAccount).toHaveBeenCalledWith(7, expect.objectContaining({ is_savings: true })));
   });
 
   it('shows the server’s reason when saving fails', async () => {

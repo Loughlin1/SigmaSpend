@@ -158,6 +158,27 @@ class TestExpenseAnalyticsService:
         types = {r["type"] for r in result}
         assert "category" in types
 
+    def test_rows_carry_each_categorys_own_bucket(self, db_session):
+        acc = _seed_account(db_session)
+        parent = Category(name="Money", bucket="50_needs")
+        db_session.add(parent)
+        db_session.commit()
+        pot = Category(name="Emergency Fund", bucket="20_savings", parent_id=parent.id)
+        fees = Category(name="Fees", parent_id=parent.id)
+        db_session.add_all([pot, fees])
+        db_session.commit()
+        for i, cat in enumerate([parent, pot, fees]):
+            _seed_expense(db_session, acc, 10.0 + i, False, datetime.date(2024, 1, 10), category_id=cat.id)
+
+        result = ExpenseAnalyticsService.get_multi_tier_summary(db_session, logger)
+        buckets = {(r["type"], r["category_name"]): r["bucket"] for r in result}
+        assert buckets == {
+            ("total", None): None,
+            ("category", "Money"): "50_needs",
+            ("subcategory", "Emergency Fund"): "20_savings",
+            ("subcategory", "Fees"): None,
+        }
+
     def test_invalid_start_date_is_ignored_gracefully(self, db_session):
         """Invalid date strings should be logged and skipped without crashing."""
         acc = _seed_account(db_session)

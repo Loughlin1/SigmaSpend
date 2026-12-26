@@ -1,5 +1,6 @@
 // src/features/dashboard/components/StatTiles.jsx
-// The month's headline numbers. Each tile links to the transactions behind it.
+// The month's headline numbers. Each tile links to the transactions behind it (Saved links to
+// the Budget page, which lists each savings category).
 import { Link } from 'react-router';
 import { transactionsUrl } from '../../../app/navigation';
 import { formatGBP, percentChange } from '../utils/dashboard';
@@ -17,7 +18,7 @@ function SpendChange({ current, previous, previousLabel }) {
   );
 }
 
-export default function StatTiles({ totals, previous, previousLabel, range, uncategorisedCount }) {
+export default function StatTiles({ totals, previous, previousLabel, range, month, uncategorisedCount }) {
   const net = totals.net;
   return (
     <div className="stat-tiles">
@@ -35,11 +36,19 @@ export default function StatTiles({ totals, previous, previousLabel, range, unca
         <span className="stat-tile__meta">{formatGBP(previous.income)} in {previousLabel}</span>
       </Link>
 
+      <Link className="stat-tile" to={`/budget?month=${month}`}>
+        <span className="stat-tile__label">Saved</span>
+        <span className="stat-tile__value">{formatGBP(totals.saved)}</span>
+        <span className="stat-tile__meta">
+          {totals.saved < 0 ? 'More taken out than put in' : `${formatGBP(previous.saved)} in ${previousLabel}`}
+        </span>
+      </Link>
+
       <Link className="stat-tile" to={transactionsUrl(range)}>
         <span className="stat-tile__label">Net</span>
         <span className="stat-tile__value">{formatGBP(net, { signed: true })}</span>
         <span className="stat-tile__meta">
-          {net > 0 ? 'More came in than went out' : net < 0 ? 'More went out than came in' : 'Broke even'}
+          {net > 0 ? 'Left after spending' : net < 0 ? 'Spent more than came in' : 'Broke even'}
         </span>
       </Link>
 

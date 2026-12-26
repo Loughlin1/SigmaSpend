@@ -1,12 +1,13 @@
 // src/components/ExpenseChart.jsx
 import { useState, useMemo } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LabelList, Cell, ReferenceLine } from 'recharts';
+import { splitSavings } from '../../../utils/spending';
 import '../../../styles/charts.css';
 
 const BAR_COLOUR = { income: '#38a169', expenses: '#2b6cb0' };
 
 function getValue(item, transactionType) {
-  const isNet = transactionType === 'net';
+  const isNet = transactionType === 'net' || transactionType === 'saved';
   const isIncome = transactionType === 'income';
   const raw = isNet
     ? (item.net ?? (item.total_income - item.total_expenses))
@@ -34,14 +35,18 @@ function categoryFilterFor(item) {
   return item.categoryName;
 }
 
-export default function ExpenseChart({ expenses = [], loading, dateGroupBy = 'month', accountId = '', onDrillDown }) {
+export default function ExpenseChart({ expenses: summary = [], loading, dateGroupBy = 'month', accountId = '', onDrillDown }) {
   const [groupBy, setGroupBy] = useState('parent-category');
   const [transactionType, setTransactionType] = useState('net');
   const [sortBy, setSortBy] = useState('amount');
   const [viewMode, setViewMode] = useState('per-category'); // 'combined' | 'per-category'
 
   const targetType = groupBy === 'total' ? 'total' : groupBy === 'subcategory' ? 'subcategory' : 'category';
-  const isNetView = transactionType === 'net';
+  const isNetView = transactionType === 'net' || transactionType === 'saved'; // can be negative
+
+  // Money moved into savings isn't spending or income: it has its own metric.
+  const { spending, saving } = useMemo(() => splitSavings(Array.isArray(summary) ? summary : []), [summary]);
+  const expenses = transactionType === 'saved' ? saving : spending;
 
   // --- COMBINED VIEW data ---
   const chartData = useMemo(() => {
@@ -136,6 +141,7 @@ export default function ExpenseChart({ expenses = [], loading, dateGroupBy = 'mo
             <select id="transactionType" value={transactionType} onChange={(e) => setTransactionType(e.target.value)} className="chartSelect">
               <option value="expenses">Expenses Only</option>
               <option value="income">Income Only</option>
+              <option value="saved">Saved</option>
               <option value="net">Net (Income − Expenses)</option>
             </select>
           </div>

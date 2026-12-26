@@ -129,7 +129,7 @@ describe('useBudget', () => {
       await result.current.fetchActuals();
     });
 
-    expect(result.current.actuals['Food']).toEqual({ out: 200, in: 0 });
+    expect(result.current.actuals['Food']).toEqual({ out: 200, in: 0, saved: 0 });
   });
 
   it('keeps money out and money in per category, for the page to net', async () => {
@@ -137,16 +137,16 @@ describe('useBudget', () => {
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([
         { type: 'category', category_name: 'Income', total_income: 4715, total_expenses: 0, net: 4715 },
-        { type: 'subcategory', category_name: 'Emergency Fund', total_income: 500, total_expenses: 500, net: 0 },
+        { type: 'subcategory', category_name: 'Emergency Fund', total_income: 500, total_expenses: 500, net: 0, total_saved: 500 },
         { type: 'category', category_name: 'Groceries', total_income: 10, total_expenses: 174, net: -164 },
       ]);
     const { result } = renderHook(() => useBudget());
     await waitFor(() => expect(result.current.loading).toBe(false));
     await act(async () => { await result.current.fetchActuals(); });
 
-    expect(result.current.actuals.Income).toEqual({ out: 0, in: 4715 });
-    expect(result.current.subActuals['Emergency Fund']).toEqual({ out: 500, in: 500 });
-    expect(result.current.actuals.Groceries).toEqual({ out: 174, in: 10 });
+    expect(result.current.actuals.Income).toEqual({ out: 0, in: 4715, saved: 0 });
+    expect(result.current.subActuals['Emergency Fund']).toEqual({ out: 500, in: 500, saved: 500 });
+    expect(result.current.actuals.Groceries).toEqual({ out: 174, in: 10, saved: 0 });
   });
 
   it('keeps money out and in per month for the year and range views', async () => {
@@ -157,7 +157,7 @@ describe('useBudget', () => {
     const { result } = renderHook(() => useBudget());
     let maps;
     await act(async () => { maps = await result.current.fetchYearActuals(2026); });
-    expect(maps.catMap.Income['2026-09']).toEqual({ out: 0, in: 4715 });
-    expect(maps.subMap.Coffee['2026-09']).toEqual({ out: 44, in: 0 });
+    expect(maps.catMap.Income['2026-09']).toEqual({ out: 0, in: 4715, saved: 0 });
+    expect(maps.subMap.Coffee['2026-09']).toEqual({ out: 44, in: 0, saved: 0 });
   });
 });

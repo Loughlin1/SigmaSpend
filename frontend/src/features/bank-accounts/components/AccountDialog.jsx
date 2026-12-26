@@ -14,6 +14,7 @@ const fromAccount = (a) => {
     bank_name: a?.bank_name ?? '',
     amount_style: a?.amount_style ?? 'single_column',
     invert_amounts: !!a?.invert_amounts,
+    is_savings: !!a?.is_savings,
     date_column: m.date_column ?? 'Date',
     description_column: m.description_column ?? 'Description',
     amount_column: m.amount_column ?? 'Amount',
@@ -92,6 +93,7 @@ export default function AccountDialog({ account, onSaved, onClose }) {
       bank_name: form.bank_name,
       amount_style: form.amount_style,
       invert_amounts: form.invert_amounts,
+      is_savings: form.is_savings,
       mappings,
     };
 
@@ -172,6 +174,16 @@ export default function AccountDialog({ account, onSaved, onClose }) {
           It’s a credit card
           <span className="import-dialog__hint" style={{ display: 'block' }}>
             Flips the signs, for statements where purchases are positive and repayments are negative.
+          </span>
+        </span>
+      </label>
+
+      <label className="import-dialog__check">
+        <input type="checkbox" checked={form.is_savings} onChange={e => set('is_savings', e.target.checked)} />
+        <span>
+          It’s a savings account
+          <span className="import-dialog__hint" style={{ display: 'block' }}>
+            Money leaving it, filed in a savings category, counts as taken out of your savings.
           </span>
         </span>
       </label>

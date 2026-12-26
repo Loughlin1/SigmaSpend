@@ -64,7 +64,7 @@ export default function BudgetPeriodTable({ categories, budgets = {}, months, cu
     const cls = `num${over ? ' is-over' : ''}${future ? ' is-future' : ''}${mk === currentKey ? ' is-current' : ''}`;
     return (
       <td key={mk} className={cls} title={over ? `${formatGBP(value - limit)} over the ${formatGBP(limit)} budget` : undefined}>
-        {value > 0 && onDrillDown ? (
+        {value !== 0 && onDrillDown ? (
           <button type="button" className="link-button budget-amount" onClick={() => open(line, monthBounds(mk))}>
             {formatGBP(value)}
           </button>

@@ -78,6 +78,7 @@ export default function BankAccountList({ accounts = [], loading, error, onAccou
                     <div className="settings-chips">
                       <span>{LAYOUTS.find(l => l.key === account.amount_style)?.label ?? account.amount_style}</span>
                       {account.invert_amounts && <span className="settings-chip settings-chip--flag">Credit card</span>}
+                      {account.is_savings && <span className="settings-chip settings-chip--flag">Savings</span>}
                       {account.mappings?.pdf_regex && <span className="settings-chip">PDF pattern</span>}
                     </div>
                   </td>

@@ -300,7 +300,7 @@ export default function TransactionPanel({
               <button type="button" className="button" onClick={() => onEdit()}>Edit</button>
             </div>
 
-            <PurchaseSearchLinks key={expense.id} expense={expense} />
+            <PurchaseSearchLinks expense={expense} />
 
             <SimilarTransactions expense={expense} onOpen={onOpenTransaction} onSeeAll={onSeeAll} />
 

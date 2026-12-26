@@ -85,10 +85,6 @@ export const getGmailAmountSearchUrl = (dateStr, amount) => {
 export const getWebSearchUrl = (description) =>
   `https://www.google.com/search?q=${encodeURIComponent((description || '').trim())}`;
 
-// iCloud Mail and WhatsApp have no link that fills in a search, so these only open the app.
-export const ICLOUD_MAIL_URL = 'https://www.icloud.com/mail/';
-export const WHATSAPP_WEB_URL = 'https://web.whatsapp.com/';
-
 /**
  * Formats a date string into a structured UK format including the weekday.
  * @param {string} dateStr - E.g., "2026/06/23" or "23/06/2026"

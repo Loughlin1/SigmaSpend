@@ -4,6 +4,7 @@
 // button. Same look as Import and the trip dialog. Escape or a click outside closes it,
 // except while saving. Focus moves into the dialog on open and back where it was on close.
 import { useEffect, useId, useRef } from 'react';
+import { isBackdropPress } from './backdrop';
 import '../../styles/importDialog.css';
 
 export default function FormDialog({
@@ -42,7 +43,7 @@ export default function FormDialog({
   };
 
   return (
-    <div className="import-dialog__backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget && !saving) onClose(); }}>
+    <div className="import-dialog__backdrop" onMouseDown={(e) => { if (isBackdropPress(e) && !saving) onClose(); }}>
       <div ref={dialogRef} className={`import-dialog ${className}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <div className="import-dialog__header">
           <h2 id={titleId} className="import-dialog__title">{title}</h2>

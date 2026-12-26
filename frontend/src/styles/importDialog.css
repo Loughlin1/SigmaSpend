@@ -7,7 +7,10 @@
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 10vh 1rem 1rem;
+  padding: min(10vh, 6rem) 1rem 1rem;
+  /* A dialog taller than the window scrolls here, so its pickers' menus aren't clipped. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: rgba(26, 32, 44, 0.45);
   animation: import-fade 0.15s ease-out;
 }

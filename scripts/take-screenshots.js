@@ -61,6 +61,39 @@ const SHOTS = [
     act: (page) => page.getByLabel("Price").fill("249.99"),
   },
   { name: "09-pay", path: "/pay" },
+  { name: "10-investments", path: "/investments" },
+  {
+    // Scrolls to Balances over time and switches the chart to "by account"; nothing is saved.
+    name: "11-investment-history",
+    path: "/investments",
+    act: async (page) => {
+      await page.getByRole("group", { name: "Show by" }).getByRole("button", { name: "Account" }).click();
+      await page.getByRole("heading", { name: "Balances over time" }).evaluate((el) => {
+        el.scrollIntoView({ block: "start" });
+        window.scrollBy(0, -76);
+      });
+    },
+  },
+  {
+    // Scrolls to Deposits & withdrawals; nothing is saved.
+    name: "12-investment-deposits",
+    path: "/investments",
+    act: async (page) => {
+      await page.getByRole("heading", { name: "Deposits & Withdrawals" }).evaluate((el) => {
+        el.scrollIntoView({ block: "start" });
+        window.scrollBy(0, -76);
+      });
+    },
+  },
+  {
+    // Opens an account's Edit dialog to show the words that link its transactions; nothing is saved.
+    name: "13-investment-account-links",
+    path: "/investments",
+    act: async (page) => {
+      await page.getByRole("button", { name: "Edit Stocks & Shares ISA" }).first().click();
+      await page.getByText(/^Links \d+ transactions?/).waitFor();
+    },
+  },
 ];
 
 async function launch() {

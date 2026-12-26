@@ -9,7 +9,8 @@ from app.models.income_settings import IncomeSettings as IncomeModel
 logger = logging.getLogger("sigmaspend")
 
 # Fields that may be cleared (sent as null). The rest keep a value.
-NULLABLE_FIELDS = {"birth_date", "pay_category_ids"}
+NULLABLE_FIELDS = {"birth_date", "pay_category_ids", "investment_category_ids", "savings_category_ids"}
+CATEGORY_LIST_FIELDS = ("pay_category_ids", "investment_category_ids", "savings_category_ids")
 
 
 class IncomeService:
@@ -17,7 +18,7 @@ class IncomeService:
     def get_or_create(db: Session) -> IncomeModel:
         row = db.query(IncomeModel).first()
         if not row:
-            row = IncomeModel(annual_return_pct=7, retirement_age=67)
+            row = IncomeModel(annual_return_pct=7, retirement_age=67, savings_interest_pct=0)
             db.add(row)
             db.commit()
             db.refresh(row)
@@ -30,14 +31,16 @@ class IncomeService:
         if birth_date is not None and birth_date > date.today():
             raise BadRequestError("Date of birth can't be in the future.")
 
-        if "pay_category_ids" in changes and changes["pay_category_ids"] is not None:
-            ids = list(dict.fromkeys(changes["pay_category_ids"]))  # drop repeats, keep order
+        for field in CATEGORY_LIST_FIELDS:
+            if field not in changes or changes[field] is None:
+                continue
+            ids = list(dict.fromkeys(changes[field]))  # drop repeats, keep order
             if ids:
                 found = {c.id for c in db.query(CategoryModel.id).filter(CategoryModel.id.in_(ids))}
                 missing = [i for i in ids if i not in found]
                 if missing:
                     raise BadRequestError(f"Unknown category id(s): {', '.join(map(str, missing))}.")
-            changes = {**changes, "pay_category_ids": ids}
+            changes = {**changes, field: ids}
 
         row = IncomeService.get_or_create(db)
         for field, value in changes.items():

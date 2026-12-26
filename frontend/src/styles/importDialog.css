@@ -91,6 +91,12 @@
   box-shadow: 0 0 0 1px #3182ce;
 }
 
+.import-dialog__control:disabled {
+  background: #edf2f7;
+  color: #4a5568;
+  cursor: not-allowed;
+}
+
 .import-dialog__control--invalid {
   border-color: #e53e3e;
 }

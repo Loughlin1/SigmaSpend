@@ -62,11 +62,11 @@ export default function PayChangeDialog({ period, initial, defaultMonth, existin
       </p>
       <div className="import-dialog__field">
         <label htmlFor={ids.month} className="import-dialog__label">Starts in</label>
-        <input id={ids.month} type="month" value={form.month} onChange={set('month')} disabled={editing} />
+        <input id={ids.month} className="import-dialog__control" type="month" value={form.month} onChange={set('month')} disabled={editing} />
       </div>
       <div className="import-dialog__field">
         <label htmlFor={ids.net} className="import-dialog__label">Take-home pay a month (£)</label>
-        <input id={ids.net} type="text" inputMode="decimal" autoComplete="off" value={form.net} onChange={set('net')} placeholder="e.g. 3000" aria-describedby={`${ids.net}-hint`} />
+        <input id={ids.net} className="import-dialog__control" type="text" inputMode="decimal" autoComplete="off" value={form.net} onChange={set('net')} placeholder="e.g. 3000" aria-describedby={`${ids.net}-hint`} />
         <p id={`${ids.net}-hint`} className="pay-dialog__hint">
           After tax. With more than one job, add them together. Leave out interest, rent and other
           income that doesn’t depend on your hours, so hourly pay on Purchase check stays right.
@@ -74,11 +74,11 @@ export default function PayChangeDialog({ period, initial, defaultMonth, existin
       </div>
       <div className="import-dialog__field">
         <label htmlFor={ids.gross} className="import-dialog__label">Pay before tax a month (£, optional)</label>
-        <input id={ids.gross} type="text" inputMode="decimal" autoComplete="off" value={form.gross} onChange={set('gross')} placeholder="e.g. 4200" />
+        <input id={ids.gross} className="import-dialog__control" type="text" inputMode="decimal" autoComplete="off" value={form.gross} onChange={set('gross')} placeholder="e.g. 4200" />
       </div>
       <div className="import-dialog__field">
         <label htmlFor={ids.hours} className="import-dialog__label">Hours worked a month (optional)</label>
-        <input id={ids.hours} type="text" inputMode="decimal" autoComplete="off" value={form.hours} onChange={set('hours')} placeholder="e.g. 162" />
+        <input id={ids.hours} className="import-dialog__control" type="text" inputMode="decimal" autoComplete="off" value={form.hours} onChange={set('hours')} placeholder="e.g. 162" />
       </div>
     </FormDialog>
   );

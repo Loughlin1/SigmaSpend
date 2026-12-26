@@ -71,6 +71,32 @@ export const payApi = {
   remove: (month) => apiClient.delete(`/pay-periods/${month}`),
 };
 
+// Investments page: investment and savings accounts (apart from bank accounts), their
+// balances by date (YYYY-MM-DD), and the page summary (totals over time, monthly contributions).
+export const investmentsApi = {
+  summary: (params) => apiClient.get('/investments/summary', { params }).then(res => res.data),
+  // Transactions in the investing and saving categories; params: { start_date, end_date } (optional).
+  transactions: (params) => apiClient.get('/investments/transactions', { params }).then(res => res.data),
+  // What words would link to an account: { count, examples, taken, taken_by }. accountId is
+  // the account being edited (its own words are left out of the others).
+  matchPreview: (terms, accountId) => {
+    const params = new URLSearchParams();
+    terms.forEach(t => params.append('terms', t));
+    if (accountId) params.append('account_id', accountId);
+    return apiClient.get(`/investments/match-preview?${params}`).then(res => res.data);
+  },
+  createAccount: (data) => apiClient.post('/investments/accounts/', data).then(res => res.data),
+  updateAccount: (id, changes) => apiClient.put(`/investments/accounts/${id}`, changes).then(res => res.data),
+  removeAccount: (id) => apiClient.delete(`/investments/accounts/${id}`),
+  // Groups: named sets of accounts totalled together; data is { name, account_ids }.
+  createGroup: (data) => apiClient.post('/investments/groups/', data).then(res => res.data),
+  updateGroup: (id, changes) => apiClient.put(`/investments/groups/${id}`, changes).then(res => res.data),
+  removeGroup: (id) => apiClient.delete(`/investments/groups/${id}`),
+  // balances: [{ account_id, balance }]; a null balance removes that account's balance on the day.
+  saveBalances: (day, balances) => apiClient.put(`/investments/balances/${day}`, { balances }).then(res => res.data),
+  removeBalances: (day) => apiClient.delete(`/investments/balances/${day}`),
+};
+
 export const banksApi = {
   getAll: () => apiClient.get('/banks/').then(res => res.data),
 };

@@ -19,7 +19,7 @@ export function budgetLines(categories = []) {
     const subs = cat.subcategories ?? [];
     if (subs.length) {
       subs.forEach(sub => lines.push({
-        id: sub.id, key: `sub-${sub.id}`, name: sub.name, parentName: cat.name, icon,
+        id: sub.id, key: `sub-${sub.id}`, name: sub.name, parentName: cat.name, icon: sub.icon || icon,
         bucket: sub.bucket || '', categoryFilter: sub.name, kind: 'sub',
       }));
       lines.push({

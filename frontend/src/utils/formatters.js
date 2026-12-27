@@ -18,6 +18,7 @@ export const getAccountAbbreviation = (accountName) => {
 
 /**
  * Recursively resolves an icon and display name for a given category ID.
+ * A subcategory without its own icon uses its parent's.
  * @param {number|string} categoryId 
  * @param {Array} categories - Full structured list of category objects
  * @returns {Object} { icon, name }
@@ -32,7 +33,7 @@ export const getCategoryDisplay = (categoryId, categories = []) => {
     // Deep search subcategories if present
     const subMatch = cat.subcategories?.find(s => s.id === categoryId);
     if (subMatch) {
-      return { icon: cat.icon || '📁', name: subMatch.name };
+      return { icon: subMatch.icon || cat.icon || '📁', name: subMatch.name };
     }
   }
   

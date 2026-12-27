@@ -11,7 +11,7 @@ export default function AppDataProvider({ children }) {
     accounts, accountNameMap, loading: accountsLoading, error: accountsError, fetchAccounts,
   } = useAccounts();
   const {
-    categories, loading: categoriesLoading, error: categoriesError, fetchCategories, createCategory,
+    categories, loading: categoriesLoading, error: categoriesError, fetchCategories, createCategory, updateCategory, deleteCategory,
   } = useCategories();
   const {
     holidays, loading: holidaysLoading, error: holidaysError,
@@ -25,11 +25,11 @@ export default function AppDataProvider({ children }) {
 
   const value = useMemo(() => ({
     accounts, accountNameMap, accountsLoading, accountsError, fetchAccounts,
-    categories, categoriesLoading, categoriesError, fetchCategories, createCategory,
+    categories, categoriesLoading, categoriesError, fetchCategories, createCategory, updateCategory, deleteCategory,
     holidays, holidaysLoading, holidaysError, fetchHolidays, createHoliday, updateHoliday, deleteHoliday,
   }), [
     accounts, accountNameMap, accountsLoading, accountsError, fetchAccounts,
-    categories, categoriesLoading, categoriesError, fetchCategories, createCategory,
+    categories, categoriesLoading, categoriesError, fetchCategories, createCategory, updateCategory, deleteCategory,
     holidays, holidaysLoading, holidaysError, fetchHolidays, createHoliday, updateHoliday, deleteHoliday,
   ]);
 

@@ -7,6 +7,8 @@ vi.mock('../../../api/client', () => ({
   categoryApi: {
     getAll: vi.fn(),
     create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
   },
 }));
 
@@ -72,5 +74,29 @@ describe('useCategories', () => {
     await expect(
       act(async () => { await result.current.createCategory('Bad'); })
     ).rejects.toThrow('Conflict');
+  });
+
+  it('updateCategory saves, refetches and returns the saved category', async () => {
+    categoryApi.update.mockResolvedValueOnce({ id: 1, name: 'Eating Out' });
+    categoryApi.getAll.mockResolvedValueOnce(MOCK_CATEGORIES);
+    const { result } = renderHook(() => useCategories());
+
+    let saved;
+    await act(async () => { saved = await result.current.updateCategory(1, { name: 'eating out' }); });
+
+    expect(saved.name).toBe('Eating Out');
+    expect(categoryApi.update).toHaveBeenCalledWith(1, { name: 'eating out' });
+    expect(categoryApi.getAll).toHaveBeenCalledOnce();
+  });
+
+  it('deleteCategory passes where to move transactions, then refetches', async () => {
+    categoryApi.delete.mockResolvedValueOnce();
+    categoryApi.getAll.mockResolvedValueOnce([]);
+    const { result } = renderHook(() => useCategories());
+
+    await act(async () => { await result.current.deleteCategory(11, 1); });
+
+    expect(categoryApi.delete).toHaveBeenCalledWith(11, 1);
+    expect(categoryApi.getAll).toHaveBeenCalledOnce();
   });
 });

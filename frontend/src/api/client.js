@@ -55,6 +55,15 @@ export const accountsApi = {
 export const categoryApi = {
   getAll: () => apiClient.get('/categories/').then(res => res.data),
   create: (data) => apiClient.post('/categories/', data).then(res => res.data),
+  // data: { name, icon, parent_id }, all saved as sent.
+  update: (id, data) => apiClient.put(`/categories/${id}`, data).then(res => res.data),
+  // What deleting it would affect: { transactions, rules, budgets, subcategories, counted_as }.
+  usage: (id) => apiClient.get(`/categories/${id}/usage`).then(res => res.data),
+  // Every transaction filed in it or its subcategories, newest first.
+  transactions: (id) => apiClient.get(`/categories/${id}/transactions`).then(res => res.data),
+  // moveTo: the category to move its transactions and rules to; null leaves them uncategorised.
+  delete: (id, moveTo = null) =>
+    apiClient.delete(`/categories/${id}`, { params: moveTo == null ? {} : { move_to: moveTo } }).then(res => res.data),
   updateBucket: (categoryId, bucket) =>
     apiClient.patch(`/categories/${categoryId}/bucket`, { bucket }).then(res => res.data),
 };

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import SettingsPanel, { SettingsEmpty } from '../../../../components/SettingsPanel';
 import ConfirmationModal from '../../../../components/ui/ConfirmationModal';
 import Toast from '../../../../components/ui/Toast';
+import { getCategoryDisplay } from '../../../../utils/formatters';
 import RuleDialog from './RuleDialog';
 import '../../../../styles/lists.css';
 import '../../../../styles/filters.css';
@@ -122,7 +123,7 @@ export default function RuleManager({
                       <td style={{ textTransform: 'capitalize' }}>{rule.match_field || 'description'}</td>
                       <td>
                         <span className="ledger-cat">
-                          {rule.category?.icon && <span aria-hidden="true">{rule.category.icon} </span>}
+                          <span aria-hidden="true">{getCategoryDisplay(rule.category_id, categories).icon} </span>
                           {rule.category?.name || `Category #${rule.category_id}`}
                         </span>
                       </td>

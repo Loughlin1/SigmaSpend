@@ -61,6 +61,15 @@ const SHOTS = [
   },
   { name: "07-settings-rules", path: "/settings/rules" },
   {
+    // Opens the delete dialog to show what it would affect; nothing is deleted.
+    name: "20-delete-category",
+    path: "/settings/categories",
+    act: async (page) => {
+      await page.getByRole("button", { name: "Delete Groceries" }).click();
+      await page.getByRole("list", { name: /transactions filed here/ }).waitFor();
+    },
+  },
+  {
     // Typing a price only fills the calculator; nothing is saved.
     name: "08-purchase-check",
     path: "/purchase-check",

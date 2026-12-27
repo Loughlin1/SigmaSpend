@@ -72,6 +72,27 @@ export const payApi = {
   remove: (month) => apiClient.delete(`/pay-periods/${month}`),
 };
 
+// Payslips: `read` gives the figures found in a PDF to check (nothing is saved until `create`);
+// each saved one comes back checked and matched to its bank transaction.
+export const payslipApi = {
+  list: () => apiClient.get('/payslips/').then(res => res.data),
+  read: (file, password) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (password) formData.append('password', password);
+    return apiClient.post('/payslips/read', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }).then(res => res.data);
+  },
+  create: (data) => apiClient.post('/payslips/', data).then(res => res.data),
+  update: (id, data) => apiClient.put(`/payslips/${id}`, data).then(res => res.data),
+  remove: (id) => apiClient.delete(`/payslips/${id}`),
+  // Money in around the pay date, to pick the payment from; a null id matches automatically.
+  transactions: (id) => apiClient.get(`/payslips/${id}/transactions`).then(res => res.data),
+  chooseTransaction: (id, transactionId) =>
+    apiClient.put(`/payslips/${id}/transaction`, { transaction_id: transactionId }).then(res => res.data),
+};
+
 // Investments page: investment and savings accounts (apart from bank accounts), their
 // balances by date (YYYY-MM-DD), and the page summary (totals over time, monthly contributions).
 export const investmentsApi = {
@@ -86,6 +107,7 @@ export const investmentsApi = {
     if (accountId) params.append('account_id', accountId);
     return apiClient.get(`/investments/match-preview?${params}`).then(res => res.data);
   },
+  accounts: () => apiClient.get('/investments/accounts').then(res => res.data),
   createAccount: (data) => apiClient.post('/investments/accounts/', data).then(res => res.data),
   updateAccount: (id, changes) => apiClient.put(`/investments/accounts/${id}`, changes).then(res => res.data),
   removeAccount: (id) => apiClient.delete(`/investments/accounts/${id}`),

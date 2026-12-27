@@ -136,11 +136,13 @@ export default function InvestmentsOverview({ today, categories = [], onOpenTran
             <HowItWorks summary="What your accounts were worth on each date you updated them.">
               <p>
                 Show the totals by type, by account or by group. Each change is split into the money you put in (out of
-                your bank accounts to your investing and saving categories since the date before) and growth: the rest
+                your bank accounts to your investing and saving categories since the date before, plus pension from your
+                payslips) and growth: the rest
                 of the change, from returns and interest, less any withdrawals.
               </p>
               <p>
                 An account you didn’t update on a date counts at its balance from before (shown in grey by account).
+                Pension from your payslips counts on the next date you update that pension.
                 By account and by group, the money put in comes from the transactions linked to each account by its words.
               </p>
             </HowItWorks>

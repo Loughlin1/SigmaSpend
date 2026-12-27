@@ -136,7 +136,9 @@ class AccountBalanceResponse(BaseModel):
 # ── Deposits & withdrawals ────────────────────────────────────────────────
 class InvestmentTransaction(BaseModel):
     """A transaction in an investing or saving category. Money out of a bank account is
-    a deposit; money in to one is a withdrawal."""
+    a deposit; money in to one is a withdrawal. Or a payslip's pension contribution, when
+    `source` is "payslip" and `id` is the payslip's."""
+    source: Literal["bank", "payslip"] = "bank"
     id: int
     # Set when this is one part of a split transaction: the part's id.
     part: Optional[int] = None

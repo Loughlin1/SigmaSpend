@@ -38,6 +38,10 @@ def _truncate(raw: bytes) -> object:
         return raw.decode("utf-8", errors="replace")
 
 
+# Payslips (the PDF and every figure on it) are never written to the log, not even in part.
+_PRIVATE_PATHS = (f"{settings.API_V1_STR}/payslips",)
+
+
 MAX_REQUEST_BYTES = 50 * 1024 * 1024  # 50 MB overall request cap
 
 
@@ -70,10 +74,11 @@ def register_middleware(app: FastAPI) -> None:
         if path.startswith(f"{settings.API_V1_STR}/logs"):
             return await call_next(request)
 
+        private = path.startswith(_PRIVATE_PATHS)
         request_payload = None
         if method in ("POST", "PUT", "PATCH"):
             body_bytes = await request.body()
-            if body_bytes:
+            if body_bytes and not private:
                 request_payload = _truncate(body_bytes)
 
             async def _replay_receive():
@@ -105,7 +110,7 @@ def register_middleware(app: FastAPI) -> None:
             is_mutation = method in ("POST", "PUT", "PATCH", "DELETE")
             is_error = status_code >= 400
             content_type = response.headers.get("content-type", "")
-            if (is_mutation or is_error) and "application/json" in content_type and response_body:
+            if not private and (is_mutation or is_error) and "application/json" in content_type and response_body:
                 response_payload = _truncate(response_body)
 
             log_msg = f"📤 Response: {method} {path} -> Status: {status_code} | Latency: {process_time:.2f}ms"
@@ -122,7 +127,7 @@ def register_middleware(app: FastAPI) -> None:
         except Exception as e:
             process_time = (time.time() - start_time) * 1000
             logger.error(
-                f"💥 Pipeline Crash: {method} {path} failed after {process_time:.2f}ms | Error: {str(e)}",
+                f"💥 Pipeline Crash: {method} {path} failed after {process_time:.2f}ms | Error: {type(e).__name__ if private else e}",
                 extra={"payload": _scrub(request_payload), **http_extra},
             )
             raise e

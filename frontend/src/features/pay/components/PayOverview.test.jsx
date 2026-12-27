@@ -7,6 +7,8 @@ vi.mock('../../../api/client', () => ({
   incomeApi: { get: vi.fn(), updateSettings: vi.fn() },
   payApi: { list: vi.fn(), setFrom: vi.fn(), remove: vi.fn() },
   expenseApi: { getSummary: vi.fn() },
+  payslipApi: { list: vi.fn().mockResolvedValue({ payslips: [], tax_years: [], total: null }) },
+  investmentsApi: { accounts: vi.fn() },
 }));
 vi.mock('../../../components/ui/CategoryPicker/CategoryPicker', () => ({
   default: ({ value, onChange, ariaLabel }) => (

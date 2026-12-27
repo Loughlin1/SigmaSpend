@@ -1,4 +1,4 @@
-// The Pay page's content: today's pay, pay received and the pay history.
+// The Pay page's content: today's pay, pay received, payslips and the pay history.
 import { useState } from 'react';
 import ConfirmationModal from '../../../components/ui/ConfirmationModal';
 import usePaySettings from '../hooks/usePaySettings';
@@ -6,6 +6,7 @@ import PayTiles from './PayTiles';
 import PayHistoryTable from './PayHistoryTable';
 import PayChangeDialog from './PayChangeDialog';
 import PayReceived from './PayReceived';
+import Payslips from './Payslips';
 import { historyWithChanges } from '../payUtils';
 import { monthLabel } from '../../dashboard/utils/dashboard';
 import '../../../styles/dashboard.css';
@@ -37,6 +38,8 @@ export default function PayOverview({ today, categories = [], onOpenTransactions
         onCategoryIdsChange={ids => saveSettings({ pay_category_ids: ids })}
         onOpenTransactions={onOpenTransactions}
       />
+
+      <Payslips />
 
       <section className="dash-card" aria-labelledby="pay-history-title">
         <header className="dash-card__header">

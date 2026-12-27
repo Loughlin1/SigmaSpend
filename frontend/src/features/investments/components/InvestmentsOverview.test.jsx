@@ -349,6 +349,21 @@ describe('InvestmentsOverview', () => {
     await waitFor(() => expect(investmentsApi.removeGroup).toHaveBeenCalledWith(7));
   });
 
+  it('lists pension taken from pay with the deposits, linked to the pension', async () => {
+    investmentsApi.transactions.mockResolvedValue({ transactions: [...TRANSACTIONS, {
+      source: 'payslip', id: 11, date: '2026-08-28', description: 'Pension from pay - Made Up Ltd',
+      notes: '£180.00 from you, £108.00 from your employer', amount: 288, is_income: false, account_name: null,
+      category_name: null, kind: 'investing', linked_account_id: 2, linked_account_name: 'Pension',
+    }] });
+    render(<InvestmentsOverview today={today} />);
+    const table = await screen.findByRole('table', { name: 'Deposits and withdrawals' });
+    const row = (await within(table).findByText(/Pension from pay/)).closest('tr');
+    expect(row).toHaveTextContent('From your pay');
+    expect(row).toHaveTextContent('£288.00');
+    expect(within(row).queryByRole('button')).not.toBeInTheDocument(); // already linked
+    expect(within(screen.getByLabelText('Linked to')).getByRole('option', { name: 'Pension' })).toBeInTheDocument();
+  });
+
   it('lists deposits and withdrawals in the investing and saving categories, with totals', async () => {
     render(<InvestmentsOverview today={today} categories={categories} />);
     const card = await screen.findByRole('region', { name: 'Deposits & Withdrawals' });

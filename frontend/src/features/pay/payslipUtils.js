@@ -5,6 +5,7 @@ import { formatGBP } from '../dashboard/utils/dashboard';
 /** The money figures on a payslip, in the order they're shown. `signed` ones can be a refund. */
 export const MONEY_FIELDS = [
   { key: 'gross_pay', label: 'Gross pay', required: true },
+  { key: 'taxable_pay', label: 'Taxable pay' },
   { key: 'income_tax', label: 'Income tax', signed: true },
   { key: 'national_insurance', label: 'National Insurance', signed: true },
   { key: 'pension_employee', label: 'Your pension' },
@@ -15,6 +16,7 @@ export const MONEY_FIELDS = [
 /** What each term in the Payslips section means, shown as tooltips. */
 export const MEANINGS = {
   gross_pay: 'Your pay before anything is taken off. Some payslips show it with a salary sacrifice pension already taken off.',
+  taxable_pay: 'The part of your pay that income tax is worked out on: usually gross pay less your pension contribution.',
   income_tax: 'Tax on your earnings. Your employer takes it from your pay and sends it to HMRC. Often printed as “PAYE tax”.',
   national_insurance: 'Your National Insurance contributions (NIC). They count towards your State Pension and some benefits. What your employer pays isn’t included.',
   pension: 'Everything paid into your workplace pension: your part and your employer’s together.',
@@ -39,7 +41,7 @@ export function parseMoney(text) {
 const toText = (v) => (v === null || v === undefined ? '' : typeof v === 'number' ? v.toFixed(2) : String(v));
 // A value the reader found for an unclear figure, as it would be typed in the form.
 const toOptions = (options) => (options ?? []).map(o => ({ text: toText(o.value), label: o.label, toDate: o.to_date }));
-const FIELD_KEYS = ['employer', 'pay_date', 'period', ...MONEY_FIELDS.map(f => f.key)];
+const FIELD_KEYS = ['employer', 'pay_date', 'period', ...MONEY_FIELDS.map(f => f.key), 'tax_code', 'ni_code'];
 
 let nextKey = 0;
 export const newDeduction = (d = {}) => ({
@@ -98,7 +100,7 @@ export const readingOptions = (reading) =>
  *  the amounts found, keeping any the user typed; a field is left out when more than one would do. */
 export function fittingChoices(form, options) {
   const open = [
-    ...MONEY_FIELDS.filter(f => options[f.key]).map(f => ({ key: f.key, now: form[f.key], options: options[f.key] })),
+    ...MONEY_FIELDS.filter(f => options[f.key] && f.key !== 'taxable_pay').map(f => ({ key: f.key, now: form[f.key], options: options[f.key] })),
     ...form.deductions.filter(d => d.options.length).map(d => ({ key: d.key, now: d.amount, options: d.options })),
   ].filter(f => f.now.trim() === '' || f.options.some(o => o.text === f.now));
   if (!open.length || open.reduce((n, f) => n * f.options.length, 1) > 1000) return {};
@@ -139,6 +141,8 @@ export function payslipPayload(form) {
     pay_date: form.pay_date,
     period: form.period.trim() || null,
     ...Object.fromEntries(MONEY_FIELDS.map(f => [f.key, parseMoney(form[f.key])])),
+    tax_code: form.tax_code.trim() || null,
+    ni_code: form.ni_code.trim() || null,
     pension_before_gross: form.pension_before_gross,
     pension_account_id: form.pension_account_id ? Number(form.pension_account_id) : null,
     deductions: form.deductions.map(d => ({ name: d.name.trim(), amount: parseMoney(d.amount) })),

@@ -18,8 +18,9 @@ from pdfminer.pdfdocument import PDFPasswordIncorrect
 from app.exceptions import BadRequestError
 
 MAX_PAGES = 5
-MONEY_FIELDS = ("gross_pay", "income_tax", "national_insurance", "pension_employee", "pension_employer", "net_pay")
-FIELDS = ("employer", "pay_date", "period", *MONEY_FIELDS)
+MONEY_FIELDS = ("gross_pay", "income_tax", "national_insurance", "pension_employee", "pension_employer", "net_pay",
+                "taxable_pay")
+FIELDS = ("employer", "pay_date", "period", *MONEY_FIELDS, "tax_code", "ni_code")
 
 LINE_TOLERANCE = 3     # points between words on the same line
 ALIGN = 10             # points a column's edge may be out by
@@ -54,6 +55,7 @@ NATIONAL_INSURANCE = _rx(r"\b(national\ insurance|nat\.?\ ?ins(urance)?|nics?|ni
 # Labels that mention tax or NI but aren't the amount taken: codes, references, the pay they're worked out on.
 NOT_TAKEN = _rx(r"\b(code|ref|reference|number|no|office|district|free|basis|relief|rate|gross|earnings|pay|taxable|"
                 r"able|savings?)\b|\b(category|cat|letter|table)\b(?!\W+[a-z]\b)")
+TAXABLE = _rx(r"^(paye\ |total\ )?taxable(\ gross)?(\ (pay|earnings|income))?$|^(gross|pay|earnings)(\ pay)?\ (for|subject\ to)\ (paye\ )?(tax|paye)$")
 GROSS = [_rx(r"^(total\ )?gross(\ (pay|earnings|salary|wages))?$"),
          _rx(r"^total\ (payments?|pay|earnings|pay\ and\ allowances)$")]
 NET = [_rx(r"^(total\ )?net(\ (pay|payment|amount|wages|salary))?(\ (paid|due))?$|^take[\ -]home(\ pay)?$"),
@@ -67,6 +69,13 @@ SACRIFICE = _rx(r"\b(sal(ary)?\.?\ (sacrifice|sac|exchange)|smart)\b")
 
 PAY_DATE = [_rx(r"^(pay(ment)?\ date|date\ paid|date\ of\ payment|paid\ on)\b\W*"), _rx(r"^date\b\W*")]
 PERIOD = [_rx(r"^pay\ period\b\W*"), _rx(r"^(tax\ (period|month)|period(\ end(ing)?)?|month)\b\W*")]
+# A code printed after (or under) its label: "Tax Code: 1257L M1", "NI Category A".
+CODES = {
+    "tax_code": (_rx(r"^(paye\ )?tax\ code\b\W*"),
+                 re.compile(r"^[SC]?(?:K?\d{1,5}[LMNT]?|BR|D[0-8]|0T|NT)(?:\s?/?\s?(?:W1/M1|W1|M1|X))?(?=\s|$)", re.I)),
+    "ni_code": (_rx(r"^(ni|nic|national\ insurance)\ (category|cat|code|letter|table)(\ (letter|code))?\b\W*"),
+                re.compile(r"^[A-Z](?=\s|$)", re.I)),
+}
 EMPLOYER = _rx(r"^(employer|company)(\ name)?\s*(:\s*|$)")
 COMPANY_NAME = _rx(r"\w\W+(ltd|limited|plc|llp|cic)\.?$")
 OTHER_LABEL = _rx(r"\b(employee|name|number|no|ref|reference|code|department|date|period|method|address|payroll)\b\W*$")
@@ -183,6 +192,8 @@ def _classify(text: str, sections: Set[str]) -> Optional[Tuple[str, int]]:
         return ("pension_employer" if employer_side else "pension_employee"), 0
     if employer_side:
         return None
+    if TAXABLE.match(label):
+        return "taxable_pay", 0
     # "P.A.Y.E." and "N.I.C." read the same as "PAYE" and "NIC".
     plain = re.sub(r"(?<=\b\w)\.", "", label)
     tax, ni = INCOME_TAX.search(plain), NATIONAL_INSURANCE.search(plain)
@@ -373,6 +384,12 @@ class _Reader:
                 day = next((d for o in options(text[m.end():]) if (d := _parse_date(o))), None)
                 if day:
                     self._add("pay_date", tier, day)
+                return
+        for name, (rx, code) in CODES.items():
+            if m := rx.match(text):
+                found = next((c for o in options(text[m.end():]) if (c := code.match(o.strip()))), None)
+                if found:
+                    self._add(name, 0, " ".join(found.group(0).upper().split()))
                 return
         for tier, rx in enumerate(PERIOD):
             if m := rx.match(text):

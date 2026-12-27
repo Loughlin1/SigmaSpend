@@ -264,7 +264,8 @@ class PayslipService:
         e, chosen = match
         off = _pounds(e.amount) - _pounds(p.net_pay) if e else None
         return {
-            **{k: getattr(p, k) for k in ("id", "employer", "pay_date", "period", *SUM_FIELDS, "pension_before_gross",
+            **{k: getattr(p, k) for k in ("id", "employer", "pay_date", "period", *SUM_FIELDS, "taxable_pay",
+                                          "tax_code", "ni_code", "pension_before_gross",
                                           "pension_account_id", "deductions", "updated_at")},
             "tax_year": tax_year(p.pay_date),
             "other_deductions": other_deductions(p),

@@ -9,8 +9,10 @@ from app.models.income_settings import IncomeSettings as IncomeModel
 logger = logging.getLogger("sigmaspend")
 
 # Fields that may be cleared (sent as null). The rest keep a value.
-NULLABLE_FIELDS = {"birth_date", "pay_category_ids", "investment_category_ids", "savings_category_ids"}
-CATEGORY_LIST_FIELDS = ("pay_category_ids", "investment_category_ids", "savings_category_ids")
+NULLABLE_FIELDS = {"birth_date", "pay_category_ids", "investment_category_ids", "savings_category_ids",
+                   "interest_category_ids"}
+CATEGORY_LIST_FIELDS = ("pay_category_ids", "investment_category_ids", "savings_category_ids",
+                        "interest_category_ids")
 
 
 class IncomeService:

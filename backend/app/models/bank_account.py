@@ -15,6 +15,8 @@ class BankAccount(Base):
     invert_amounts = Column(Boolean, default=False, nullable=False)
     # Money leaving a savings account is taken out of savings; money arriving is put in.
     is_savings = Column(Boolean, default=False, nullable=False, server_default="0")
+    # Its interest isn't taxed (a cash ISA, say).
+    interest_tax_free = Column(Boolean, default=False, nullable=False, server_default="0")
     mappings = Column(JSON, nullable=False)
 
     expenses = relationship("Expense", back_populates="account_rel", cascade="all, delete-orphan")

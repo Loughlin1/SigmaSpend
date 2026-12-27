@@ -15,11 +15,14 @@ class Payslip(Base):
     pay_date = Column(Date, nullable=False, index=True)
     period = Column(String, nullable=True)  # as printed, e.g. "September 2026" or "Month 6"
     gross_pay = Column(Numeric(12, 2), nullable=False)
+    taxable_pay = Column(Numeric(12, 2), nullable=True)  # the pay income tax is worked out on
     income_tax = Column(Numeric(12, 2), nullable=True)
     national_insurance = Column(Numeric(12, 2), nullable=True)
     pension_employee = Column(Numeric(12, 2), nullable=True)
     pension_employer = Column(Numeric(12, 2), nullable=True)
     net_pay = Column(Numeric(12, 2), nullable=False)
+    tax_code = Column(String, nullable=True)  # e.g. "1257L"
+    ni_code = Column(String, nullable=True)  # National Insurance category letter, e.g. "A"
     # Salary sacrifice where the gross pay shown is already less the pension.
     pension_before_gross = Column(Boolean, nullable=False, default=False, server_default="0")
     # The investment account the pension contributions go into, if they should count there.

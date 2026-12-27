@@ -38,8 +38,8 @@ def _truncate(raw: bytes) -> object:
         return raw.decode("utf-8", errors="replace")
 
 
-# Payslips (the PDF and every figure on it) are never written to the log, not even in part.
-_PRIVATE_PATHS = (f"{settings.API_V1_STR}/payslips",)
+# Payslips (the PDF and every figure on it) and tax figures are never written to the log, not even in part.
+_PRIVATE_PATHS = (f"{settings.API_V1_STR}/payslips", f"{settings.API_V1_STR}/tax")
 
 
 MAX_REQUEST_BYTES = 50 * 1024 * 1024  # 50 MB overall request cap

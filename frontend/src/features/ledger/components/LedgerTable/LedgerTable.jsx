@@ -8,8 +8,9 @@ import CustomModal from '../../../../components/ui/CustomModal';
 import Toast from '../../../../components/ui/Toast';
 import { downloadCsv } from '../../../../utils/csv';
 import { getCategoryDisplay } from '../../../../utils/formatters';
+import { PAGE_SIZES } from '../../hooks/useExpenseFilters';
 import { categoryLabel } from '../../utils/splits';
-import { formatMoney, parseLedgerDate, toIsoDate } from '../../utils/ledgerFormat';
+import { changePayload, formatMoney } from '../../utils/ledgerFormat';
 
 import '../../../../styles/lists.css';
 import '../../../../styles/forms.css';
@@ -225,35 +226,54 @@ export default function LedgerTable({
     showToast(`Exported ${plural(selectedExpenses.length)} to CSV.`);
   };
 
-  // Change one row's category straight from its chip, with Undo in the toast.
-  // The update endpoint only changes the fields it is sent, so the holiday and notes stay.
-  const saveCategory = async (expense, categoryId) => {
-    const date = parseLedgerDate(expense.date);
-    await onExpenseSaved({
-      id: expense.id,
-      account_id: expense.account_id,
-      date: date ? toIsoDate(date) : expense.date,
-      amount: expense.amount,
-      is_income: expense.is_income,
-      description: expense.description,
-      category_id: categoryId,
-    });
-  };
+  // Change one row's category or holiday straight from its chip, with Undo in the toast.
+  const saveFields = (expense, fields) => onExpenseSaved({ id: expense.id, ...changePayload(expense, fields) });
 
   const handleQuickCategorize = async (expense, categoryId) => {
     const previous = expense.category_id ?? null;
     const name = categoryId === null ? 'Uncategorised' : getCategoryDisplay(categoryId, categories).name;
     try {
-      await saveCategory(expense, categoryId);
+      await saveFields(expense, { category_id: categoryId });
       showToast(`Moved “${expense.description}” to ${name}.`, 'success', {
         label: 'Undo',
         onClick: () => {
-          saveCategory(expense, previous).catch(() => showToast('Couldn’t undo that change.', 'danger'));
+          saveFields(expense, { category_id: previous }).catch(() => showToast('Couldn’t undo that change.', 'danger'));
         },
       });
     } catch (err) {
       console.error('[SigmaSpend UI] Quick categorise failed:', err);
       showToast('Couldn’t change the category. Check the backend is running.', 'danger');
+    }
+  };
+
+  const handleQuickAddHoliday = async (expense, holiday) => {
+    try {
+      await saveFields(expense, { holiday_id: holiday.id });
+      showToast(`Added “${expense.description}” to ${holiday.name}.`, 'success', {
+        label: 'Undo',
+        onClick: () => {
+          saveFields(expense, { holiday_id: null }).catch(() => showToast('Couldn’t undo that change.', 'danger'));
+        },
+      });
+    } catch (err) {
+      console.error('[SigmaSpend UI] Quick add to holiday failed:', err);
+      showToast('Couldn’t add it to the holiday. Check the backend is running.', 'danger');
+    }
+  };
+
+  const handleQuickRemoveHoliday = async (expense) => {
+    const previous = expense.holiday_id;
+    try {
+      await saveFields(expense, { holiday_id: null });
+      showToast(`Removed “${expense.description}” from ${expense.holiday_name}.`, 'success', {
+        label: 'Undo',
+        onClick: () => {
+          saveFields(expense, { holiday_id: previous }).catch(() => showToast('Couldn’t undo that change.', 'danger'));
+        },
+      });
+    } catch (err) {
+      console.error('[SigmaSpend UI] Quick remove from holiday failed:', err);
+      showToast('Couldn’t remove it from the holiday. Check the backend is running.', 'danger');
     }
   };
 
@@ -309,9 +329,7 @@ export default function LedgerTable({
         <label className="ledger-pagination-strip__per-page">
           <span>Per page</span>
           <select value={limit} onChange={e => onLimitChange && onLimitChange(Number(e.target.value))}>
-            <option value={25}>25</option>
-            <option value={50}>50</option>
-            <option value={100}>100</option>
+            {PAGE_SIZES.map(n => <option key={n} value={n}>{n}</option>)}
           </select>
         </label>
         <div className="ledger-pager">
@@ -435,6 +453,8 @@ export default function LedgerTable({
                 onStartEdit={onEditRow}
                 categories={categories}
                 onQuickCategorize={onExpenseSaved ? handleQuickCategorize : undefined}
+                onQuickAddHoliday={onExpenseSaved ? handleQuickAddHoliday : undefined}
+                onQuickRemoveHoliday={onExpenseSaved ? handleQuickRemoveHoliday : undefined}
                 onDelete={setDeleteTargetId}
                 onRowClick={onRowClick}
                 holidays={holidays}

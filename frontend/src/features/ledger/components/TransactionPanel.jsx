@@ -79,6 +79,7 @@ export default function TransactionPanel({
   onCancelEdit,
   onClose,
   onSave,                   // async (payload, { rule }) => void; throws on failure
+  onAddHoliday,             // async (expense, holiday) => void; throws on failure
   startWithRule = false,
   onOpenTransaction,        // open another transaction (from "More like this")
   onOpenLinked,             // (id) => open the transaction at the other end of a payback
@@ -100,6 +101,7 @@ export default function TransactionPanel({
   const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [addingHoliday, setAddingHoliday] = useState(''); // '' | 'saving' | 'failed'
   const [rule, setRule] = useState(() => (
     startWithRule && expense
       ? { ...emptyRule(), on: true, keyword: suggestRuleKeyword(expense.description || '') }
@@ -167,6 +169,16 @@ export default function TransactionPanel({
       const detail = err?.response?.data?.detail;
       setError(typeof detail === 'string' ? detail : 'Couldn’t save. Check the backend is running and try again.');
       setSaving(false);
+    }
+  };
+
+  const addSuggestedHoliday = async (holiday) => {
+    setAddingHoliday('saving');
+    try {
+      await onAddHoliday(expense, holiday);
+      setAddingHoliday('');
+    } catch {
+      setAddingHoliday('failed');
     }
   };
 
@@ -303,7 +315,22 @@ export default function TransactionPanel({
                   {holidayName ? (
                     <span className="ledger-tag ledger-tag--holiday">{assignedHoliday?.flag || '✈️'} {holidayName}</span>
                   ) : viewSuggested ? (
-                    <span className="tx-facts__muted">None · dated during {viewSuggested.flag || '✈️'} {viewSuggested.name}</span>
+                    <>
+                      <span className="tx-facts__muted">None · dated during {viewSuggested.flag || '✈️'} {viewSuggested.name}</span>
+                      {onAddHoliday && (
+                        <button
+                          type="button"
+                          className="tx-link-btn tx-facts__action"
+                          onClick={() => addSuggestedHoliday(viewSuggested)}
+                          disabled={addingHoliday === 'saving'}
+                        >
+                          {addingHoliday === 'saving' ? 'Adding…' : 'Add it'}
+                        </button>
+                      )}
+                      {addingHoliday === 'failed' && (
+                        <span className="tx-field__error" role="alert"> Couldn’t add it. Check the backend is running.</span>
+                      )}
+                    </>
                   ) : (
                     <span className="tx-facts__muted">None</span>
                   )}

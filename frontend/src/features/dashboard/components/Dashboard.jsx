@@ -1,7 +1,7 @@
 // src/features/dashboard/components/Dashboard.jsx
 // The Overview dashboard: a month at a glance. The month is kept in the URL (?month=YYYY-MM);
 // with none, it shows the current month, or the latest month with data if this one is empty.
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { transactionsUrl } from '../../../app/navigation';
 import { getCategoryDisplay } from '../../../utils/formatters';
@@ -16,11 +16,13 @@ import SpendingTrend from './SpendingTrend';
 import TopCategories from './TopCategories';
 import BudgetWatch from './BudgetWatch';
 import RecentTransactions from './RecentTransactions';
+import SpendingExportDialog from './SpendingExportDialog';
 import '../../../styles/dashboard.css';
 
 export default function Dashboard({ categories = [], accountNameMap = {}, refreshKey = 0, today }) {
   const currentKey = toMonthKey(today ?? new Date());
   const [searchParams, setSearchParams] = useSearchParams();
+  const [exporting, setExporting] = useState(false);
   const param = searchParams.get('month');
   const chosen = isMonthKey(param) && param <= currentKey ? param : null;
 
@@ -85,6 +87,11 @@ export default function Dashboard({ categories = [], accountNameMap = {}, refres
             Couldn’t load your figures. Check the backend is running, then reload.
           </p>
         )}
+        {data && (
+          <button type="button" className="inlineButton dashboard__export" onClick={() => setExporting(true)}>
+            Export summary
+          </button>
+        )}
       </div>
 
       {!data ? (
@@ -134,6 +141,8 @@ export default function Dashboard({ categories = [], accountNameMap = {}, refres
           </div>
         </>
       )}
+
+      {exporting && <SpendingExportDialog month={month} currentKey={currentKey} onClose={() => setExporting(false)} />}
     </div>
   );
 }

@@ -1,10 +1,11 @@
 // The Holidays page's content: headline figures, then trips coming up and past trips.
-// Adding, editing and deleting a trip happen in dialogs.
+// Adding, editing, exporting and deleting a trip happen in dialogs.
 import { useState } from 'react';
 import ConfirmationModal from '../../../components/ui/ConfirmationModal';
 import { groupTrips, todayIso } from '../holidayUtils';
 import TripCard from './TripCard';
 import TripDialog from './TripDialog';
+import TripExportDialog from './TripExportDialog';
 import TripStats from './TripStats';
 import '../../../styles/dashboard.css';
 import '../../../styles/holidays.css';
@@ -16,6 +17,7 @@ export default function Trips({
 }) {
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
+  const [exporting, setExporting] = useState(null);
   const [deleteError, setDeleteError] = useState(null);
   const day = today ?? todayIso();
   const { ahead, past } = groupTrips(holidays, day);
@@ -46,6 +48,7 @@ export default function Trips({
           holiday={h}
           today={day}
           onOpenTransactions={onOpenTransactions}
+          onExport={setExporting}
           onEdit={setEditing}
           onDelete={setDeleting}
         />
@@ -87,6 +90,8 @@ export default function Trips({
       {(adding || editing) && (
         <TripDialog key={editing?.id ?? 'new'} holiday={editing} onSave={save} onClose={closeDialog} />
       )}
+
+      {exporting && <TripExportDialog holiday={exporting} onClose={() => setExporting(null)} />}
 
       <ConfirmationModal
         isOpen={!!deleting}

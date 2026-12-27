@@ -1,7 +1,7 @@
 // Pure helpers behind the Budget page. Spending comes from the summary endpoint as money out
 // and in per category: { categoryName: { out, in } } (parents include their subcategories) and
 // { subcategoryName: { out, in } }.
-import { BUCKETS } from './budgetConstants';
+import { BUCKETS, UNTAGGED } from './budgetConstants';
 import { EMPTY_FLOW, SAVINGS_BUCKET, addFlows, netSpend, savedAmount, subtractFlows } from '../../utils/spending';
 
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -131,4 +131,32 @@ export function monthRange(a, b) {
     if (m > 12) { m = 1; y += 1; }
   }
   return months;
+}
+
+/**
+ * Spending per line for several months, grouped by bucket: { groups: [{ bucket, shown, lines,
+ * allocated, byMonth, total }], byMonth, total }. `data` is { catMap, subMap } from useBudget,
+ * `lines` is every line and `shown` those to list, largest first; byMonth follows `months`.
+ */
+export function periodGroups({ categories, budgets = {}, months, data, showEmpty = false }) {
+  const sum = (values) => round2(values.reduce((a, b) => a + b, 0));
+  const slices = months.map(mk => ({ cat: monthSlice(data.catMap, mk), sub: monthSlice(data.subMap, mk) }));
+  const lines = budgetLines(categories).map(line => {
+    const byMonth = slices.map(s => lineSpent(line, s.cat, s.sub));
+    return { ...line, byMonth, total: sum(byMonth) };
+  }).filter(l => l.kind !== 'direct' || l.byMonth.some(v => v !== 0));
+
+  const groups = [...BUCKETS, UNTAGGED].map(bucket => {
+    const all = lines.filter(l => (bucket.key ? l.bucket === bucket.key : !BUCKETS.some(b => b.key === l.bucket)));
+    const shown = (showEmpty ? all : all.filter(l => l.byMonth.some(v => v !== 0) || budgets[l.id]?.amount))
+      .slice()
+      .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+    const byMonth = months.map((_, i) => sum(all.map(l => l.byMonth[i])));
+    // A budget on a parent covers the whole category, so its "No subcategory" line doesn't count it.
+    const allocated = sum(all.map(l => (l.kind === 'direct' ? 0 : budgets[l.id]?.amount || 0)));
+    return { bucket, lines: all, shown, allocated, byMonth, total: sum(byMonth) };
+  }).filter(g => g.lines.length > 0);
+
+  const byMonth = months.map((_, i) => sum(groups.map(g => g.byMonth[i])));
+  return { groups, byMonth, total: sum(byMonth) };
 }

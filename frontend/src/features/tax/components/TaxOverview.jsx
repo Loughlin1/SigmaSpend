@@ -5,6 +5,7 @@ import { pounds } from '../../pay/payslipUtils';
 import useTaxYear from '../hooks/useTaxYear';
 import TaxEntryDialog from './TaxEntryDialog';
 import TaxEstimate from './TaxEstimate';
+import TaxExportDialog from './TaxExportDialog';
 import { GainsTable, IncomeTable, InterestTable, PayTable } from './TaxTables';
 import '../../../styles/pay.css';
 import '../../../styles/tax.css';
@@ -15,7 +16,7 @@ export default function TaxOverview({ categories }) {
   const {
     data, loading, error, chooseYear, saveEntry, removeEntry, setInterestTaxFree, setInterestCategories,
   } = useTaxYear();
-  // { type: 'add', kind } | { type: 'edit' | 'remove', entry } | null
+  // { type: 'add', kind } | { type: 'edit' | 'remove', entry } | { type: 'export' } | null
   const [open, setOpen] = useState(null);
   const close = () => setOpen(null);
   const edit = (entry) => setOpen({ type: 'edit', entry });
@@ -32,6 +33,9 @@ export default function TaxOverview({ categories }) {
           {data.years.map(y => <option key={y} value={y}>{yearLabel(y)}</option>)}
         </select>
         <span className="pay-table__muted">6 April to 5 April</span>
+        <button type="button" className="inlineButton tax-page__export" disabled={loading} onClick={() => setOpen({ type: 'export' })}>
+          Export tax year
+        </button>
       </div>
       {error && <p className="pc-error" role="alert">{error}</p>}
 
@@ -47,6 +51,7 @@ export default function TaxOverview({ categories }) {
       {(open?.type === 'add' || open?.type === 'edit') && (
         <TaxEntryDialog kind={open.kind} entry={open.entry} startYear={data.start_year} taxYear={data.tax_year} onSave={saveEntry} onClose={close} />
       )}
+      {open?.type === 'export' && <TaxExportDialog data={data} onClose={close} />}
       <ConfirmationModal
         isOpen={open?.type === 'remove'}
         title="Remove this entry?"

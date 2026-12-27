@@ -1,7 +1,6 @@
 // Spending per category for each month of a year or a range of months, grouped by bucket.
 import { Fragment, useEffect, useState } from 'react';
-import { BUCKETS, UNTAGGED } from '../budgetConstants';
-import { budgetLines, lineSpent, monthSlice } from '../budgetMath';
+import { periodGroups } from '../budgetMath';
 import { formatGBP, monthBounds } from '../../dashboard/utils/dashboard';
 import { LineName } from './BudgetTable';
 
@@ -32,27 +31,9 @@ export default function BudgetPeriodTable({ categories, budgets = {}, months, cu
   }
   if (!state.data || state.key !== requestKey) return <p className="budget-muted budget-loading">Loading spending…</p>;
 
-  const { catMap, subMap } = state.data;
-  const slices = months.map(mk => ({ mk, cat: monthSlice(catMap, mk), sub: monthSlice(subMap, mk) }));
+  const { groups, byMonth: grandByMonth, total: grandTotal } = periodGroups({ categories, budgets, months, data: state.data, showEmpty });
   const elapsed = months.filter(mk => mk <= currentKey).length;
   const spansYears = first.slice(0, 4) !== last.slice(0, 4);
-
-  const lines = budgetLines(categories).map(line => {
-    const byMonth = slices.map(s => lineSpent(line, s.cat, s.sub));
-    return { ...line, byMonth, total: byMonth.reduce((a, b) => a + b, 0) };
-  }).filter(l => l.kind !== 'direct' || l.byMonth.some(v => v !== 0));
-
-  const groups = [...BUCKETS, UNTAGGED].map(bucket => {
-    const all = lines.filter(l => (bucket.key ? l.bucket === bucket.key : !BUCKETS.some(b => b.key === l.bucket)));
-    const shown = (showEmpty ? all : all.filter(l => l.total !== 0 || budgets[l.id]?.amount))
-      .slice()
-      .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
-    const byMonth = months.map((_, i) => all.reduce((s, l) => s + l.byMonth[i], 0));
-    return { bucket, all, shown, byMonth, total: byMonth.reduce((a, b) => a + b, 0) };
-  }).filter(g => g.all.length > 0);
-
-  const grandByMonth = months.map((_, i) => groups.reduce((s, g) => s + g.byMonth[i], 0));
-  const grandTotal = grandByMonth.reduce((a, b) => a + b, 0);
   const avg = (total) => (elapsed > 0 ? formatGBP(total / elapsed) : '—');
 
   const open = (line, filters) => onDrillDown?.({ category: line.categoryFilter, ...filters });
@@ -95,10 +76,9 @@ export default function BudgetPeriodTable({ categories, budgets = {}, months, cu
             </tr>
           </thead>
           <tbody>
-            {groups.map(({ bucket, shown, all, byMonth, total }) => {
+            {groups.map(({ bucket, shown, allocated, byMonth, total }) => {
               const key = bucket.key || 'untagged';
               const isOpen = !collapsed[key];
-              const allocated = all.reduce((s, l) => s + (l.kind === 'direct' ? 0 : (budgets[l.id]?.amount || 0)), 0);
               return (
                 <Fragment key={key}>
                   <tr className="budget-period__group" style={{ '--bucket-colour': bucket.colour }}>

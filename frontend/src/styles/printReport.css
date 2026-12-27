@@ -1,0 +1,80 @@
+/* src/styles/printReport.css — reports saved as PDF from the browser's print window, and the
+   format choice in the export dialogs. */
+
+.export-formats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.export-formats legend { padding: 0; margin-bottom: 0.35rem; }
+.export-formats .import-dialog__hint { flex-basis: 100%; }
+
+@media screen {
+  .print-report { display: none; }
+}
+
+@media print {
+  @page { size: A4; margin: 16mm 15mm; }
+
+  /* Only the report is printed, not the page behind it. */
+  body.is-printing-report { background: #fff; }
+  body.is-printing-report > *:not(.print-report) { display: none !important; }
+
+  .print-report {
+    font-size: 10pt;
+    line-height: 1.4;
+    letter-spacing: 0;
+    color: #1a202c;
+  }
+
+  .print-report p { margin: 0; color: #4a5568; }
+
+  .print-report__header { padding-bottom: 4mm; border-bottom: 1.5pt solid #1a202c; }
+  .print-report__header h1 { margin: 0 0 1mm; font-size: 20pt; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
+
+  .print-report__figures {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4mm;
+    margin: 5mm 0 0;
+  }
+  .print-report__figures dt { font-size: 8.5pt; color: #4a5568; }
+  .print-report__figures dd { margin: 0; font-size: 14pt; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .print-report__note { margin-top: 4mm !important; white-space: pre-line; }
+
+  .print-report__section { margin-top: 7mm; }
+  .print-report__section--short { break-inside: avoid; }
+  .print-report__section h2 { margin: 0 0 1.5mm; font-size: 12pt; font-weight: 700; break-after: avoid; }
+
+  .print-report table { width: 100%; border-collapse: collapse; }
+  .print-report thead { display: table-header-group; } /* repeats on every page */
+  .print-report tr { break-inside: avoid; }
+  .print-report th,
+  .print-report td { padding: 1.2mm 2mm 1.2mm 0; border-bottom: 0.5pt solid #cbd5e0; text-align: left; vertical-align: top; }
+  .print-report th { font-size: 8.5pt; font-weight: 600; color: #4a5568; }
+  .print-report .num { padding-right: 0; padding-left: 3mm; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .print-report .is-sub td { color: #4a5568; }
+  .print-report .is-sub td:first-child { padding-left: 5mm; }
+  .print-report tr.is-total { break-before: avoid; }
+  .print-report .is-total td { font-weight: 700; border-bottom: none; border-top: 1pt solid #1a202c; }
+
+  .print-report__detail { display: block; font-size: 8.5pt; font-weight: 400; color: #4a5568; }
+
+  .print-report__section--compact table { font-size: 8pt; }
+  .print-report__section--compact th,
+  .print-report__section--compact .print-report__detail { font-size: 7.5pt; }
+  .print-report__section--compact th,
+  .print-report__section--compact td { padding-left: 1.5mm; padding-right: 0; }
+  .print-report__section--compact .num { padding-left: 1.5mm; }
+  .print-report__section--compact .num + :not(.num) { padding-left: 4mm; }
+  .print-report__section--compact th.num { white-space: normal; }
+  .print-report__section--compact th:first-child,
+  .print-report__section--compact td:first-child { padding-left: 0; }
+
+  .print-report__footer { margin-top: 8mm; font-size: 8.5pt; color: #4a5568; }
+}

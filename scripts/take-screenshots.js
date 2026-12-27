@@ -37,6 +37,12 @@ const SHOTS = [
     act: (page) => page.getByRole("button", { name: /Import statement/ }).first().click(),
   },
   { name: "01-overview", path: `/?month=${SAMPLE_MONTH}` },
+  {
+    // Opens the export dialog on the sample month; nothing is exported or saved.
+    name: "18-export-summary",
+    path: `/?month=${SAMPLE_MONTH}`,
+    act: (page) => page.getByRole("button", { name: "Export summary" }).click(),
+  },
   { name: "02-budget-planner", path: `/budget?month=${SAMPLE_MONTH}` },
   { name: "03-holiday-analytics", path: "/holidays" },
   { name: "04-ledger", path: "/transactions" },
@@ -93,6 +99,17 @@ const SHOTS = [
         el.scrollIntoView({ block: "start" });
         window.scrollBy(0, -76);
       });
+    },
+  },
+  {
+    // Opens the tax year export on its CSV tables; nothing is exported or saved.
+    name: "19-export-tax",
+    path: "/tax",
+    act: async (page) => {
+      await page.getByLabel("Tax year", { exact: true }).selectOption("2026");
+      await page.getByRole("heading", { name: "Estimate for 2026/27" }).waitFor();
+      await page.getByRole("button", { name: "Export tax year" }).click();
+      await page.getByLabel(/CSV/).check();
     },
   },
   { name: "10-investments", path: "/investments" },

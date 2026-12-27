@@ -55,6 +55,8 @@
 
 .month-switcher__today { margin-left: 0.25rem; }
 
+.dashboard__export { margin-left: auto; }
+
 .dashboard__note {
   margin: 0;
   font-size: 0.82rem;

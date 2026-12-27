@@ -204,4 +204,12 @@ describe('Dashboard', () => {
     rerender(<RouterProvider router={router2} />);
     await waitFor(() => expect(expenseApi.getSummary).toHaveBeenCalledTimes(2));
   });
+
+  it('exports the month on screen', async () => {
+    renderDashboard('/?month=2026-11');
+    await loaded();
+    fireEvent.click(screen.getByRole('button', { name: 'Export summary' }));
+    const dialog = screen.getByRole('dialog', { name: 'Export summary' });
+    expect(within(dialog).getByLabelText('Period')).toHaveDisplayValue('November 2026');
+  });
 });

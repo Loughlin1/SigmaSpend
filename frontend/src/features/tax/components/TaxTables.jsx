@@ -5,17 +5,9 @@ import CategoryPicker from '../../../components/ui/CategoryPicker/CategoryPicker
 import Term from '../../../components/ui/Term';
 import { dayLabel } from '../../investments/investmentMath';
 import { pounds } from '../../pay/payslipUtils';
-import { MEANINGS, hasExpenses, kindLabel } from '../taxUtils';
+import { MEANINGS, PAY_COLUMNS, gainDetail, incomeDetail, incomeTotal } from '../taxUtils';
 import '../../../styles/lists.css';
 
-const PAY_COLUMNS = [
-  { key: 'gross_pay', label: 'Gross pay' },
-  { key: 'taxable_pay', label: 'Taxable pay' },
-  { key: 'income_tax', label: 'PAYE tax' },
-  { key: 'national_insurance', label: 'NI' },
-  { key: 'pension_employee', label: 'Pension contribution' },
-  { key: 'net_pay', label: 'Net pay' },
-];
 const monthName = (day) => new Date(`${day}T00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 const Empty = () => <span className="pay-table__muted">—</span>;
 
@@ -170,15 +162,9 @@ export function InterestTable({ data, categories, onCategoriesChange, onTaxFreeC
   );
 }
 
-const incomeDetail = (e) => [
-  kindLabel(e.kind),
-  hasExpenses(e.kind) && e.expenses > 0 && `${pounds(e.expenses)} expenses`,
-  e.tax_free && 'tax-free',
-].filter(Boolean).join(', ');
-
 export function IncomeTable({ data, onAdd, onEdit, onRemove }) {
   const { entries, pay_totals: pay, interest_total: interest } = data;
-  const total = entries.reduce((sum, e) => sum + Math.round(e.amount * 100), Math.round(pay.taxable_pay * 100) + Math.round(interest * 100)) / 100;
+  const total = incomeTotal(data);
   return (
     <Card id="tax-income-title" title="Income" subtitle="Pay and interest from the tables above, plus anything else you add."
       action={<button type="button" className="button" onClick={onAdd}>+ Add income</button>}>
@@ -221,7 +207,7 @@ export function GainsTable({ data, onAdd, onEdit, onRemove }) {
             </thead>
             <tbody>
               {gains.map(g => {
-                const detail = [g.before_rate_change && 'Sold before 30 October 2024', g.tax_free && 'Tax-free'].filter(Boolean).join(', ');
+                const detail = gainDetail(g);
                 return (
                   <tr key={g.id}>
                     <th scope="row">{g.name}{detail && <span className="payslip-table__sub">{detail}</span>}</th>

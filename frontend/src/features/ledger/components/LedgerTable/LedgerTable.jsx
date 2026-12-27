@@ -6,6 +6,7 @@ import LedgerRowRead from './LedgerRowRead';
 import ConfirmationModal from '../../../../components/ui/ConfirmationModal';
 import CustomModal from '../../../../components/ui/CustomModal';
 import Toast from '../../../../components/ui/Toast';
+import { downloadCsv } from '../../../../utils/csv';
 import { getCategoryDisplay } from '../../../../utils/formatters';
 import { categoryLabel } from '../../utils/splits';
 import { formatMoney, parseLedgerDate, toIsoDate } from '../../utils/ledgerFormat';
@@ -19,7 +20,6 @@ const DENSITY_KEY = 'sigmaspend.ledger.density';
 const plural = (n, word = 'transaction') => `${n} ${word}${n !== 1 ? 's' : ''}`;
 // Added to a bulk action's message when some of the selection was split, and so left alone.
 const splitNote = (n) => (n > 0 ? ` ${n} split or linked ${n === 1 ? 'transaction was' : 'transactions were'} left unchanged.` : '');
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
 function readStoredDensity() {
   try {
@@ -211,24 +211,17 @@ export default function LedgerTable({
     const rows = selectedExpenses.map(e => [
       e.id,
       e.date,
-      csvCell(e.description),
+      e.description,
       e.amount,
       e.is_income ? 'Income' : 'Expense',
-      csvCell(e.splits?.length > 1
+      e.splits?.length > 1
         ? e.splits.map(s => `${categoryLabel(s.category_path)}: ${Number(s.amount).toFixed(2)}`).join('; ')
-        : e.category_metadata?.full_path || 'Uncategorized'),
-      csvCell(e.notes),
-      csvCell(accountNameMap[e.account_id] || e.account_id),
-      csvCell(e.holiday_name),
+        : e.category_metadata?.full_path || 'Uncategorized',
+      e.notes,
+      accountNameMap[e.account_id] || e.account_id,
+      e.holiday_name,
     ]);
-    const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `sigmaspend_export_${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(`sigmaspend_export_${new Date().toISOString().slice(0, 10)}`, headers, rows);
     showToast(`Exported ${plural(selectedExpenses.length)} to CSV.`);
   };
 

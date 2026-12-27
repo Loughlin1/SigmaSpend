@@ -98,6 +98,12 @@ describe('Tax page', () => {
     expect(screen.getByRole('table', { name: 'Pay' })).toBeInTheDocument();
   });
 
+  it('exports the year on screen', async () => {
+    await show();
+    fireEvent.click(button('Export tax year'));
+    expect(screen.getByRole('dialog', { name: 'Export tax year 2025/26' })).toBeInTheDocument();
+  });
+
   it('changes year', async () => {
     await show();
     taxApi.year.mockResolvedValue(year({ start_year: 2024, tax_year: '2024/25', pay: [] }));

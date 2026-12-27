@@ -61,6 +61,13 @@ describe('Trips', () => {
     expect(within(lisbon).getByText('Other')).toBeInTheDocument();
   });
 
+  it('offers an export only for trips with spending', () => {
+    renderTrips();
+    expect(within(card('Rome')).queryByRole('button', { name: 'Export Rome' })).not.toBeInTheDocument();
+    fireEvent.click(within(card('Lisbon Trip')).getByRole('button', { name: 'Export Lisbon Trip' }));
+    expect(screen.getByRole('dialog', { name: 'Export Lisbon Trip' })).toBeInTheDocument();
+  });
+
   it('only loads spending for trips with linked transactions', async () => {
     renderTrips();
     await waitFor(() => expect(holidaysApi.getSummary).toHaveBeenCalledTimes(2));

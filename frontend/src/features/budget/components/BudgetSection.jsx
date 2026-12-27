@@ -8,7 +8,9 @@ import useBudget from '../hooks/useBudget';
 import BudgetSummary from './BudgetSummary';
 import BudgetTable, { WholeCategoryBudgets } from './BudgetTable';
 import BudgetPeriodTable from './BudgetPeriodTable';
+import { budgetCsv, budgetFileName } from '../budgetCsv';
 import { linesWithSpent, monthRange, wholeCategories } from '../budgetMath';
+import { downloadCsv } from '../../../utils/csv';
 import { payForMonth } from '../../../utils/pay';
 import { isMonthKey, monthBounds, monthLabel, shiftMonth, toMonthKey } from '../../dashboard/utils/dashboard';
 import '../../../styles/dashboard.css';
@@ -47,6 +49,8 @@ export default function BudgetSection({ categories = [], onCategoryUpdated, onDr
   const currentYear = Number(currentKey.slice(0, 4));
   const [params, setParams] = useSearchParams();
   const [showEmpty, setShowEmpty] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState(false);
 
   const view = VIEWS.some(v => v.key === params.get('view')) ? params.get('view') : 'month';
   const monthParam = params.get('month');
@@ -79,6 +83,20 @@ export default function BudgetSection({ categories = [], onCategoryUpdated, onDr
     await updateBucket(categoryId, bucket);
     onCategoryUpdated?.();
     fetchActuals(range); // what counts as saved depends on the bucket
+  };
+
+  const exportCsv = async () => {
+    const months = view === 'month' ? [month] : periodMonths;
+    setExporting(true);
+    setExportError(false);
+    try {
+      const data = await fetchRangeActuals(monthBounds(months[0]).start_date, monthBounds(months.at(-1)).end_date);
+      const { headers, rows } = budgetCsv({ categories: parents, budgets, months, data, showEmpty, currentKey });
+      downloadCsv(budgetFileName(months), headers, rows);
+    } catch {
+      setExportError(true);
+    }
+    setExporting(false);
   };
 
   const openLine = (line, filters = range) => onDrillDown?.({ category: line.categoryFilter, ...filters });
@@ -146,7 +164,15 @@ export default function BudgetSection({ categories = [], onCategoryUpdated, onDr
           <input type="checkbox" checked={showEmpty} onChange={e => setShowEmpty(e.target.checked)} />
           Show categories with nothing spent
         </label>
+        {parents.length > 0 && (
+          <button type="button" className="inlineButton" onClick={exportCsv} disabled={exporting || loading}>
+            {exporting ? 'Exporting…' : 'Export CSV'}
+          </button>
+        )}
       </div>
+      {exportError && (
+        <p className="errorText" role="alert">Couldn’t export the budget. Check the backend is running, then try again.</p>
+      )}
 
       {parents.length === 0 ? (
         <p className="budget-muted">No categories yet. Add some in Settings → Categories to start budgeting.</p>

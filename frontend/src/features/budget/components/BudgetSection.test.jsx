@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import BudgetSection from './BudgetSection';
 import { expenseApi, budgetApi, bucketBudgetApi, payApi, categoryApi } from '../../../api/client';
+import { downloadCsv } from '../../../utils/csv';
 
 vi.mock('../../../api/client', () => ({
   expenseApi: { getSummary: vi.fn() },
@@ -11,6 +12,8 @@ vi.mock('../../../api/client', () => ({
   payApi: { list: vi.fn() },
   categoryApi: { updateBucket: vi.fn() },
 }));
+
+vi.mock('../../../utils/csv', async (original) => ({ ...(await original()), downloadCsv: vi.fn() }));
 
 const TODAY = new Date(2026, 9, 15); // 15 Oct 2026
 
@@ -184,5 +187,30 @@ describe('BudgetSection', () => {
     fireEvent.change(await screen.findByLabelText('Bucket for Gifts'), { target: { value: '30_wants' } });
     await waitFor(() => expect(categoryApi.updateBucket).toHaveBeenCalledWith(4, '30_wants'));
     expect(onCategoryUpdated).toHaveBeenCalled();
+  });
+
+  it('exports the period on screen as a CSV', async () => {
+    const { router } = renderAt('/budget?month=2026-09');
+    await waitFor(() => expect(screen.getByText(/£10 over/)).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    await waitFor(() => expect(downloadCsv).toHaveBeenCalledTimes(1));
+    const [name, , rows] = downloadCsv.mock.calls[0];
+    expect(name).toBe('sigmaspend-budget-2026-09');
+    expect(rows).toContainEqual(['Category', 'Wants', 'Coffee', null, 40, 50, -10]);
+
+    await router.navigate('/budget?view=range&from=2026-06&to=2026-03');
+    fireEvent.click(await screen.findByRole('button', { name: 'Export CSV' }));
+    await waitFor(() => expect(downloadCsv).toHaveBeenCalledTimes(2));
+    expect(downloadCsv.mock.calls[1][0]).toBe('sigmaspend-budget-2026-03-to-2026-06');
+    expect(expenseApi.getSummary).toHaveBeenLastCalledWith({ group_by: 'month', start_date: '2026-03-01', end_date: '2026-06-30' });
+  });
+
+  it('says when the export fails', async () => {
+    renderAt('/budget?month=2026-09');
+    await waitFor(() => expect(screen.getByText(/£10 over/)).toBeInTheDocument());
+    expenseApi.getSummary.mockRejectedValueOnce(new Error('down'));
+    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    expect(await screen.findByText(/Couldn’t export the budget/)).toBeInTheDocument();
+    expect(downloadCsv).not.toHaveBeenCalled();
   });
 });

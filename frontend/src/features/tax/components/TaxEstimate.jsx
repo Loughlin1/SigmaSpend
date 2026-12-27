@@ -2,18 +2,7 @@
 import Term from '../../../components/ui/Term';
 import { dayLabel } from '../../investments/investmentMath';
 import { pounds } from '../../pay/payslipUtils';
-import { MEANINGS, lineLabel, monthRanges } from '../taxUtils';
-
-function Warnings({ data }) {
-  const { is_over: isOver, months_without_payslip: missing, pay } = data;
-  const notes = [];
-  if (!isOver) {
-    notes.push('This tax year isn’t over. A full year’s allowances are set against your income so far, so this can look like a refund until the year ends.');
-  }
-  if (!pay.length) notes.push('There are no payslips in this tax year, so any pay and the tax taken from it aren’t counted.');
-  else if (missing.length) notes.push(`No payslips with a pay date from ${monthRanges(missing)}. If you were paid then, add them on the Pay page.`);
-  return notes.map(n => <p key={n} className="tax-note tax-note--warn">{n}</p>);
-}
+import { ESTIMATE_LIMITS, MEANINGS, estimateWarnings, lineLabel, owedLabel } from '../taxUtils';
 
 export default function TaxEstimate({ data }) {
   const { estimate, tax_year: taxYear } = data;
@@ -27,7 +16,7 @@ export default function TaxEstimate({ data }) {
   }
   const { owed } = estimate;
   const tiles = [
-    ['owed', owed < 0 ? 'Due back to you' : 'You owe', Math.abs(owed), data.is_over ? null : 'so far'],
+    ['owed', owedLabel(owed), Math.abs(owed), data.is_over ? null : 'so far'],
     ['income_tax', 'Income tax', estimate.income_tax],
     ['gains_tax', 'Capital Gains Tax', estimate.gains_tax],
     ['tax_paid', <Term key="t" meaning={MEANINGS.tax_paid}>Already paid (PAYE)</Term>, estimate.tax_paid],
@@ -42,7 +31,9 @@ export default function TaxEstimate({ data }) {
           </p>
         </div>
       </header>
-      <Warnings data={data} />
+      {estimateWarnings(data).map(({ text, fix }) => (
+        <p key={text} className="tax-note tax-note--warn">{[text, fix].filter(Boolean).join(' ')}</p>
+      ))}
       <dl className="payslip-totals">
         {tiles.map(([key, label, value, sub]) => (
           <div key={key} className={key === 'owed' ? 'tax-owed' : undefined}>
@@ -70,15 +61,13 @@ export default function TaxEstimate({ data }) {
                 </tr>
               ))}
               <tr><th scope="row" colSpan={3}>Already paid through PAYE</th><td className="num">{pounds(-estimate.tax_paid)}</td></tr>
-              <tr className="tax-total"><th scope="row" colSpan={3}>{owed < 0 ? 'Due back to you' : 'You owe'}</th><td className="num">{pounds(Math.abs(owed))}</td></tr>
+              <tr className="tax-total"><th scope="row" colSpan={3}>{owedLabel(owed)}</th><td className="num">{pounds(Math.abs(owed))}</td></tr>
             </tbody>
           </table>
         </div>
       </details>
       <p className="tax-note">
-        This is an estimate, not tax advice. It leaves out National Insurance on self-employed profits, student loan
-        repayments, the High Income Child Benefit Charge, Marriage Allowance, Gift Aid, tax relief on personal pensions,
-        losses from earlier years, and tax you’ve already paid outside PAYE. Gains are taxed at the rates for shares, not property.
+        {ESTIMATE_LIMITS}
       </p>
     </section>
   );

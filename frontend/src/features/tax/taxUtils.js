@@ -1,6 +1,6 @@
 // src/features/tax/taxUtils.js
 // Helpers for the Tax page: labels, meanings, and the form for figures typed in by hand.
-import { parseMoney } from '../pay/payslipUtils';
+import { parseMoney, pounds } from '../pay/payslipUtils';
 
 /** The kinds of income typed in, in the order they're offered. */
 export const INCOME_KINDS = [
@@ -41,6 +41,50 @@ export function lineLabel({ kind, rate }) {
   if (kind === 'dividends') return rate === 0 ? 'Dividends covered by the dividend allowance' : 'Dividends';
   return kind === 'gains' ? 'Capital gains' : 'Pay and other income';
 }
+
+/** The pay table's money columns. */
+export const PAY_COLUMNS = [
+  { key: 'gross_pay', label: 'Gross pay' },
+  { key: 'taxable_pay', label: 'Taxable pay' },
+  { key: 'income_tax', label: 'PAYE tax' },
+  { key: 'national_insurance', label: 'NI' },
+  { key: 'pension_employee', label: 'Pension contribution' },
+  { key: 'net_pay', label: 'Net pay' },
+];
+
+/** What's worth knowing about a typed-in income or gain, e.g. "Rental income, £200.00 expenses". */
+export const incomeDetail = (e) => [
+  kindLabel(e.kind),
+  hasExpenses(e.kind) && e.expenses > 0 && `${pounds(e.expenses)} expenses`,
+  e.tax_free && 'tax-free',
+].filter(Boolean).join(', ');
+export const gainDetail = (g) => [
+  g.before_rate_change && 'Sold before 30 October 2024', g.tax_free && 'Tax-free',
+].filter(Boolean).join(', ');
+
+/** Taxable pay, all interest and everything typed in as income, before expenses. */
+export function incomeTotal({ entries, pay_totals: pay, interest_total: interest }) {
+  return entries.reduce((sum, e) => sum + Math.round(e.amount * 100), Math.round(pay.taxable_pay * 100) + Math.round(interest * 100)) / 100;
+}
+
+export const owedLabel = (owed) => (owed < 0 ? 'Due back to you' : 'You owe');
+
+/** Why the estimate may be off: [{ text, fix }], where fix is what to do about it in the app. */
+export function estimateWarnings({ is_over: isOver, months_without_payslip: missing, pay }) {
+  const notes = [];
+  if (!isOver) {
+    notes.push({ text: 'This tax year isn’t over. A full year’s allowances are set against your income so far, so this can look like a refund until the year ends.' });
+  }
+  if (!pay.length) notes.push({ text: 'There are no payslips in this tax year, so any pay and the tax taken from it aren’t counted.' });
+  else if (missing.length) {
+    notes.push({ text: `No payslips with a pay date from ${monthRanges(missing)}.`, fix: 'If you were paid then, add them on the Pay page.' });
+  }
+  return notes;
+}
+
+export const ESTIMATE_LIMITS = 'This is an estimate, not tax advice. It leaves out National Insurance on self-employed profits, '
+  + 'student loan repayments, the High Income Child Benefit Charge, Marriage Allowance, Gift Aid, tax relief on personal pensions, '
+  + 'losses from earlier years, and tax you’ve already paid outside PAYE. Gains are taxed at the rates for shares, not property.';
 
 const toText = (v) => (v === null || v === undefined ? '' : Number(v).toFixed(2));
 

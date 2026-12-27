@@ -8,18 +8,18 @@ A modern local personal finance tracker.
 
 ## Features
 
-- **Overview** — the month at a glance: spent, income, saved, net and uncategorised count, a 12-month spending chart, where the money went, budgets and the latest transactions; every figure links through to the matching transactions. Spending is counted net per category: paybacks filed in the same category lower it, and both sides of a transfer between your accounts cancel out. Money moved into a category in the Savings bucket is shown as saved, never as spending or income, whether or not you import the savings account, and money you take back out comes off it; a budget on one is a target to reach
+- **Overview** — the month at a glance: spent, income, saved, net and uncategorised count, a 12-month spending chart, where the money went, budgets and the latest transactions; every figure links through to the matching transactions. Spending is counted net per category: paybacks filed in the same category lower it, and both sides of a transfer between your accounts cancel out. Money moved into a category in the Savings bucket is shown as saved, never as spending or income, whether or not you import the savings account, and money you take back out comes off it; a budget on one is a target to reach. *Export summary* saves a month, a year, 12 months or any dates as a PDF to share or a CSV for a spreadsheet: totals, categories and month-by-month figures, without account names, notes or individual transactions
 - **Import** — import CSV/PDF bank statements from any page via the sidebar's *Import statement* button. When it finishes, the pop-up links straight to just the transactions that import added (or just its uncategorised ones), ready to categorise
 - **Transactions** — search (press `/`), filter and sort, with filters kept in the URL so views can be bookmarked and shared; money in / out / net totals for everything matching the filters; change a category straight from its chip (with Undo); bulk categorise, delete, export to CSV, re-run rules or assign a holiday
 - **Transaction panel** — open any transaction to view, edit or add it in one side panel: step through the page with ←/→, assign a holiday (with a suggestion when the date falls within a trip), and see *More like this* — the newest similar transactions, the last 12 months' total and monthly average. To work out what a purchase was for, jump to that day in Google Calendar, search the web for the bank's description, or search Gmail for a receipt or for the exact amount
 - **Splits and paybacks** — split a transaction into parts, each with its own category and holiday, when it covers several things. When someone pays you back, link the money (or each part of it) to the purchase it is for: it then lowers that purchase's category in the month you bought it, even if the money arrives months later, and the purchase shows how much has been paid back. The Transactions page keeps the real bank dates and amounts, so its totals for a month can differ from the Overview and Budget
 - **Automation Rules** — keyword rules that auto-categorise transactions on import. Make one from the transaction panel with a suggested, editable keyword and a live preview of what it would match, optionally filing the matching uncategorised transactions straight away; add, edit, search and delete them in Settings → Rules; re-running rules only fills in uncategorised transactions
-- **Budget** — split your take-home pay 60/30/10 into Needs, Wants and Savings and see how each month measured up (Savings counts what you put in to savings, less what you took out), with your own target per bucket if you prefer; set a monthly budget and bucket per category or subcategory, or one budget for a whole category with subcategories (shown on the Overview too); switch between a month, a whole year or a range of months, with the view kept in the URL; click any amount to see its transactions. Each month is measured against the take-home pay you had then (from your pay history on the Pay page, shown here read-only), so a pay rise doesn't rewrite past months
-- **Holidays** — trips coming up and past trips, each with its total, cost per night and a breakdown of where the money went (reimbursements netted off); headline figures across all trips; add and edit trips in a dialog with a searchable flag picker that suggests a flag from the destination
+- **Budget** — split your take-home pay 60/30/10 into Needs, Wants and Savings and see how each month measured up (Savings counts what you put in to savings, less what you took out), with your own target per bucket if you prefer; set a monthly budget and bucket per category or subcategory, or one budget for a whole category with subcategories (shown on the Overview too); switch between a month, a whole year or a range of months, with the view kept in the URL; click any amount to see its transactions. *Export CSV* saves the month, year or range on screen as a table of budgets against spending for a spreadsheet. Each month is measured against the take-home pay you had then (from your pay history on the Pay page, shown here read-only), so a pay rise doesn't rewrite past months
+- **Holidays** — trips coming up and past trips, each with its total, cost per night and a breakdown of where the money went (reimbursements netted off); headline figures across all trips; export a trip's cost as a PDF or CSV to share with the people you went with (your notes and the list of transactions are only included if you tick them); add and edit trips in a dialog with a searchable flag picker that suggests a flag from the destination
 - **Purchase check** — before you buy something, enter its price to see how many hours of work it costs (from your take-home pay and hours worked, with your hourly pay before and after tax), what the money could grow to by retirement if you invested it instead (at a yearly return you choose, up to the retirement age you set), and its cost per use over the years and how often you expect to use it. It shows your pay, hours and hourly rates read-only from the Pay page, with a link to change them there; your expected return and retirement date are summed up in one line under the item, with Change to edit them
 - **Pay** — your pay now (take-home, before tax, tax and deductions, hourly pay and hours a week, with the change since your last pay rise), a *Pay received* chart of the money that actually came in each month to the categories you choose as pay (for example Income › Salary and Freelance), stacked by source (biggest first) and compared with the take-home your pay history expected (click a bar to see its transactions), and your full pay history: add a pay change from any month, edit or remove one. Each pay applies from its month until the next change, so the Budget page shows each month against the pay you had then
 - **Payslips** — on the Pay page, add a payslip PDF to see what comes off your pay before it reaches your bank: income tax, National Insurance, your pension and your employer's, and other deductions such as a student loan, per payslip and in total for each UK tax year or all time. The PDF is read on your computer without AI and isn't kept; you check every figure beside the PDF before it's saved. Any that couldn't be read are left empty and flagged, and when more than one amount could be right you can pick from those found, with the one that makes the payslip add up marked. Each payslip is checked twice: that gross pay minus deductions equals net pay, and that the money arrived in your bank (*Matched*, *Amount differs* and by how much, or *No transaction found*), and you can pick the transaction yourself. Every underlined term explains itself in a tooltip. The same payslip can't be added twice. Taxable pay, your tax code and your National Insurance code are kept too, for the Tax page. Choose your pension account and the contributions count as money put in on the Investments page
-- **Tax** — the figures for your tax return, one UK tax year at a time. *Pay* lists each month from your payslips (gross, taxable, PAYE tax, National Insurance, pension, net, tax code and NI code) with totals. *Interest* adds up the interest on each bank account from your transactions, in the categories you choose, and you can add accounts you don't import and mark ISAs as tax-free. *Income* brings pay and interest together with dividends, self-employed, rental and other income you add. *Capital gains* are typed in against your investment accounts. From these it estimates the income tax and Capital Gains Tax for the year at England, Wales and Northern Ireland rates (2021/22 to 2026/27), takes off what you've paid through PAYE, and shows what you owe or are due back, how it was worked out, and the date to file and pay by. It warns you when the year isn't over or a month has no payslip. It's an estimate, not tax advice, and says what it leaves out
+- **Tax** — the figures for your tax return, one UK tax year at a time. *Pay* lists each month from your payslips (gross, taxable, PAYE tax, National Insurance, pension, net, tax code and NI code) with totals. *Interest* adds up the interest on each bank account from your transactions, in the categories you choose, and you can add accounts you don't import and mark ISAs as tax-free. *Income* brings pay and interest together with dividends, self-employed, rental and other income you add. *Capital gains* are typed in against your investment accounts. From these it estimates the income tax and Capital Gains Tax for the year at England, Wales and Northern Ireland rates (2021/22 to 2026/27), takes off what you've paid through PAYE, and shows what you owe or are due back, how it was worked out, and the date to file and pay by. It warns you when the year isn't over or a month has no payslip. It's an estimate, not tax advice, and says what it leaves out. *Export tax year* saves it all as one PDF for your accountant or your records, or any of its tables as a CSV (these include your employer, tax codes and account names)
 - **Investments & savings** — track what your investment and savings accounts are worth over time, kept apart from your bank accounts. Enter balances whenever you check them, and see totals by type, account or your own groups, with each change split into money put in (pension from your payslips included) and growth. *Deposits & Withdrawals* lists the transactions in your investing and saving categories, with monthly averages, and links them to accounts by words in their descriptions. *Projections* shows what your balances could grow to at the return, interest and monthly amounts you choose
 - **Settings** — accounts, categories, rules, backups and logs in one tabbed page. Each tab is a card with its main action at the top right; adding and editing happen in dialogs like the rest of the app, with edit and delete buttons that appear as you hover a row. Picking a bank fills in its usual statement layout and column headings; adding a subcategory starts from its parent's row; editing a rule shows how many transactions its keyword matches as you type
 - **Database Backups** — a copy of the database is saved every time SigmaSpend stops; make one any time from Settings → Backup; keeps the last 30 copies
@@ -44,6 +44,7 @@ To recapture them, run the dev app (`make dev`) with the sample data, then `node
 
 <p>
   <img src="docs/screenshots/14-split-payback.png" width="49%" alt="A £128.50 transfer from a friend split into two parts: £36 paying back a restaurant and £92.50 paying back flights, both bought in August" />
+  <img src="docs/screenshots/18-export-summary.png" width="49%" alt="Export summary dialog on the Overview: a period, set to September 2026, and a choice of PDF or CSV" />
 </p>
 
 <p>
@@ -65,6 +66,7 @@ To recapture them, run the dev app (`make dev`) with the sample data, then `node
 <p>
   <img src="docs/screenshots/16-tax.png" width="49%" alt="Tax page for 2026/27: a provisional £1,190.49 due back, from £3,083.90 of income tax and no Capital Gains Tax against £4,274.39 already paid through PAYE, with notes that the year isn't over and which payslips are missing, then each month's pay, tax, National Insurance, pension and codes" />
   <img src="docs/screenshots/17-tax-income.png" width="49%" alt="Tax page tables: interest by account with a tax-free tick box, capital gains by investment account, and income bringing together pay, interest, dividends and weekend tutoring" />
+  <img src="docs/screenshots/19-export-tax.png" width="49%" alt="Export tax year dialog for 2026/27: a choice of PDF or CSV, with CSV picked and a list to choose which table to download" />
 </p>
 
 <p>
@@ -102,24 +104,24 @@ sigmaspend/
 │       ├── api/                      # Centralised Axios API client
 │       ├── app/                      # Routes, layout (sidebar), shared app data
 │       ├── pages/                    # Overview, Transactions, Budget, Holidays, Purchase check, Pay, Tax, Investments, Settings
-│       ├── components/               # Shared UI components (form dialog, modals, category picker, toasts, Settings panel)
+│       ├── components/               # Shared UI components (form dialog, modals, category picker, toasts, printed reports, Settings panel)
 │       ├── features/
 │       │   ├── analytics/            # Charts and summary views
-│       │   ├── dashboard/            # Overview dashboard cards and charts
+│       │   ├── dashboard/            # Overview dashboard cards and charts, summary export
 │       │   ├── automation/           # Rules tab: rule list, add/edit dialog with a live match count
 │       │   ├── backup/               # Database backup UI
 │       │   ├── bank-accounts/        # Accounts tab: account list and add/edit dialog
-│       │   ├── budget/               # Budget: 60/30/10 plan, category budgets, month / year / range views
+│       │   ├── budget/               # Budget: 60/30/10 plan, category budgets, month / year / range views, CSV export
 │       │   ├── categories/           # Categories tab: categories, subcategories and add dialog
-│       │   ├── holidays/             # Trips: cards with spending breakdowns, add/edit dialog, flag picker
+│       │   ├── holidays/             # Trips: cards with spending breakdowns, add/edit dialog, flag picker, cost report export
 │       │   ├── ledger/               # Transactions table, filters, bulk actions, transaction panel, split and payback editor, rule builder
 │       │   ├── pay/                  # Pay: today's pay tiles, pay-received chart by source, payslips (add, check, match to the bank, totals), pay history editor
-│       │   ├── tax/                  # Tax: a tax year's pay, interest, income and capital gains, and the estimate
+│       │   ├── tax/                  # Tax: a tax year's pay, interest, income and capital gains, the estimate, and the tax year export
 │       │   ├── investments/          # Investments & savings: accounts and balances, groups, totals over time by type / account / group, monthly contributions, projections
 │       │   ├── purchase-check/       # Purchase check: work-hours, missed growth and cost-per-use calculator
 │       │   └── logs-viewer/          # Structured log browser
 │       ├── styles/                   # Global CSS
-│       └── utils/                    # Date formatters, category helpers
+│       └── utils/                    # Date formatters, category helpers, CSV files
 │
 └── backend/                   # FastAPI backend
     ├── app/
@@ -614,7 +616,7 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_expense_service.py` | Core business logic |
 | `test_utilities.py` | Date parsing |
 
-### Frontend (Vitest + React Testing Library) — 627 tests
+### Frontend (Vitest + React Testing Library) — 671 tests
 
 ```bash
 cd frontend
@@ -623,11 +625,11 @@ npm run test:watch   # watch mode
 npm run test:coverage
 ```
 
-Helpers tested: net spending and savings (`spending`), budget maths (`budgetMath`), trip dates, breakdowns and flags (`holidayUtils`), Overview figures (`dashboard`), rule keywords (`ruleKeyword`), splits and paybacks (`splits`), pay history (`pay`), purchase check maths (`purchaseMath`), pay changes and pay received by source (`payUtils`), payslip forms and checks (`payslipUtils`), investment projections, balance history, account and group totals, the type / account / group split, and deposit periods and totals (`investmentMath`)
+Helpers tested: net spending and savings (`spending`), budget maths (`budgetMath`), trip dates, breakdowns and flags (`holidayUtils`), Overview figures (`dashboard`), exported summaries and trip reports (`spendingReport`, `tripReport`, `taxPack`, `budgetCsv`), CSV files (`csv`), rule keywords (`ruleKeyword`), splits and paybacks (`splits`), pay history (`pay`), purchase check maths (`purchaseMath`), pay changes and pay received by source (`payUtils`), payslip forms and checks (`payslipUtils`), investment projections, balance history, account and group totals, the type / account / group split, and deposit periods and totals (`investmentMath`)
 
 Hooks tested: `useExpenses`, `useExpenseAnalytics`, `useRules`, `useAccounts`, `useBanks`, `useBudget`, `useCategories`, `useHolidays`, `useExpenseFilters`, `useLogs`, `usePaySettings`
 
-Components tested: `TransactionPanel`, `SplitEditor`, `PurchaseSearchLinks`, `SimilarTransactions`, `LedgerSection`, `LedgerTable`, `LedgerRowRead`, `LedgerFilters`, `BulkActionsPanel`, `CategoryPicker`, `ConfirmationModal`, `ImportStatementDialog`, `Dashboard`, `BudgetSection`, `Trips`, `TripDialog`, `BackupSection`, `PurchaseCheck`, `PayOverview`, `Payslips`, `TaxOverview`, `Term` (tooltips), plus the app routes
+Components tested: `TransactionPanel`, `SplitEditor`, `PurchaseSearchLinks`, `SimilarTransactions`, `LedgerSection`, `LedgerTable`, `LedgerRowRead`, `LedgerFilters`, `BulkActionsPanel`, `CategoryPicker`, `ConfirmationModal`, `ImportStatementDialog`, `SpendingExportDialog`, `TripExportDialog`, `TaxExportDialog`, `Dashboard`, `BudgetSection`, `Trips`, `TripDialog`, `BackupSection`, `PurchaseCheck`, `PayOverview`, `Payslips`, `TaxOverview`, `Term` (tooltips), plus the app routes
 
 ---
 

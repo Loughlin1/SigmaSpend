@@ -45,7 +45,7 @@ function Breakdown({ items, total }) {
   );
 }
 
-export default function TripCard({ holiday, today, onOpenTransactions, onEdit, onDelete }) {
+export default function TripCard({ holiday, today, onOpenTransactions, onExport, onEdit, onDelete }) {
   const spend = Number(holiday.total_spend) || 0;
   const count = holiday.expense_count || 0;
   const linked = count > 0 || spend !== 0;
@@ -132,6 +132,9 @@ export default function TripCard({ holiday, today, onOpenTransactions, onEdit, o
           )}
         </span>
         <span className="trip-card__actions">
+          {linked && (
+            <button type="button" className="inlineButton" onClick={() => onExport(holiday)} aria-label={`Export ${holiday.name}`}>Export</button>
+          )}
           <button type="button" className="inlineButton" onClick={() => onEdit(holiday)} aria-label={`Edit ${holiday.name}`}>Edit</button>
           <button type="button" className="inlineButton trip-card__delete" onClick={() => onDelete(holiday)} aria-label={`Delete ${holiday.name}`}>Delete</button>
         </span>

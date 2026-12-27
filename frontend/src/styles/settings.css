@@ -140,6 +140,63 @@
 .settings-subcats { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
 .settings-subcats .link-button { font-size: 0.8rem; margin-left: 0.25rem; }
 
+/* A subcategory chip: its name opens the edit dialog, its × the delete one */
+.settings-chip--editable { gap: 0; padding: 0; align-items: stretch; }
+
+.settings-chip__edit,
+.settings-chip__delete {
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.settings-chip__edit { padding: 0.1rem 0.2rem 0.1rem 0.5rem; border-radius: 999px 0 0 999px; }
+.settings-chip__delete { padding: 0.1rem 0.45rem 0.1rem 0.25rem; border-radius: 0 999px 999px 0; font-weight: 700; opacity: 0.55; }
+.settings-chip__edit:hover { background: #e2e8f0; }
+.settings-chip__delete:hover { background: #fed7d7; color: #c53030; opacity: 1; }
+.settings-chip__edit:focus-visible,
+.settings-chip__delete:focus-visible { outline: 2px solid #63b3ed; outline-offset: 1px; opacity: 1; }
+
+/* The transactions in a category, in its edit and delete dialogs */
+.category-transactions {
+  max-height: 15rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.category-transactions:focus-visible { outline: 2px solid #63b3ed; outline-offset: 1px; }
+
+.category-transactions__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+.category-transactions__row + .category-transactions__row { border-top: 1px solid #edf2f7; }
+.category-transactions__main { min-width: 0; }
+
+.category-transactions__description {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #1a202c;
+}
+
+.category-transactions__meta { font-size: 0.76rem; color: #718096; }
+.category-transactions__amount { flex-shrink: 0; font-variant-numeric: tabular-nums; color: #1a202c; }
+.category-transactions__amount--income { color: #276749; font-weight: 600; }
+
 /* Pagination under a table */
 .settings-pager {
   display: flex;

@@ -37,6 +37,22 @@ const renderManager = (props = {}) => {
 };
 
 describe('RuleManager', () => {
+  it('shows a subcategory’s own icon, or its parent’s', () => {
+    renderManager({
+      categories: [{ id: 1, name: 'Food', icon: '🍔', subcategories: [
+        { id: 3, name: 'Lunches' }, { id: 4, name: 'Coffee', icon: '☕' },
+      ] }],
+      rules: [
+        { id: 10, keyword: 'pret', category_id: 3, category: { id: 3, name: 'Lunches', icon: null } },
+        { id: 11, keyword: 'costa', category_id: 4, category: { id: 4, name: 'Coffee', icon: '☕' } },
+      ],
+    });
+    return waitFor(() => {
+      expect(screen.getByText('Lunches')).toHaveTextContent('🍔 Lunches');
+      expect(screen.getByText('Coffee')).toHaveTextContent('☕ Coffee');
+    });
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     rulesApi.preview.mockResolvedValue({ match_count: 4, uncategorised_count: 1, duplicate: false });

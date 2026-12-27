@@ -28,6 +28,13 @@ describe('budgetLines / linesWithSpent', () => {
     ]);
   });
 
+  it('gives a subcategory its own icon, or its parent’s', () => {
+    const lines = budgetLines([{ id: 1, name: 'Food', icon: '🍔', subcategories: [
+      { id: 11, name: 'Groceries' }, { id: 12, name: 'Coffee', icon: '☕' },
+    ] }]);
+    expect(lines.map(l => l.icon)).toEqual(['🍔', '☕', '🍔']);
+  });
+
   it('reads spending from the flows, and works out what was filed on the parent directly', () => {
     const lines = linesWithSpent(categories, { Food: f(230), Rent: f(900) }, { Groceries: f(150), Coffee: f(50) });
     expect(Object.fromEntries(lines.map(l => [l.key, l.spent]))).toEqual({

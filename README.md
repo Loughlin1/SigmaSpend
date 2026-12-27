@@ -21,7 +21,7 @@ A modern local personal finance tracker.
 - **Payslips** — on the Pay page, add a payslip PDF to see what comes off your pay before it reaches your bank: income tax, National Insurance, your pension and your employer's, and other deductions such as a student loan, per payslip and in total for each UK tax year or all time. The PDF is read on your computer without AI and isn't kept; you check every figure beside the PDF before it's saved. Any that couldn't be read are left empty and flagged, and when more than one amount could be right you can pick from those found, with the one that makes the payslip add up marked. Each payslip is checked twice: that gross pay minus deductions equals net pay, and that the money arrived in your bank (*Matched*, *Amount differs* and by how much, or *No transaction found*), and you can pick the transaction yourself. Every underlined term explains itself in a tooltip. The same payslip can't be added twice. Taxable pay, your tax code and your National Insurance code are kept too, for the Tax page. Choose your pension account and the contributions count as money put in on the Investments page
 - **Tax** — the figures for your tax return, one UK tax year at a time. *Pay* lists each month from your payslips (gross, taxable, PAYE tax, National Insurance, pension, net, tax code and NI code) with totals. *Interest* adds up the interest on each bank account from your transactions, in the categories you choose, and you can add accounts you don't import and mark ISAs as tax-free. *Income* brings pay and interest together with dividends, self-employed, rental and other income you add. *Capital gains* are typed in against your investment accounts. From these it estimates the income tax and Capital Gains Tax for the year at England, Wales and Northern Ireland rates (2021/22 to 2026/27), takes off what you've paid through PAYE, and shows what you owe or are due back, how it was worked out, and the date to file and pay by. It warns you when the year isn't over or a month has no payslip. It's an estimate, not tax advice, and says what it leaves out. *Export tax year* saves it all as one PDF for your accountant or your records, or any of its tables as a CSV (these include your employer, tax codes and account names)
 - **Investments & savings** — track what your investment and savings accounts are worth over time, kept apart from your bank accounts. Enter balances whenever you check them, and see totals by type, account or your own groups, with each change split into money put in (pension from your payslips included) and growth. *Deposits & Withdrawals* lists the transactions in your investing and saving categories, with monthly averages, and links them to accounts by words in their descriptions. *Projections* shows what your balances could grow to at the return, interest and monthly amounts you choose
-- **Settings** — accounts, categories, rules, backups and logs in one tabbed page. Each tab is a card with its main action at the top right; adding and editing happen in dialogs like the rest of the app, with edit and delete buttons that appear as you hover a row. Picking a bank fills in its usual statement layout and column headings; adding a subcategory starts from its parent's row; editing a rule shows how many transactions its keyword matches as you type
+- **Settings** — accounts, categories, rules, backups and logs in one tabbed page. Each tab is a card with its main action at the top right; adding and editing happen in dialogs like the rest of the app, with edit and delete buttons that appear as you hover a row. Picking a bank fills in its usual statement layout and column headings; adding a subcategory starts from its parent's row; rename a category, change its icon or move a subcategory under another one, or delete it, choosing where its transactions and rules go. Both dialogs list the transactions filed there, and deleting says which subcategories, rules and budgets are affected; editing a rule shows how many transactions its keyword matches as you type
 - **Database Backups** — a copy of the database is saved every time SigmaSpend stops; make one any time from Settings → Backup; keeps the last 30 copies
 - **Logs Viewer** — structured log browser with level and module filters. Uploaded statements and payslips are never logged, and amounts, descriptions and balances are hidden
 
@@ -55,6 +55,7 @@ To recapture them, run the dev app (`make dev`) with the sample data, then `node
 <p>
   <img src="docs/screenshots/00-import.png" width="49%" alt="Import bank statement dialog" />
   <img src="docs/screenshots/07-settings-rules.png" width="49%" alt="Settings: the Rules tab, with a search box and a table of keywords, where each looks and the category it files into" />
+  <img src="docs/screenshots/20-delete-category.png" width="49%" alt="Deleting the Groceries category: its two subcategories go too, a choice of where to move its 23 transactions and 5 rules, and a scrolling list of those transactions" />
 </p>
 
 <p>
@@ -112,7 +113,7 @@ sigmaspend/
 │       │   ├── backup/               # Database backup UI
 │       │   ├── bank-accounts/        # Accounts tab: account list and add/edit dialog
 │       │   ├── budget/               # Budget: 60/30/10 plan, category budgets, month / year / range views, CSV export
-│       │   ├── categories/           # Categories tab: categories, subcategories and add dialog
+│       │   ├── categories/           # Categories tab: categories, subcategories, add/edit and delete dialogs
 │       │   ├── holidays/             # Trips: cards with spending breakdowns, add/edit dialog, flag picker, cost report export
 │       │   ├── ledger/               # Transactions table, filters, bulk actions, transaction panel, split and payback editor, rule builder
 │       │   ├── pay/                  # Pay: today's pay tiles, pay-received chart by source, payslips (add, check, match to the bank, totals), pay history editor
@@ -420,6 +421,10 @@ All endpoints are prefixed with `/api/v1`.
 |---|---|---|
 | `GET` | `/categories/` | List all categories and subcategories |
 | `POST` | `/categories/` | Create category or subcategory |
+| `PUT` | `/categories/{id}` | Change its `name`, `icon` and `parent_id` (null makes it a main category) |
+| `DELETE` | `/categories/{id}?move_to=…` | Delete it, its subcategories and their budgets. Transactions and rules move to `move_to`; without it, transactions become uncategorised and the rules are deleted |
+| `GET` | `/categories/{id}/usage` | What deleting it would affect: counts of transactions, rules, budgets and subcategories, and whether it counts as pay, investing, saving or interest |
+| `GET` | `/categories/{id}/transactions` | Every transaction filed in it or its subcategories, newest first; a split one shows only the amount filed there |
 | `PATCH` | `/categories/{id}/bucket` | Assign category to a budget bucket |
 
 ### Automation Rules — `/rules`
@@ -579,7 +584,7 @@ curl -X POST http://localhost:8100/api/v1/backup/trigger
 
 ## Testing
 
-### Backend (pytest) — 523 tests
+### Backend (pytest) — 538 tests
 
 ```bash
 cd backend
@@ -595,6 +600,7 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_splits.py` | Splitting transactions, linking paybacks to purchases, and how both count in totals, filters, trips, rules and investments |
 | `test_dev_seeder_payback.py` | The sample data's payback |
 | `test_holidays.py` | Holiday CRUD, expense unlinking, computed fields |
+| `test_categories.py` | Adding, editing, moving and deleting categories, and what happens to their transactions, splits, rules, budgets and settings |
 | `test_budgets.py` | Budget upsert/delete |
 | `test_bucket_budgets.py` | Bucket budget upsert/delete |
 | `test_income.py` | Settings get/partial update, validation, pay categories |
@@ -616,7 +622,7 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_expense_service.py` | Core business logic |
 | `test_utilities.py` | Date parsing |
 
-### Frontend (Vitest + React Testing Library) — 683 tests
+### Frontend (Vitest + React Testing Library) — 697 tests
 
 ```bash
 cd frontend
@@ -629,7 +635,7 @@ Helpers tested: net spending and savings (`spending`), budget maths (`budgetMath
 
 Hooks tested: `useExpenses`, `useExpenseAnalytics`, `useRules`, `useAccounts`, `useBanks`, `useBudget`, `useCategories`, `useHolidays`, `useExpenseFilters`, `useLogs`, `usePaySettings`
 
-Components tested: `TransactionPanel`, `SplitEditor`, `PurchaseSearchLinks`, `SimilarTransactions`, `LedgerSection`, `LedgerTable`, `LedgerRowRead`, `LedgerFilters`, `BulkActionsPanel`, `CategoryPicker`, `ConfirmationModal`, `ImportStatementDialog`, `SpendingExportDialog`, `TripExportDialog`, `TaxExportDialog`, `Dashboard`, `BudgetSection`, `Trips`, `TripDialog`, `BackupSection`, `PurchaseCheck`, `PayOverview`, `Payslips`, `TaxOverview`, `Term` (tooltips), plus the app routes
+Components tested: `TransactionPanel`, `SplitEditor`, `PurchaseSearchLinks`, `SimilarTransactions`, `LedgerSection`, `LedgerTable`, `LedgerRowRead`, `LedgerFilters`, `BulkActionsPanel`, `CategoryPicker`, `ConfirmationModal`, `ImportStatementDialog`, `SpendingExportDialog`, `TripExportDialog`, `TaxExportDialog`, `Dashboard`, `BudgetSection`, `Trips`, `TripDialog`, `BackupSection`, `PurchaseCheck`, `PayOverview`, `Payslips`, `TaxOverview`, `CategoryManager`, `Term` (tooltips), plus the app routes
 
 ---
 

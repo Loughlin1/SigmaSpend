@@ -71,6 +71,11 @@ describe('getCategoryDisplay', () => {
     expect(getCategoryDisplay(11, CATEGORIES)).toEqual({ icon: '🍔', name: 'Groceries' });
   });
 
+  it('uses a subcategory’s own icon when it has one', () => {
+    const cats = [{ id: 1, name: 'Food', icon: '🍔', subcategories: [{ id: 13, name: 'Coffee', icon: '☕' }] }];
+    expect(getCategoryDisplay(13, cats)).toEqual({ icon: '☕', name: 'Coffee' });
+  });
+
   it('returns the correct name for another subcategory', () => {
     expect(getCategoryDisplay(12, CATEGORIES)).toEqual({ icon: '🍔', name: 'Restaurants' });
   });

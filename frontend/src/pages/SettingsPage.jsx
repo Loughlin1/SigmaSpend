@@ -51,11 +51,13 @@ export function AccountsSettings() {
 }
 
 export function CategoriesSettings() {
-  const { categories, categoriesLoading, categoriesError, createCategory } = useAppData();
+  const { categories, categoriesLoading, categoriesError, createCategory, updateCategory, deleteCategory } = useAppData();
   return (
     <CategoryManager
       categories={categories}
       onCreateCategory={createCategory}
+      onUpdateCategory={updateCategory}
+      onDeleteCategory={deleteCategory}
       loading={categoriesLoading}
       error={categoriesError}
     />

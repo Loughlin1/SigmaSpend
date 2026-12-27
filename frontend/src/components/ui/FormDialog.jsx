@@ -14,6 +14,7 @@ export default function FormDialog({
   submitLabel = 'Save',
   savingLabel = 'Saving…',
   saving = false,
+  danger = false, // a red primary button, for deleting
   error = null,
   className = '',
   children,
@@ -57,7 +58,7 @@ export default function FormDialog({
 
           <div className="import-dialog__actions">
             <button type="button" className="inlineButton" onClick={onClose} disabled={saving}>Cancel</button>
-            <button type="submit" className="button" disabled={saving}>{saving ? savingLabel : submitLabel}</button>
+            <button type="submit" className={`button${danger ? ' import-dialog__submit--danger' : ''}`} disabled={saving}>{saving ? savingLabel : submitLabel}</button>
           </div>
         </form>
       </div>

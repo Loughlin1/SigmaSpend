@@ -27,5 +27,16 @@ export default function useCategories() {
     }
   }, [fetchCategories]);
 
-  return { categories, loading, fetchCategories, createCategory };
+  const updateCategory = useCallback(async (id, data) => {
+    const updated = await categoryApi.update(id, data);
+    await fetchCategories();
+    return updated;
+  }, [fetchCategories]);
+
+  const deleteCategory = useCallback(async (id, moveTo = null) => {
+    await categoryApi.delete(id, moveTo);
+    await fetchCategories();
+  }, [fetchCategories]);
+
+  return { categories, loading, fetchCategories, createCategory, updateCategory, deleteCategory };
 }

@@ -45,11 +45,14 @@ class PayslipSave(BaseModel):
     pay_date: Date
     period: Optional[str] = Field(default=None, max_length=60)
     gross_pay: Money
+    taxable_pay: Optional[Money] = None
     income_tax: Optional[SignedMoney] = None  # negative for a tax refund
     national_insurance: Optional[SignedMoney] = None
     pension_employee: Optional[Money] = None
     pension_employer: Optional[Money] = None
     net_pay: Money
+    tax_code: Optional[str] = Field(default=None, max_length=20)
+    ni_code: Optional[str] = Field(default=None, max_length=5)
     pension_before_gross: bool = False
     pension_account_id: Optional[int] = None
     deductions: List[Deduction] = Field(default_factory=list, max_length=30)
@@ -65,6 +68,11 @@ class PayslipSave(BaseModel):
     @classmethod
     def _period(cls, v):
         return (v or "").strip() or None
+
+    @field_validator("tax_code", "ni_code")
+    @classmethod
+    def _code(cls, v):
+        return " ".join((v or "").upper().split()) or None
 
 
 class PayslipCreate(PayslipSave):
@@ -117,6 +125,9 @@ class PayslipOut(BaseModel):
     period: Optional[str] = None
     tax_year: str
     gross_pay: float
+    taxable_pay: Optional[float] = None
+    tax_code: Optional[str] = None
+    ni_code: Optional[str] = None
     income_tax: Optional[float] = None
     national_insurance: Optional[float] = None
     pension_employee: Optional[float] = None

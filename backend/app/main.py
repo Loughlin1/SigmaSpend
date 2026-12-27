@@ -18,7 +18,7 @@ from app.middleware import register_middleware
 from app.api.deps import require_api_key
 from app.database.session import SessionLocal, engine, Base
 from app.database.seeder import seed_database_if_empty
-from app.api.endpoints import upload, expenses, categories, rules, accounts, banks, logs, budgets, income, bucket_budgets, holidays, backup, pay_periods, investments, payslips
+from app.api.endpoints import upload, expenses, categories, rules, accounts, banks, logs, budgets, income, bucket_budgets, holidays, backup, pay_periods, investments, payslips, tax
 from app.services.backup import backup_on_shutdown
 # Import models to ensure they're registered with Base.metadata
 from app.models.bank_account import BankAccount
@@ -33,6 +33,7 @@ from app.models.holiday import Holiday
 from app.models.pay_period import PayPeriod
 from app.models.investment_account import InvestmentAccount, AccountBalance, InvestmentAccountGroup
 from app.models.payslip import Payslip, PayslipDeduction
+from app.models.tax_entry import TaxEntry
 
 
 @asynccontextmanager
@@ -139,6 +140,7 @@ app.include_router(bucket_budgets.router, prefix=f"{settings.API_V1_STR}/bucket-
 app.include_router(income.router, prefix=f"{settings.API_V1_STR}/income", tags=["Income"], **_auth)
 app.include_router(pay_periods.router, prefix=f"{settings.API_V1_STR}/pay-periods", tags=["Pay"], **_auth)
 app.include_router(payslips.router, prefix=f"{settings.API_V1_STR}/payslips", tags=["Payslips"], **_auth)
+app.include_router(tax.router, prefix=f"{settings.API_V1_STR}/tax", tags=["Tax"], **_auth)
 app.include_router(investments.router, prefix=f"{settings.API_V1_STR}/investments", tags=["Investments"], **_auth)
 app.include_router(holidays.router, prefix=f"{settings.API_V1_STR}/holidays", tags=["Holidays"], **_auth)
 app.include_router(backup.router, prefix=f"{settings.API_V1_STR}/backup", tags=["Backup"], **_auth)

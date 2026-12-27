@@ -28,6 +28,7 @@ vi.mock('../features/holidays/components/Trips', () => ({
 vi.mock('../features/investments/components/InvestmentsOverview', () => ({
   default: ({ adding }) => <div>Investments section{adding && ' (adding balances)'}</div>,
 }));
+vi.mock('../features/tax/components/TaxOverview', () => ({ default: () => <div>Tax section</div> }));
 vi.mock('../features/budget/components/BudgetSection', () => ({ default: () => <div>Budget section</div> }));
 vi.mock('../features/bank-accounts/components/BankAccountList/BankAccountList', () => ({ default: () => <div>Accounts section</div> }));
 vi.mock('../features/categories/components/CategoryManager', () => ({ default: () => <div>Categories section</div> }));
@@ -160,6 +161,14 @@ describe('app routes', () => {
     expect(document.title).toBe('Investments & savings · SigmaSpend');
     fireEvent.click(screen.getByRole('button', { name: 'Update balances' }));
     expect(screen.getByText('Investments section (adding balances)')).toBeInTheDocument();
+  });
+
+  it('opens the Tax page from the sidebar', () => {
+    const router = renderAt('/');
+    fireEvent.click(screen.getByRole('link', { name: /Tax/ }));
+    expect(router.state.location.pathname).toBe('/tax');
+    expect(screen.getByRole('heading', { level: 1, name: 'Tax' })).toBeInTheDocument();
+    expect(screen.getByText('Tax section')).toBeInTheDocument();
   });
 
   it('shows the ledger on the Transactions page', () => {

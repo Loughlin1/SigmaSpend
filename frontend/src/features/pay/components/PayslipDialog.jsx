@@ -169,8 +169,13 @@ function ReviewStep({ payslip, reading, pdfUrl, pdfLocked, onSave, onClose }) {
           {field('pay_date', 'Pay date', { type: 'date' })}
           {field('period', 'Pay period (optional)')}
         </div>
-        {money('gross_pay')}
         <div className="import-dialog__row">
+          {field('tax_code', 'Tax code', { maxLength: 20, placeholder: 'e.g. 1257L' })}
+          {field('ni_code', 'NI code', { maxLength: 5, placeholder: 'e.g. A' })}
+        </div>
+        <div className="import-dialog__row">
+          {money('gross_pay')}
+          {money('taxable_pay')}
           {money('income_tax')}
           {money('national_insurance')}
           {money('pension_employee')}

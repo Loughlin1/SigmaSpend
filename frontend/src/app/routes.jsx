@@ -7,6 +7,7 @@ import BudgetPage from '../pages/BudgetPage';
 import HolidaysPage from '../pages/HolidaysPage';
 import PurchaseCheckPage from '../pages/PurchaseCheckPage';
 import PayPage from '../pages/PayPage';
+import TaxPage from '../pages/TaxPage';
 import InvestmentsPage from '../pages/InvestmentsPage';
 import SettingsPage, {
   AccountsSettings, CategoriesSettings, RulesSettings, BackupSettings, LogsSettings,
@@ -22,6 +23,7 @@ export const routes = [
       { path: 'holidays', element: <HolidaysPage /> },
       { path: 'purchase-check', element: <PurchaseCheckPage /> },
       { path: 'pay', element: <PayPage /> },
+      { path: 'tax', element: <TaxPage /> },
       { path: 'investments', element: <InvestmentsPage /> },
       {
         path: 'settings',

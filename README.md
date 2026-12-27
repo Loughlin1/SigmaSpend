@@ -22,7 +22,7 @@ A modern local personal finance tracker.
 - **Investments & savings** — track what your investment and savings accounts are worth over time, kept apart from your bank accounts. Enter balances whenever you check them, and see totals by type, account or your own groups, with each change split into money put in (pension from your payslips included) and growth. *Deposits & Withdrawals* lists the transactions in your investing and saving categories, with monthly averages, and links them to accounts by words in their descriptions. *Projections* shows what your balances could grow to at the return, interest and monthly amounts you choose
 - **Settings** — accounts, categories, rules, backups and logs in one tabbed page. Each tab is a card with its main action at the top right; adding and editing happen in dialogs like the rest of the app, with edit and delete buttons that appear as you hover a row. Picking a bank fills in its usual statement layout and column headings; adding a subcategory starts from its parent's row; editing a rule shows how many transactions its keyword matches as you type
 - **Database Backups** — a copy of the database is saved every time SigmaSpend stops; make one any time from Settings → Backup; keeps the last 30 copies
-- **Logs Viewer** — structured log browser with level and module filters
+- **Logs Viewer** — structured log browser with level and module filters. Uploaded statements and payslips are never logged, and amounts, descriptions and balances are hidden
 
 
 ---
@@ -450,6 +450,8 @@ Nothing sent to or returned by these is written to the log.
 | `GET` | `/backup/list` | List all backup files |
 
 ### Ingestion — `/upload`
+No transaction from a statement is written to the log; only file names, row counts and how the import went.
+
 | Method | Path | Description |
 |---|---|---|
 | `POST` | `/upload/statement?account_id=N` | Upload CSV or PDF statement; the summary's `import_batch` identifies the rows it added |
@@ -535,7 +537,7 @@ curl -X POST http://localhost:8100/api/v1/backup/trigger
 
 ## Testing
 
-### Backend (pytest) — 450 tests
+### Backend (pytest) — 467 tests
 
 ```bash
 cd backend
@@ -562,6 +564,7 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_backup.py` | Backup endpoints |
 | `test_backup_service.py` | `run_backup()`, `list_backups()`, pruning, backup on shutdown |
 | `test_logs.py` | Log filtering |
+| `test_log_privacy.py` | Nothing from an uploaded statement reaches the log; only JSON bodies are logged, with sensitive fields hidden at any depth |
 | `test_rules.py` | Rule CRUD, match preview, filing uncategorised matches |
 | `test_upload.py` | CSV/PDF statement upload |
 | `test_analytics.py` | Aggregation queries |

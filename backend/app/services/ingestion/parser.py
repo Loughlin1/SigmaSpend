@@ -19,6 +19,8 @@ logger = logging.getLogger("sigmaspend")
 
 
 class StatementParserService:
+    """Never log text from the statement, exception messages included: the log is shown in Settings."""
+
     @classmethod
     def get_account_bank_config(cls, db: Session, account_id: int) -> dict:
         account = db.query(BankAccount).filter(BankAccount.id == account_id).first()
@@ -162,7 +164,7 @@ class StatementParserService:
         reader = csv.DictReader(csv_file)
         headers = reader.fieldnames or []
         if mappings["date_column"] not in headers or mappings["description_column"] not in headers:
-            logger.error(f"[parser] Ingestion aborted. Configured mappings do not match CSV headers: {headers}")
+            logger.error(f"[parser] Ingestion aborted. Configured mappings do not match the file's {len(headers)} column headings.")
             return {"added": 0, "skipped": 0, "errors": len(file_contents.splitlines())}
 
         # Tracking metrics
@@ -234,7 +236,7 @@ class StatementParserService:
 
             except Exception as row_error:
                 error_count += 1
-                logger.warning(f"[parser] Skipped row #{row_num} due to formatting exception: {str(row_error)}")
+                logger.warning(f"[parser] Skipped row #{row_num} due to formatting exception: {type(row_error).__name__}")
                 continue
 
         db.commit()

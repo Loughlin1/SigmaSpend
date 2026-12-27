@@ -41,7 +41,7 @@ def match_rule_based_category(expense_obj: Expense, db_rules: List[CategoryRule]
             matched_keyword = match.group(1).lower()
             # Safely return the category mapping assigned to that keyword token
             if matched_keyword in rule_map:
-                logger.info(f"[classifier] Rule match successful: Found keyword '{matched_keyword}' in field '{match_field}'.")
+                logger.info(f"[classifier] Rule match successful in field '{match_field}'.")
                 return rule_map[matched_keyword]
 
     return "Uncategorized"

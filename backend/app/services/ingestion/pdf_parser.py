@@ -21,6 +21,7 @@ class PDFStatementParser:
     """
     Spatial PDF parser. Reconstructs table rows from word bounding boxes,
     using configurable column-gap detection to split columns with double spaces.
+    Never log text from the statement: the log is shown in Settings.
 
     Regex format: 3 groups (date)(description)(amount) where amount has a CR/DR suffix.
     """
@@ -73,15 +74,13 @@ class PDFStatementParser:
                         continue
 
                     if gap_log:
-                        logger.debug(f"[PDF GAPS] {reconstructed!r}")
                         logger.debug(f"[PDF GAPS] {' | '.join(gap_log)}")
 
                     if any(kw in reconstructed.lower() for kw in config["bypass_keywords"]):
                         continue
 
-                    logger.debug(f"[PDF LINE] {reconstructed!r}")
-
                     match = config["row_pattern"].match(reconstructed)
+                    logger.debug(f"[PDF LINE] page {page_idx}: {len(line_words)} words, row={bool(match)}")
                     if match:
                         pending = cls._flush_and_parse(
                             pending, match, statement_years,
@@ -92,7 +91,7 @@ class PDFStatementParser:
                         continuation = reconstructed.strip()
                         if continuation:
                             pending["description"] += " " + continuation
-                            logger.debug(f"[PDF CONT] appended: {continuation!r}")
+                            logger.debug("[PDF CONT] appended to the row above")
 
                 cls._flush_pending(
                     pending, account_id, db, all_rules, category_map,
@@ -181,13 +180,13 @@ class PDFStatementParser:
 
         parts = [line_words[0]["text"]]
         gap_log = []
-        for i, (prev, curr) in enumerate(zip(line_words, line_words[1:])):
+        for i, curr in enumerate(line_words[1:]):
             gap = gaps[i]
             is_col = gap > threshold
             parts.append("  " if is_col else " ")
             parts.append(curr["text"])
             tag = f"[COL thr={threshold:.1f}]" if is_col else ""
-            gap_log.append(f"'{prev['text']}'→'{curr['text']}' gap={gap:.1f}px {tag}")
+            gap_log.append(f"gap={gap:.1f}px {tag}")
 
         return "".join(parts).strip(), gap_log
 
@@ -247,7 +246,7 @@ class PDFStatementParser:
             }
         except Exception as e:
             counters["error"] += 1
-            logger.warning(f"[PDF] Could not parse matched line: {e}")
+            logger.warning(f"[PDF] Could not parse matched line: {type(e).__name__}")
             return None
 
     @staticmethod
@@ -298,11 +297,11 @@ class PDFStatementParser:
 
             db.add(new_expense)
             counters["added"] += 1
-            logger.debug(f"✅ [PDF] {date_string} | {description} | £{amount} | income={is_income}")
+            logger.debug("✅ [PDF] Row added")
 
         except Exception as e:
             counters["error"] += 1
-            logger.warning(f"[PDF] Failed to flush row: {e}")
+            logger.warning(f"[PDF] Failed to flush row: {type(e).__name__}")
 
     # ------------------------------------------------------------------ #
     #  Year detection                                                      #
@@ -322,7 +321,7 @@ class PDFStatementParser:
                         logger.info(f"[PDF Year] Found: {years}")
                         return years
         except Exception as e:
-            logger.warning(f"[PDF Year] Error scanning: {e}")
+            logger.warning(f"[PDF Year] Error scanning: {type(e).__name__}")
 
         logger.warning(f"[PDF Year] Falling back to current year: {current_year}")
         return [current_year]

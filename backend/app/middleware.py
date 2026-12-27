@@ -16,30 +16,43 @@ MAX_PAYLOAD_BYTES = 8 * 1024
 _SENSITIVE_FIELDS = {
     "description", "amount", "monthly_net_income", "account_number",
     "sort_code", "balance", "password", "token", "secret",
+    "input",  # the rejected value, in a 422 reply
 }
 
 
+_MAX_SCRUB_DEPTH = 10
+
+
 def _scrub(obj: object, depth: int = 0) -> object:
-    if depth > 5 or not isinstance(obj, dict):
+    """Hide sensitive fields at any level, inside lists too. Anything nested too deep to check is hidden."""
+    if not isinstance(obj, (dict, list)):
         return obj
+    if depth > _MAX_SCRUB_DEPTH:
+        return "***"
+    if isinstance(obj, list):
+        return [_scrub(item, depth + 1) for item in obj]
     return {
         k: "***" if k.lower() in _SENSITIVE_FIELDS else _scrub(v, depth + 1)
         for k, v in obj.items()
     }
 
 
-def _truncate(raw: bytes) -> object:
-    if len(raw) > MAX_PAYLOAD_BYTES:
-        preview = raw[:MAX_PAYLOAD_BYTES].decode("utf-8", errors="replace")
-        return {"_truncated": True, "preview": preview, "original_bytes": len(raw)}
+def _loggable(raw: bytes, content_type: str) -> object:
+    """The body as it may be logged. Only JSON can be scrubbed field by field, so for anything else
+    (uploaded files, forms, text, broken or oversized JSON) only its type and size are given."""
+    mime = content_type.split(";")[0].strip().lower()
+    omitted = {"_omitted": mime or "unknown type", "original_bytes": len(raw)}
+    if mime != "application/json" or len(raw) > MAX_PAYLOAD_BYTES:
+        return omitted
     try:
-        return _json.loads(raw)
-    except _json.JSONDecodeError:
-        return raw.decode("utf-8", errors="replace")
+        return _scrub(_json.loads(raw))
+    except (ValueError, RecursionError):
+        return omitted
 
 
-# Payslips (the PDF and every figure on it) and tax figures are never written to the log, not even in part.
-_PRIVATE_PATHS = (f"{settings.API_V1_STR}/payslips", f"{settings.API_V1_STR}/tax")
+# Payslips, bank statements and tax figures: nothing sent to or returned by these is written to the log,
+# not even in part.
+_PRIVATE_PATHS = tuple(f"{settings.API_V1_STR}/{path}" for path in ("payslips", "upload", "tax"))
 
 
 MAX_REQUEST_BYTES = 50 * 1024 * 1024  # 50 MB overall request cap
@@ -79,7 +92,7 @@ def register_middleware(app: FastAPI) -> None:
         if method in ("POST", "PUT", "PATCH"):
             body_bytes = await request.body()
             if body_bytes and not private:
-                request_payload = _truncate(body_bytes)
+                request_payload = _loggable(body_bytes, request.headers.get("content-type", ""))
 
             async def _replay_receive():
                 return {"type": "http.request", "body": body_bytes, "more_body": False}
@@ -88,13 +101,13 @@ def register_middleware(app: FastAPI) -> None:
         elif method in ("GET", "DELETE"):
             params = dict(request.query_params)
             if params:
-                request_payload = params
+                request_payload = _scrub(params)
 
         http_extra = {"http_method": method, "http_path": path}
 
         logger.info(
             f"📥 Incoming: {method} {path} | Client IP: {client_host}",
-            extra={"payload": _scrub(request_payload), **http_extra},
+            extra={"payload": request_payload, **http_extra},
         )
 
         try:
@@ -110,12 +123,12 @@ def register_middleware(app: FastAPI) -> None:
             is_mutation = method in ("POST", "PUT", "PATCH", "DELETE")
             is_error = status_code >= 400
             content_type = response.headers.get("content-type", "")
-            if not private and (is_mutation or is_error) and "application/json" in content_type and response_body:
-                response_payload = _truncate(response_body)
+            if not private and (is_mutation or is_error) and response_body:
+                response_payload = _loggable(response_body, content_type)
 
             log_msg = f"📤 Response: {method} {path} -> Status: {status_code} | Latency: {process_time:.2f}ms"
             log_level = logger.warning if status_code >= 400 else logger.info
-            log_level(log_msg, extra={"payload": _scrub(response_payload), **http_extra})
+            log_level(log_msg, extra={"payload": response_payload, **http_extra})
 
             return StarletteResponse(
                 content=response_body,
@@ -128,6 +141,6 @@ def register_middleware(app: FastAPI) -> None:
             process_time = (time.time() - start_time) * 1000
             logger.error(
                 f"💥 Pipeline Crash: {method} {path} failed after {process_time:.2f}ms | Error: {type(e).__name__ if private else e}",
-                extra={"payload": _scrub(request_payload), **http_extra},
+                extra={"payload": request_payload, **http_extra},
             )
             raise e

@@ -17,6 +17,8 @@ export default function LedgerRowRead({
   holidays = [],
   categories = [],
   onQuickCategorize,        // (expense, categoryId|null) => void
+  onQuickAddHoliday,        // (expense, holiday) => void
+  onQuickRemoveHoliday,     // (expense) => void
 }) {
   const tdStyle = { padding: rowPadding };
   const [pickingCategory, setPickingCategory] = useState(false);
@@ -85,7 +87,19 @@ export default function LedgerRowRead({
           <span className="ledger-cell-desc__text" title={expense.description}>{expense.description}</span>
           {expense.holiday_name && (
             <span className="ledger-tag ledger-tag--holiday" title={`Part of ${expense.holiday_name}`}>
-              {assignedHoliday?.flag || '✈️'} {expense.holiday_name}
+              <span className="ledger-tag__name">{assignedHoliday?.flag || '✈️'} {expense.holiday_name}</span>
+              {/* A split transaction's holidays belong to its parts, so they change in the edit form. */}
+              {onQuickRemoveHoliday && !splits.length && (
+                <button
+                  type="button"
+                  className="ledger-tag__remove"
+                  title={`Remove from ${expense.holiday_name}`}
+                  aria-label={`Remove ${label} from ${expense.holiday_name}`}
+                  onClick={() => onQuickRemoveHoliday(expense)}
+                >
+                  ×
+                </button>
+              )}
             </span>
           )}
           {paidBack > 0 && (
@@ -94,12 +108,16 @@ export default function LedgerRowRead({
             </span>
           )}
           {suggestedHoliday && (
-            <span
+            <button
+              type="button"
               className="ledger-tag ledger-tag--suggested"
-              title={`Dated during "${suggestedHoliday.name}". Tick it and use Holiday in the selection bar to add it.`}
+              title={`Dated during ${suggestedHoliday.name}. Click to add it to this holiday`}
+              aria-label={`Add ${label} to ${suggestedHoliday.name}`}
+              onClick={() => onQuickAddHoliday?.(expense, suggestedHoliday)}
+              disabled={!onQuickAddHoliday}
             >
-              {suggestedHoliday.flag || '✈️'} {suggestedHoliday.name}?
-            </span>
+              <span aria-hidden="true">+ </span>{suggestedHoliday.flag || '✈️'} {suggestedHoliday.name}?
+            </button>
           )}
         </div>
         {splits.length > 0 && (

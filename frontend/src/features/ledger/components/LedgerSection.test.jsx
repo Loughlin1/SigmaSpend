@@ -66,6 +66,20 @@ describe('LedgerSection', () => {
     expect(expenseApi.getAll.mock.calls[0][0]).toMatchObject({ page: 3, skip: 50 });
   });
 
+  it('uses rows per page from the URL, and fetches again when it changes', async () => {
+    expenseApi.getAll.mockResolvedValue({
+      items: [{ id: 1, date: '29/09/2026', description: 'Coffee', amount: 3.5, is_income: false, account_id: 1, category_id: null }],
+      total_count: 300,
+    });
+    renderLedger('/transactions?page=3&per_page=50');
+    await screen.findByText('Coffee');
+    expect(expenseApi.getAll.mock.calls[0][0]).toMatchObject({ page: 3, limit: 50, skip: 100 });
+    const [select] = screen.getAllByRole('combobox', { name: 'Per page' });
+    expect(select).toHaveValue('50');
+    fireEvent.change(select, { target: { value: '100' } });
+    await waitFor(() => expect(lastFetch()).toMatchObject({ page: 1, limit: 100, skip: 0 }));
+  });
+
   it('moves a page number past the end back to the last page', async () => {
     expenseApi.getAll.mockResolvedValue({ items: [], total_count: 30 }); // 2 pages of 25
     renderLedger('/transactions?page=9');
@@ -113,14 +127,14 @@ describe('LedgerSection', () => {
       { id: 2, date: '28/09/2026', description: 'Pret', amount: 6.5, is_income: false, account_id: 1, category_id: 8, transaction_hash: 'def456' },
     ];
 
-    function renderWithRows() {
-      expenseApi.getAll.mockResolvedValue({ items: ROWS, total_count: 2 });
+    function renderWithRows(holidays = HOLIDAYS, { path = '/transactions', total = 2 } = {}) {
+      expenseApi.getAll.mockResolvedValue({ items: ROWS, total_count: total });
       return render(
-        <MemoryRouter initialEntries={['/transactions']}>
+        <MemoryRouter initialEntries={[path]}>
           <LedgerSection
             accountNameMap={{ 1: 'Current Account' }}
             categories={CATEGORIES}
-            holidays={HOLIDAYS}
+            holidays={holidays}
             triggerGlobalRefresh={vi.fn()}
           />
         </MemoryRouter>,
@@ -164,6 +178,58 @@ describe('LedgerSection', () => {
       expect(expenseApi.update.mock.calls[0][1]).not.toHaveProperty('holiday_id');
       fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
       await waitFor(() => expect(expenseApi.update).toHaveBeenLastCalledWith(1, expect.objectContaining({ category_id: null })));
+    });
+
+    it('removes a holiday from its × and can undo it', async () => {
+      expenseApi.update.mockResolvedValue({});
+      renderWithRows();
+      fireEvent.click(await screen.findByRole('button', { name: 'Remove Tesco from Paris' }));
+      await waitFor(() => expect(expenseApi.update).toHaveBeenCalledWith(1, expect.objectContaining({ holiday_id: null })));
+      expect(expenseApi.update.mock.calls[0][1]).not.toHaveProperty('category_id');
+      fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(expenseApi.update).toHaveBeenLastCalledWith(1, expect.objectContaining({ holiday_id: 1 })));
+    });
+
+    describe('suggested holiday', () => {
+      const ROME = { id: 9, name: 'Rome', flag: '🇮🇹', start_date: '2026-09-27', end_date: '2026-09-28' };
+
+      it('is added from its chip and can be undone', async () => {
+        expenseApi.update.mockResolvedValue({});
+        renderWithRows([...HOLIDAYS, ROME]);
+        fireEvent.click(await screen.findByRole('button', { name: 'Add Pret to Rome' }));
+
+        await waitFor(() => expect(expenseApi.update).toHaveBeenCalledWith(2, expect.objectContaining({ holiday_id: 9, date: '2026-09-28' })));
+        expect(expenseApi.update.mock.calls[0][1]).not.toHaveProperty('category_id');
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+        await waitFor(() => expect(expenseApi.update).toHaveBeenLastCalledWith(2, expect.objectContaining({ holiday_id: null })));
+      });
+
+      it('stays on the current page while it saves', async () => {
+        expenseApi.update.mockResolvedValue({});
+        renderWithRows([...HOLIDAYS, ROME], { path: '/transactions?page=2', total: 500 });
+        fireEvent.click(await screen.findByRole('button', { name: 'Add Pret to Rome' }));
+        await screen.findByRole('button', { name: 'Undo' });
+        expect(expenseApi.getAll.mock.calls.every(([params]) => params.page === 2)).toBe(true);
+      });
+
+      it('says so when it could not be added', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        expenseApi.update.mockRejectedValue(new Error('down'));
+        renderWithRows([...HOLIDAYS, ROME]);
+        fireEvent.click(await screen.findByRole('button', { name: 'Add Pret to Rome' }));
+        expect(await screen.findByText(/Couldn’t add it to the holiday/)).toBeInTheDocument();
+      });
+
+      it('is added from the view panel without opening the edit form', async () => {
+        expenseApi.update.mockResolvedValue({ ...ROWS[1], holiday_id: 9, holiday_name: 'Rome' });
+        renderWithRows([...HOLIDAYS, ROME]);
+        fireEvent.click(await screen.findByText('Pret'));
+        fireEvent.click(screen.getByRole('button', { name: 'Add it' }));
+        expect(await screen.findByText(/Added to Rome/)).toBeInTheDocument();
+        expect(expenseApi.update).toHaveBeenCalledWith(2, expect.objectContaining({ holiday_id: 9 }));
+        expect(screen.getByRole('dialog', { name: 'Transaction' })).toBeInTheDocument();
+      });
     });
 
     it('creates the rule after saving and reports how many it filed', async () => {

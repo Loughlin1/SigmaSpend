@@ -10,8 +10,8 @@ A modern local personal finance tracker.
 
 - **Overview** — the month at a glance: spent, income, saved, net and uncategorised count, a 12-month spending chart, where the money went, budgets and the latest transactions; every figure links through to the matching transactions. Spending is counted net per category: paybacks filed in the same category lower it, and both sides of a transfer between your accounts cancel out. Money moved into a category in the Savings bucket is shown as saved, never as spending or income, whether or not you import the savings account, and money you take back out comes off it; a budget on one is a target to reach. *Export summary* saves a month, a year, 12 months or any dates as a PDF to share or a CSV for a spreadsheet: totals, categories and month-by-month figures, without account names, notes or individual transactions
 - **Import** — import CSV/PDF bank statements from any page via the sidebar's *Import statement* button. When it finishes, the pop-up links straight to just the transactions that import added (or just its uncategorised ones), ready to categorise
-- **Transactions** — search (press `/`), filter and sort, with filters kept in the URL so views can be bookmarked and shared; money in / out / net totals for everything matching the filters; change a category straight from its chip (with Undo); bulk categorise, delete, export to CSV, re-run rules or assign a holiday
-- **Transaction panel** — open any transaction to view, edit or add it in one side panel: step through the page with ←/→, assign a holiday (with a suggestion when the date falls within a trip), and see *More like this* — the newest similar transactions, the last 12 months' total and monthly average. To work out what a purchase was for, jump to that day in Google Calendar, search the web for the bank's description, or search Gmail for a receipt or for the exact amount
+- **Transactions** — search (press `/`), filter and sort, with filters, page and rows per page kept in the URL so views survive a reload and can be bookmarked and shared; money in / out / net totals for everything matching the filters; change a category straight from its chip, or add a transaction to a suggested holiday with one click and take it out again with the × on its tag (all with Undo); bulk categorise, delete, export to CSV, re-run rules or assign a holiday
+- **Transaction panel** — open any transaction to view, edit or add it in one side panel: step through the page with ←/→, assign a holiday (when the date falls within a trip it is suggested, and *Add it* files it there without opening the edit form), and see *More like this* — the newest similar transactions, the last 12 months' total and monthly average. To work out what a purchase was for, jump to that day in Google Calendar, search the web for the bank's description, or search Gmail for a receipt or for the exact amount
 - **Splits and paybacks** — split a transaction into parts, each with its own category and holiday, when it covers several things. When someone pays you back, link the money (or each part of it) to the purchase it is for: it then lowers that purchase's category in the month you bought it, even if the money arrives months later, and the purchase shows how much has been paid back. The Transactions page keeps the real bank dates and amounts, so its totals for a month can differ from the Overview and Budget
 - **Automation Rules** — keyword rules that auto-categorise transactions on import. Make one from the transaction panel with a suggested, editable keyword and a live preview of what it would match, optionally filing the matching uncategorised transactions straight away; add, edit, search and delete them in Settings → Rules; re-running rules only fills in uncategorised transactions
 - **Budget** — split your take-home pay 60/30/10 into Needs, Wants and Savings and see how each month measured up (Savings counts what you put in to savings, less what you took out), with your own target per bucket if you prefer; set a monthly budget and bucket per category or subcategory, or one budget for a whole category with subcategories (shown on the Overview too); switch between a month, a whole year or a range of months, with the view kept in the URL; click any amount to see its transactions. *Export CSV* saves the month, year or range on screen as a table of budgets against spending for a spreadsheet. Each month is measured against the take-home pay you had then (from your pay history on the Pay page, shown here read-only), so a pay rise doesn't rewrite past months
@@ -579,7 +579,7 @@ curl -X POST http://localhost:8100/api/v1/backup/trigger
 
 ## Testing
 
-### Backend (pytest) — 506 tests
+### Backend (pytest) — 523 tests
 
 ```bash
 cd backend
@@ -616,7 +616,7 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_expense_service.py` | Core business logic |
 | `test_utilities.py` | Date parsing |
 
-### Frontend (Vitest + React Testing Library) — 671 tests
+### Frontend (Vitest + React Testing Library) — 683 tests
 
 ```bash
 cd frontend

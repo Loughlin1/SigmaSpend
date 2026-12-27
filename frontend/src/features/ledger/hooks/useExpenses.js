@@ -84,16 +84,6 @@ export default function useExpenses() {
     }
   }, [fetchExpenses]);
 
-  const updateExpense = useCallback(async (id, payload, activeFilters = {}) => {
-    try {
-      await expenseApi.update(id, payload);
-      await fetchExpenses(activeFilters);
-    } catch (err) {
-      console.error('Failed updating record', err);
-      throw err;
-    }
-  }, [fetchExpenses]);
-
   const deleteExpense = useCallback(async (id, activeFilters = {}) => {
     try {
       await expenseApi.delete(id);
@@ -118,7 +108,6 @@ export default function useExpenses() {
     setLimit,
     fetchExpenses,
     createExpense,
-    updateExpense,
     deleteExpense,
     setExpenses,
   };

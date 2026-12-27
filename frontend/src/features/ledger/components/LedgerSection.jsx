@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import LedgerFilters from './LedgerFilters';
 import { countActiveFilters } from '../utils/ledgerFilters';
+import { changePayload } from '../utils/ledgerFormat';
 import LedgerTable from './LedgerTable/LedgerTable';
 import TransactionPanel from './TransactionPanel';
 import { expenseApi, rulesApi } from '../../../api/client';
@@ -23,19 +24,15 @@ export default function LedgerSection({
     expenses,
     loading: expensesLoading,
     error: expensesError,
-    limit,
     totalCount,
     totals,
-    setLimit,
     fetchExpenses,
-    updateExpense,
-    deleteExpense
   } = useExpenses();
 
-  // Filters, sort and page come from the URL query string. Other pages "drill down"
+  // Filters, sort, page and rows per page come from the URL query string. Other pages "drill down"
   // into the ledger simply by linking to /transactions?<filters>.
   // Changing any filter also resets the page to 1.
-  const { filters, page, handleFilterChange: updateFilter, setPage } = useExpenseFilters();
+  const { filters, page, limit, handleFilterChange: updateFilter, setPage, setLimit } = useExpenseFilters();
   // The transaction panel: which transaction, and whether we're viewing, editing or adding.
   // `snapshot` keeps a transaction showing if it drops off the current page (e.g. a new one).
   const [panel, setPanel] = useState(null); // { mode, id, snapshot, saved }
@@ -100,8 +97,18 @@ export default function LedgerSection({
     setPanel({ mode: 'view', id: saved.id, snapshot: saved, saved: message });
   };
 
+  // Add a transaction to its suggested holiday from the view panel, without the edit form.
+  // The panel may have moved on to another transaction by the time this finishes.
+  const handlePanelAddHoliday = async (expense, holiday) => {
+    const saved = await expenseApi.update(expense.id, changePayload(expense, { holiday_id: holiday.id }));
+    await handleLocalRefresh();
+    setPanel(p => (p?.id === expense.id && p.mode === 'view'
+      ? { ...p, snapshot: saved, saved: `Added to ${holiday.name}` }
+      : p));
+  };
+
   const handlePanelDelete = async (id) => {
-    await deleteExpense(id, cleanParams);
+    await expenseApi.delete(id);
     await handleLocalRefresh();
     setPanel(null);
   };
@@ -155,11 +162,12 @@ export default function LedgerSection({
         categories={categories}
         holidays={holidays}
         onExpenseSaved={async (payload) => {
-          await updateExpense(payload.id, payload, cleanParams);
+          // Refresh once, on the current page, so rows don't shift under a quick second click.
+          await expenseApi.update(payload.id, payload);
           await handleLocalRefresh();
         }}
         onDelete={async (id) => {
-          await deleteExpense(id, cleanParams);
+          await expenseApi.delete(id);
           await handleLocalRefresh();
         }}
         onBulkUpdateSuccess={handleLocalRefresh}
@@ -170,7 +178,7 @@ export default function LedgerSection({
         totalCount={totalCount}
         totals={totals}
         onPageChange={setPage}
-        onLimitChange={(newLimit) => { setLimit(newLimit); setPage(1); }}
+        onLimitChange={setLimit}
       />
 
       {panel && (panel.mode === 'create' || panelExpense) && (
@@ -188,6 +196,7 @@ export default function LedgerSection({
           onCancelEdit={() => setPanel(p => ({ ...p, mode: 'view' }))}
           onClose={closePanel}
           onSave={handlePanelSave}
+          onAddHoliday={handlePanelAddHoliday}
           onDelete={handlePanelDelete}
           savedMessage={panel.saved}
           startWithRule={!!panel.withRule}

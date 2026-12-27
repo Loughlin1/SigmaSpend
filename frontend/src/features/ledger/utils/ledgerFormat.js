@@ -39,3 +39,17 @@ export function formatMoney(value, { signed = false } = {}) {
   if (n < 0) return `−${body}`;
   return signed && n > 0 ? `+${body}` : body;
 }
+
+// The body for changing just some fields of a saved transaction. The update endpoint needs
+// the basics every time, and leaves anything else it isn't sent (notes, splits…) as it is.
+export function changePayload(expense, fields) {
+  const date = parseLedgerDate(expense.date);
+  return {
+    account_id: expense.account_id,
+    date: date ? toIsoDate(date) : expense.date,
+    amount: expense.amount,
+    is_income: expense.is_income,
+    description: expense.description,
+    ...fields,
+  };
+}

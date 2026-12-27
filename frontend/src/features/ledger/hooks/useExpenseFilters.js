@@ -1,7 +1,7 @@
 // src/features/ledger/hooks/useExpenseFilters.js
 //
-// Ledger filters, sort order and page live in the URL query string
-// (e.g. /transactions?holiday_id=3&start_date=2026-01-01&page=2), so a filtered view
+// Ledger filters, sort order, page and rows per page live in the URL query string
+// (e.g. /transactions?holiday_id=3&start_date=2026-01-01&page=2&per_page=50), so a filtered view
 // survives a refresh, can be bookmarked, and other pages can link straight to it.
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router';
@@ -19,6 +19,9 @@ export const INITIAL_FILTERS = {
   import_batch: '',
   sort_date: 'desc',
 };
+
+export const PAGE_SIZES = [25, 50, 100];
+const DEFAULT_PAGE_SIZE = PAGE_SIZES[0];
 
 const FILTER_KEYS = Object.keys(INITIAL_FILTERS);
 
@@ -41,6 +44,11 @@ function parsePage(params) {
   return Number.isFinite(n) && n > 1 ? n : 1;
 }
 
+function parsePageSize(params) {
+  const n = Number(params.get('per_page'));
+  return PAGE_SIZES.includes(n) ? n : DEFAULT_PAGE_SIZE;
+}
+
 /** Build a URL query string for the ledger from a filters object (defaults are omitted). */
 export function buildLedgerSearch(filters = {}) {
   const params = new URLSearchParams();
@@ -59,6 +67,7 @@ export default function useExpenseFilters() {
 
   const filters = useMemo(() => parseFilters(searchParams), [searchParams]);
   const page = useMemo(() => parsePage(searchParams), [searchParams]);
+  const limit = useMemo(() => parsePageSize(searchParams), [searchParams]);
 
   // react-router does not queue several setSearchParams calls made in the same tick
   // (e.g. a date preset setting start_date then end_date), so each update builds on the
@@ -97,10 +106,21 @@ export default function useExpenseFilters() {
     });
   }, [updateParams]);
 
+  // A different page size moves every row to another page, so start again from page 1.
+  const setLimit = useCallback((newLimit) => {
+    updateParams((params) => {
+      if (newLimit === DEFAULT_PAGE_SIZE) params.delete('per_page');
+      else params.set('per_page', String(newLimit));
+      params.delete('page');
+    });
+  }, [updateParams]);
+
   return {
     filters,
     page,
+    limit,
     handleFilterChange,
     setPage,
+    setLimit,
   };
 }

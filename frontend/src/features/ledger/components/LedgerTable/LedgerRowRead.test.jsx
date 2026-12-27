@@ -53,7 +53,33 @@ describe('LedgerRowRead', () => {
 
   it('suggests a holiday whose dates cover the transaction', () => {
     renderRow({}, [{ id: 2, name: 'Lisbon', flag: '🇵🇹', start_date: '2024-07-30', end_date: '2024-08-04' }]);
-    expect(screen.getByText('🇵🇹 Lisbon?')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add Hotel to Lisbon' })).toHaveTextContent('🇵🇹 Lisbon?');
+  });
+
+  it('adds the suggested holiday with one click, without opening the row', () => {
+    const onQuickAddHoliday = vi.fn();
+    const onRowClick = vi.fn();
+    const lisbon = { id: 2, name: 'Lisbon', flag: '🇵🇹', start_date: '2024-07-30', end_date: '2024-08-04' };
+    renderRow({}, [lisbon], { onQuickAddHoliday, onRowClick });
+    fireEvent.click(screen.getByRole('button', { name: 'Add Hotel to Lisbon' }));
+    expect(onQuickAddHoliday).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), lisbon);
+    expect(onRowClick).not.toHaveBeenCalled();
+  });
+
+  it('removes the holiday from its ×, without opening the row', () => {
+    const onQuickRemoveHoliday = vi.fn();
+    const onRowClick = vi.fn();
+    renderRow({ holiday_id: 5, holiday_name: 'Lisbon' }, [], { onQuickRemoveHoliday, onRowClick });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Hotel from Lisbon' }));
+    expect(onQuickRemoveHoliday).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));
+    expect(onRowClick).not.toHaveBeenCalled();
+  });
+
+  it('has no × on a split transaction, whose parts hold the holiday', () => {
+    const splits = [{ id: 1, amount: 120, category_id: null, category_path: null }];
+    renderRow({ holiday_id: 5, holiday_name: 'Lisbon', splits }, [], { onQuickRemoveHoliday: vi.fn() });
+    expect(screen.getByText(/Lisbon/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Remove Hotel/ })).not.toBeInTheDocument();
   });
 
   it('shows the date on one short line with the full date as a tooltip', () => {

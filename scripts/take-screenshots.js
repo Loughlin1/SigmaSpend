@@ -61,6 +61,18 @@ const SHOTS = [
     act: (page) => page.getByLabel("Price").fill("249.99"),
   },
   { name: "09-pay", path: "/pay" },
+  {
+    // Scrolls to Payslips on the Pay page; nothing is saved.
+    name: "15-payslips",
+    path: "/pay",
+    act: async (page) => {
+      await page.getByRole("table", { name: "Payslips" }).waitFor();
+      await page.getByRole("heading", { name: "Payslips" }).evaluate((el) => {
+        el.scrollIntoView({ block: "start" });
+        window.scrollBy(0, -76);
+      });
+    },
+  },
   { name: "10-investments", path: "/investments" },
   {
     // Scrolls to Balances over time and switches the chart to "by account"; nothing is saved.

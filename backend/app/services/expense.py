@@ -9,6 +9,7 @@ from app.models.expense import Expense as ExpenseModel
 from app.models.category import Category as CategoryModel
 from app.models.category_rules import CategoryRule as CategoryRuleModel
 from app.schemas.expense import ExpenseCreate, ExpenseUpdate
+from app.services.payslip import PayslipService
 from app.services.split import SplitService, lines, load_options
 from app.services.utilities import parse_uk_date
 from app.exceptions import BadRequestError, ExpenseNotFoundError
@@ -229,6 +230,7 @@ class ExpenseService:
     def delete(db: Session, expense_id: int) -> None:
         expense = ExpenseService.get_by_id(db, expense_id)
         SplitService.before_delete(db, [expense_id])
+        PayslipService.before_transactions_deleted(db, [expense_id])
         db.delete(expense)
         db.commit()
         logger.info(f"Permanently deleted expense ID {expense_id}")
@@ -257,6 +259,7 @@ class ExpenseService:
     @staticmethod
     def bulk_delete(db: Session, expense_ids: List[int]) -> int:
         SplitService.before_delete(db, expense_ids)
+        PayslipService.before_transactions_deleted(db, expense_ids)
         deleted = db.query(ExpenseModel).filter(ExpenseModel.id.in_(expense_ids)).delete(
             synchronize_session=False
         )

@@ -34,7 +34,8 @@ export default function DepositsWithdrawals({
   const { transactions, loading, error } = movements;
 
   const accounts = summary.accounts ?? [];
-  const linkable = accounts.filter(a => a.match_terms?.length);
+  // Linked by their words, or by payslips naming them as the pension account.
+  const linkable = accounts.filter(a => a.match_terms?.length || transactions.some(t => t.linked_account_id === a.id));
   const linking = linkable.length > 0;
   const groups = summary.groups ?? [];
   const ofKind = transactions.filter(t => kind === 'all' || t.kind === kind);
@@ -47,7 +48,7 @@ export default function DepositsWithdrawals({
   const unlinked = shown.filter(t => t.linked_account_id == null).length;
   const totals = depositTotals(shown);
   const shownCategories = kind === 'investing' ? investing : kind === 'saving' ? saving : [...investing, ...saving];
-  const noCategories = investing.length === 0 && saving.length === 0;
+  const noCategories = investing.length === 0 && saving.length === 0 && transactions.length === 0;
 
   const openAll = onOpenTransactions && shownCategories.length > 0
     ? () => onOpenTransactions({ category: shownCategories.map(c => c.name).join(','), ...range })
@@ -75,6 +76,10 @@ export default function DepositsWithdrawals({
               Each is linked to an investment or savings account when it mentions one of the account’s words. By group,
               a group’s figures come from its accounts’ transactions; groups can share accounts, so they needn’t add up
               to the totals.
+            </p>
+            <p>
+              Pension taken from your pay never reaches your bank, so it comes from the payslips you add on the Pay
+              page: your contribution and your employer’s, on the pay date, for the pension account you chose there.
             </p>
           </HowItWorks>
           <CategoryChooser categories={categories} summary={summary} onSave={onSaveCategories} />
@@ -225,19 +230,19 @@ export default function DepositsWithdrawals({
                 </thead>
                 <tbody>
                   {shown.map(t => (
-                    <tr key={`${t.id}-${t.part ?? 0}`}>
+                    <tr key={`${t.source ?? 'bank'}-${t.id}-${t.part ?? 0}`}>
                       <td>{dayLabel(t.date)}</td>
                       <th scope="row">
                         {t.description}
                         {t.notes && <span className="inv-note">{t.notes}</span>}
                       </th>
                       <td className="inv-hide-narrow">
-                        {t.account_name ?? <span className="pay-table__muted">—</span>}
+                        {t.source === 'payslip' ? 'From your pay' : t.account_name ?? <span className="pay-table__muted">—</span>}
                         {t.transfer_to && <span className="inv-note">→ {t.transfer_to}</span>}
                         {t.transfer_from && <span className="inv-note">← {t.transfer_from}</span>}
                       </td>
                       <td className="inv-hide-narrow">
-                        <span className={`inv-kind inv-kind--${t.kind === 'investing' ? 'investments' : 'savings'}`}>{t.category_name}</span>
+                        <span className={`inv-kind inv-kind--${t.kind === 'investing' ? 'investments' : 'savings'}`}>{t.source === 'payslip' ? 'Payslip' : t.category_name}</span>
                       </td>
                       {linking && (
                         <td className="inv-hide-narrow">

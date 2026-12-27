@@ -18,7 +18,8 @@ A modern local personal finance tracker.
 - **Holidays** — trips coming up and past trips, each with its total, cost per night and a breakdown of where the money went (reimbursements netted off); headline figures across all trips; add and edit trips in a dialog with a searchable flag picker that suggests a flag from the destination
 - **Purchase check** — before you buy something, enter its price to see how many hours of work it costs (from your take-home pay and hours worked, with your hourly pay before and after tax), what the money could grow to by retirement if you invested it instead (at a yearly return you choose, up to the retirement age you set), and its cost per use over the years and how often you expect to use it. It shows your pay, hours and hourly rates read-only from the Pay page, with a link to change them there; your expected return and retirement date are summed up in one line under the item, with Change to edit them
 - **Pay** — your pay now (take-home, before tax, tax and deductions, hourly pay and hours a week, with the change since your last pay rise), a *Pay received* chart of the money that actually came in each month to the categories you choose as pay (for example Income › Salary and Freelance), stacked by source (biggest first) and compared with the take-home your pay history expected (click a bar to see its transactions), and your full pay history: add a pay change from any month, edit or remove one. Each pay applies from its month until the next change, so the Budget page shows each month against the pay you had then
-- **Investments & savings** — track what your investment and savings accounts are worth over time, kept apart from your bank accounts. Enter balances whenever you check them, and see totals by type, account or your own groups, with each change split into money put in and growth. *Deposits & Withdrawals* lists the transactions in your investing and saving categories, with monthly averages, and links them to accounts by words in their descriptions. *Projections* shows what your balances could grow to at the return, interest and monthly amounts you choose
+- **Payslips** — on the Pay page, add a payslip PDF to see what comes off your pay before it reaches your bank: income tax, National Insurance, your pension and your employer's, and other deductions such as a student loan, per payslip and in total for each UK tax year or all time. The PDF is read on your computer without AI and isn't kept; you check every figure beside the PDF before it's saved. Any that couldn't be read are left empty and flagged, and when more than one amount could be right you can pick from those found, with the one that makes the payslip add up marked. Each payslip is checked twice: that gross pay minus deductions equals net pay, and that the money arrived in your bank (*Matched*, *Amount differs* and by how much, or *No transaction found*), and you can pick the transaction yourself. Every underlined term explains itself in a tooltip. The same payslip can't be added twice. Choose your pension account and the contributions count as money put in on the Investments page
+- **Investments & savings** — track what your investment and savings accounts are worth over time, kept apart from your bank accounts. Enter balances whenever you check them, and see totals by type, account or your own groups, with each change split into money put in (pension from your payslips included) and growth. *Deposits & Withdrawals* lists the transactions in your investing and saving categories, with monthly averages, and links them to accounts by words in their descriptions. *Projections* shows what your balances could grow to at the return, interest and monthly amounts you choose
 - **Settings** — accounts, categories, rules, backups and logs in one tabbed page. Each tab is a card with its main action at the top right; adding and editing happen in dialogs like the rest of the app, with edit and delete buttons that appear as you hover a row. Picking a bank fills in its usual statement layout and column headings; adding a subcategory starts from its parent's row; editing a rule shows how many transactions its keyword matches as you type
 - **Database Backups** — a copy of the database is saved every time SigmaSpend stops; make one any time from Settings → Backup; keeps the last 30 copies
 - **Logs Viewer** — structured log browser with level and module filters
@@ -56,13 +57,14 @@ To recapture them, run the dev app (`make dev`) with the sample data, then `node
 
 <p>
   <img src="docs/screenshots/08-purchase-check.png" width="49%" alt="Purchase check: a £249.99 item costs 8 hours 14 minutes of work, could grow to £2,558 by retirement, and costs £1.60 per use, with a one-line investing and retirement summary under the item and your pay from the Pay page (read-only) alongside" />
-  <img src="docs/screenshots/09-pay.png" width="49%" alt="Pay: today's take-home, before-tax and hourly pay, and a Pay received bar chart of monthly pay by source against the expected take-home, which steps up at a July pay rise" />
+  <img src="docs/screenshots/09-pay.png" width="49%" alt="Pay: today's take-home, before-tax and hourly pay, and a Pay received bar chart of monthly pay by source against the expected take-home, which steps up at a July pay rise, with Payslips below" />
+  <img src="docs/screenshots/15-payslips.png" width="49%" alt="Payslips for the 2026/27 tax year: totals for income tax, National Insurance, pension, other deductions and net pay, then each payslip with whether it adds up and matches the bank, including one where £12.50 less was received" />
 </p>
 
 <p>
-  <img src="docs/screenshots/10-investments.png" width="49%" alt="Investments and savings page: a note that balances were last updated 12 weeks ago, links to each section, tiles for investments (£21,286), cash savings (£10,727) and the total (£32,014, up £946: £800 put in and £146 growth), then Your accounts by group with out-of-date dates in amber and each linked account's growth, such as +5.1% for the Stocks and Shares ISA" />
+  <img src="docs/screenshots/10-investments.png" width="49%" alt="Investments and savings page: a note that balances were last updated 12 weeks ago, links to each section, tiles for investments (£25,394), cash savings (£10,727) and the total (£36,121, up £2,427: £2,216 put in and £211 growth), then Your accounts by group with out-of-date dates in amber and each linked account's growth, such as +5.1% for the Stocks and Shares ISA" />
   <img src="docs/screenshots/11-investment-history.png" width="49%" alt="Balances over time shown by account: a stacked chart of a Stocks and Shares ISA, a workplace pension and easy-access savings, with a table of each date where each balance shows the money put in from linked transactions and the growth, and balances carried forward are grey" />
-  <img src="docs/screenshots/12-investment-deposits.png" width="49%" alt="Deposits and Withdrawals: the suggested investing and saving categories, tiles for £150 invested and £375 saved a month on average over the last 12 months, then £6,300 deposited and nothing withdrawn over 15 transactions, totals by account, and a table of transfers with the account each is linked to" />
+  <img src="docs/screenshots/12-investment-deposits.png" width="49%" alt="Deposits and Withdrawals: the suggested investing and saving categories, tiles for £484 invested (pension from payslips included) and £375 saved a month on average over the last 12 months, then £10,308 deposited and nothing withdrawn over 24 transactions, totals by account, and a table of transfers with the account each is linked to" />
   <img src="docs/screenshots/13-investment-account-links.png" width="49%" alt="Editing the Stocks and Shares ISA: its two groups ticked, the words its transactions mention (Investment Transfer), and a preview showing they link 6 transactions and the latest five" />
 </p>
 
@@ -105,7 +107,7 @@ sigmaspend/
 │       │   ├── categories/           # Categories tab: categories, subcategories and add dialog
 │       │   ├── holidays/             # Trips: cards with spending breakdowns, add/edit dialog, flag picker
 │       │   ├── ledger/               # Transactions table, filters, bulk actions, transaction panel, split and payback editor, rule builder
-│       │   ├── pay/                  # Pay: today's pay tiles, pay-received chart by source, pay history editor
+│       │   ├── pay/                  # Pay: today's pay tiles, pay-received chart by source, payslips (add, check, match to the bank, totals), pay history editor
 │       │   ├── investments/          # Investments & savings: accounts and balances, groups, totals over time by type / account / group, monthly contributions, projections
 │       │   ├── purchase-check/       # Purchase check: work-hours, missed growth and cost-per-use calculator
 │       │   └── logs-viewer/          # Structured log browser
@@ -130,6 +132,7 @@ sigmaspend/
     │   │   ├── investments.py        # Investment accounts, account groups, balances by date, and the Investments page summary
     │   │   ├── logs.py               # Log file browser
     │   │   ├── pay_periods.py        # Pay history (take-home, before-tax pay, hours from a month on)
+    │   │   ├── payslips.py           # Payslips: read a PDF, save checked figures, match to the bank, totals
     │   │   ├── rules.py              # Automation rule engine
     │   │   └── upload.py             # CSV / PDF statement upload
     │   ├── core/
@@ -155,6 +158,8 @@ sigmaspend/
     │       ├── investment.py         # Investment accounts, groups and balances, totals over time, monthly contributions, money put in vs growth
     │       ├── log.py                # Log file reader and filter
     │       ├── pay_period.py         # Pay history: set pay from a month, find the pay in effect
+    │       ├── payslip.py            # Payslips: duplicates, adding up, bank matching, tax-year totals, pension contributions
+    │       ├── payslip_reader.py     # Reads the figures from a payslip PDF, locally and without AI
     │       ├── rule.py               # Automation rule logic
     │       ├── split.py              # Split transactions and payback links; the per-part amounts every total is built from
     │       ├── utilities.py          # Shared helpers (date parsing etc.)
@@ -304,6 +309,31 @@ Self-referential, two-level hierarchy (parent → subcategory).
 | `monthly_gross_income` | Numeric | Optional pay before tax |
 | `monthly_hours` | Numeric | Optional hours worked a month |
 
+### `payslips`
+Only the figures are stored, never the PDF. An empty figure wasn't on the payslip.
+
+| Column | Type | Description |
+|---|---|---|
+| `id` | Integer PK | |
+| `employer` | String | With `pay_date` and `net_pay`, identifies a payslip, so it can't be added twice |
+| `pay_date` | Date | Also decides its UK tax year (from 6 April) |
+| `period` | String | Optional pay period as printed, e.g. "September 2026" |
+| `gross_pay`, `net_pay` | Numeric | |
+| `income_tax`, `national_insurance` | Numeric | Optional; negative for a refund |
+| `pension_employee`, `pension_employer` | Numeric | Optional contributions, yours and your employer's |
+| `pension_before_gross` | Boolean | Salary sacrifice where the gross pay shown is already less your pension |
+| `pension_account_id` | Integer FK → `investment_accounts` | Optional; where the pension counts as money put in |
+| `transaction_id` | Integer FK → `expenses` | Set only when you pick the bank transaction; otherwise it's found each time |
+| `file_hash` | String (unique) | Fingerprint of the PDF, to spot the same file again |
+
+### `payslip_deductions`
+| Column | Type | Description |
+|---|---|---|
+| `id` | Integer PK | |
+| `payslip_id` | Integer FK → `payslips` | Deleted with its payslip |
+| `name` | String | e.g. "Student loan" |
+| `amount` | Numeric | Negative for a refund |
+
 ---
 
 ## API Reference
@@ -383,11 +413,24 @@ All endpoints are prefixed with `/api/v1`.
 | `PUT` | `/pay-periods/{YYYY-MM}` | Set pay from that month on; fields left out are kept, or carried over from the pay before |
 | `DELETE` | `/pay-periods/{YYYY-MM}` | Remove the pay change starting that month |
 
+### Payslips — `/payslips`
+Nothing sent to or returned by these is written to the log.
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/payslips/` | Every payslip, newest first, each with how far it is from adding up (`unexplained`) and its bank match (`matched`, `differs` or `none`), plus totals by UK tax year and overall |
+| `POST` | `/payslips/read` | Read a PDF (`file`, optional `password`) and return each figure as `read`, `missing` or `unclear` (with the `options` it could be); saves nothing. `needs_password` is true if it's locked; 409 if that file was already added |
+| `POST` | `/payslips/` | Save the checked figures; 409 for a duplicate |
+| `PUT` | `/payslips/{id}` | Replace a payslip's figures |
+| `DELETE` | `/payslips/{id}` | Delete a payslip |
+| `GET` | `/payslips/{id}/transactions` | Money in within 31 days of the pay date, closest amount first, to pick from |
+| `PUT` | `/payslips/{id}/transaction` | Match it to `transaction_id`, or null to find it automatically (within 5 days: the exact amount, then the closest in your pay categories) |
+
 ### Investments — `/investments`
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/investments/summary?months=12` | Accounts with their latest balances and change, groups, totals on each date (with every account's balance counted that day) balances were entered (each with money put in less money taken out, what accounts added since already held, and growth since the date before), the investing and saving categories, and the average net amount put in to each a month over the last `months` months (1–24): money out less money back in, with a transfer between your own accounts counted once |
-| `GET` | `/investments/transactions?start_date=…&end_date=…` | Transactions in the investing and saving categories, newest first (each with its account, category and whether it's investing or saving), with deposits (money out) and withdrawals (money in) totalled, the other way round for a bank account marked as a savings account; a transfer between your own accounts is listed once, as a deposit with `transfer_to` or a withdrawal with `transfer_from`, and one between two savings accounts as both; each is linked to an investment or savings account by the words set on the accounts (`linked_account_id`, longest matching word wins), with a count of those `unlinked`; both dates optional |
+| `GET` | `/investments/summary?months=12` | Accounts with their latest balances and change, groups, totals on each date (with every account's balance counted that day) balances were entered (each with money put in less money taken out, what accounts added since already held, and growth since the date before), the investing and saving categories, and the average net amount put in to each a month over the last `months` months (1–24): money out less money back in, with a transfer between your own accounts counted once, plus pension contributions from payslips |
+| `GET` | `/investments/transactions?start_date=…&end_date=…` | Transactions in the investing and saving categories, newest first (each with its account, category and whether it's investing or saving), with deposits (money out) and withdrawals (money in) totalled, the other way round for a bank account marked as a savings account; a transfer between your own accounts is listed once, as a deposit with `transfer_to` or a withdrawal with `transfer_from`, and one between two savings accounts as both; each is linked to an investment or savings account by the words set on the accounts (`linked_account_id`, longest matching word wins), with a count of those `unlinked`; pension contributions from payslips are listed too, with `source` "payslip"; both dates optional |
 | `GET` | `/investments/match-preview?terms=…&terms=…&account_id=…` | How many transactions (all time) these words would link to an account, the latest five, and how many go to another account with a longer matching word instead; `account_id` is the account being edited |
 | `GET` | `/investments/accounts/` | Investment and savings accounts: open first, then closed |
 | `POST` | `/investments/accounts/` | Add an account (`name`, optional `provider`, `kind`: `investments` or `savings`, optional `match_terms`, optional `group_ids`) |
@@ -492,7 +535,7 @@ curl -X POST http://localhost:8100/api/v1/backup/trigger
 
 ## Testing
 
-### Backend (pytest) — 393 tests
+### Backend (pytest) — 450 tests
 
 ```bash
 cd backend
@@ -512,6 +555,9 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_bucket_budgets.py` | Bucket budget upsert/delete |
 | `test_income.py` | Settings get/partial update, validation, pay categories |
 | `test_pay_periods.py` | Pay history: set from a month, carry-over, delete, pay in effect for a date |
+| `test_payslips.py` | Payslips: reading, duplicates, adding up, bank matching, tax-year totals, pension in Investments, nothing logged |
+| `test_payslip_reader.py` | Reading made-up payslip PDFs in several layouts, unclear figures, locked and scanned PDFs |
+| `test_dev_seeder_payslips.py` | The sample data's payslips |
 | `test_investments.py` | Investment accounts (and choosing their groups), account groups, balances by date, deposits and withdrawals, linking transactions to accounts by their words, totals carried forward per account, suggested and chosen categories, monthly contribution averages, money put in vs growth |
 | `test_backup.py` | Backup endpoints |
 | `test_backup_service.py` | `run_backup()`, `list_backups()`, pruning, backup on shutdown |
@@ -523,7 +569,7 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_expense_service.py` | Core business logic |
 | `test_utilities.py` | Date parsing |
 
-### Frontend (Vitest + React Testing Library) — 587 tests
+### Frontend (Vitest + React Testing Library) — 613 tests
 
 ```bash
 cd frontend
@@ -532,11 +578,11 @@ npm run test:watch   # watch mode
 npm run test:coverage
 ```
 
-Helpers tested: net spending and savings (`spending`), budget maths (`budgetMath`), trip dates, breakdowns and flags (`holidayUtils`), Overview figures (`dashboard`), rule keywords (`ruleKeyword`), splits and paybacks (`splits`), pay history (`pay`), purchase check maths (`purchaseMath`), pay changes and pay received by source (`payUtils`), investment projections, balance history, account and group totals, the type / account / group split, and deposit periods and totals (`investmentMath`)
+Helpers tested: net spending and savings (`spending`), budget maths (`budgetMath`), trip dates, breakdowns and flags (`holidayUtils`), Overview figures (`dashboard`), rule keywords (`ruleKeyword`), splits and paybacks (`splits`), pay history (`pay`), purchase check maths (`purchaseMath`), pay changes and pay received by source (`payUtils`), payslip forms and checks (`payslipUtils`), investment projections, balance history, account and group totals, the type / account / group split, and deposit periods and totals (`investmentMath`)
 
 Hooks tested: `useExpenses`, `useExpenseAnalytics`, `useRules`, `useAccounts`, `useBanks`, `useBudget`, `useCategories`, `useHolidays`, `useExpenseFilters`, `useLogs`, `usePaySettings`
 
-Components tested: `TransactionPanel`, `SplitEditor`, `PurchaseSearchLinks`, `SimilarTransactions`, `LedgerSection`, `LedgerTable`, `LedgerRowRead`, `LedgerFilters`, `BulkActionsPanel`, `CategoryPicker`, `ConfirmationModal`, `ImportStatementDialog`, `Dashboard`, `BudgetSection`, `Trips`, `TripDialog`, `BackupSection`, `PurchaseCheck`, `PayOverview`, plus the app routes
+Components tested: `TransactionPanel`, `SplitEditor`, `PurchaseSearchLinks`, `SimilarTransactions`, `LedgerSection`, `LedgerTable`, `LedgerRowRead`, `LedgerFilters`, `BulkActionsPanel`, `CategoryPicker`, `ConfirmationModal`, `ImportStatementDialog`, `Dashboard`, `BudgetSection`, `Trips`, `TripDialog`, `BackupSection`, `PurchaseCheck`, `PayOverview`, `Payslips`, `Term` (tooltips), plus the app routes
 
 ---
 

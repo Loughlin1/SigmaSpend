@@ -17,6 +17,7 @@ from app.models.holiday import Holiday
 from app.models.income_settings import IncomeSettings
 from app.models.investment_account import AccountBalance, InvestmentAccount, InvestmentAccountGroup
 from app.models.pay_period import PayPeriod
+from app.models.payslip import Payslip, PayslipDeduction
 
 logger = logging.getLogger("sigmaspend")
 
@@ -154,6 +155,7 @@ def seed_dev_data(db: Session):
 
     seed_investment_accounts(db)
     seed_investment_groups(db)
+    seed_payslips(db)
 
     # ── Holidays ──────────────────────────────────────────────────────────────
     def get_or_create_holiday(name, dest, start, end, flag, notes=None):
@@ -451,12 +453,43 @@ def seed_payback(db: Session, account_id: int):
     payback.category_id = payback.splits[1].category_id  # its biggest part
 
 
+def _sample_payslip(month: int) -> dict:
+    """Made-up payslip figures that match the sample salary (4,200 on the 1st), except June's
+    net pay, which is 12.50 more than what arrived. Pay goes up in July."""
+    gross, tax, ni, yours, theirs, loan = (
+        ("5400.00", "610.70", "214.30", "270.00", "162.00", "105.00") if month < 7 else
+        ("5900.00", "1021.83", "263.17", "295.00", "177.00", "120.00"))
+    net = "4200.00"
+    if month == 6:
+        tax, net = "598.20", "4212.50"
+    return {"pay_date": date(2026, month, 1), "gross_pay": Decimal(gross), "income_tax": Decimal(tax),
+            "national_insurance": Decimal(ni), "pension_employee": Decimal(yours),
+            "pension_employer": Decimal(theirs), "student_loan": Decimal(loan), "net_pay": Decimal(net)}
+
+
+SAMPLE_PAYSLIPS = [_sample_payslip(month) for month in range(1, 10)]
+
+
+def seed_payslips(db: Session):
+    """A payslip a month for the sample salary, over two tax years, paying into the workplace pension."""
+    if db.query(Payslip).first():
+        return
+    pension = db.query(InvestmentAccount).filter_by(name="Workplace pension").first()
+    for figures in SAMPLE_PAYSLIPS:
+        values = dict(figures)
+        loan = values.pop("student_loan")
+        db.add(Payslip(employer="Employer Ltd", period=values["pay_date"].strftime("%B %Y"),
+                       pension_account_id=pension.id if pension else None,
+                       deductions=[PayslipDeduction(name="Student loan", amount=loan)], **values))
+    db.flush()
+
+
 def seed_investment_accounts(db: Session):
     """Investment and savings accounts with month-end balances for the Investments page.
 
     The ISA grows by a made-up monthly market return plus the £300 a month invested
-    from April; the pension by the market alone, checked once a quarter; the savings
-    account by the £500 a month moved across plus interest.
+    from April; the pension by the market plus the contributions on the sample payslips,
+    checked once a quarter; the savings account by the £500 a month moved across plus interest.
     """
     if db.query(InvestmentAccount).first():
         return
@@ -484,6 +517,8 @@ def seed_investment_accounts(db: Session):
     for i, day in enumerate(month_ends):
         values[isa.id] = values[isa.id] * (1 + market[i]) + (300 if day.month >= 4 else 0)
         values[pension.id] *= 1 + market[i]
+        values[pension.id] += sum(float(p["pension_employee"]) + float(p["pension_employer"])
+                                  for p in SAMPLE_PAYSLIPS if p["pay_date"].month == day.month)
         values[cash.id] += savings_in[i]
         add(isa.id, day)
         add(cash.id, day)

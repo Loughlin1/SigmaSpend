@@ -12,6 +12,7 @@ from app.models.investment_account import AccountBalance, InvestmentAccount, Inv
 from app.models.category import Category
 from app.models.expense import Expense
 from app.services.income import IncomeService
+from app.services.payslip import PayslipService
 from app.services.savings import SAVINGS_BUCKET, Movement, movements
 
 logger = logging.getLogger("sigmaspend")
@@ -113,6 +114,7 @@ class InvestmentService:
     def delete_account(db: Session, account_id: int) -> None:
         """Delete an account and every balance saved for it."""
         row = InvestmentService._get_account(db, account_id)
+        PayslipService.before_account_deleted(db, account_id)
         db.delete(row)
         db.commit()
         logger.info("Deleted investment account %s", account_id)
@@ -290,7 +292,8 @@ class InvestmentService:
     def contributions(db: Session, investing: Set[int], saving: Set[int], months: int) -> dict:
         """Average net money put in to investing and saving each month over the `months`
         months up to and including the latest month with any transactions: money out to
-        those categories less money back in, counted as in Deposits & withdrawals (see savings.py)."""
+        those categories less money back in, counted as in Deposits & withdrawals (see savings.py),
+        plus pension contributions on payslips."""
         latest = db.query(func.max(Expense.date)).scalar()
         if latest is None:
             return {"start_month": None, "end_month": None, "months": months,
@@ -306,6 +309,9 @@ class InvestmentService:
                 continue
             kind = "investing" if e.category_id in inv_set else "saving"
             totals[_month_key(e.date)][kind] += e.put_in
+        # Pension taken from pay never reaches the bank, so it comes from the payslips.
+        for p, account, paid in PayslipService.pension_contributions(db, start, end - timedelta(days=1)):
+            totals[_month_key(p.pay_date)]["saving" if account.kind == "savings" else "investing"] += paid
         by_month = [{"month": k, "investing": round(totals[k]["investing"], 2),
                      "saving": round(totals[k]["saving"], 2)} for k in keys]
         return {
@@ -344,6 +350,15 @@ class InvestmentService:
             account_id = InvestmentService._link(match, e)
             if account_id is not None:
                 linked_by_date[e.date][account_id] += e.put_in
+        for p, account, paid in PayslipService.pension_contributions(db, dates[0] + timedelta(days=1), dates[-1]):
+            # Counts once the account's balance is next entered. A pension checked every few months
+            # would otherwise seem to shrink by each contribution, then jump.
+            shows_on = next((d for d in dates if d >= p.pay_date and account.id in by_date[d]), None)
+            if shows_on is None:
+                continue
+            net_by_date[shows_on] += paid
+            linked_by_date[shows_on][account.id] += paid
+            has_words.add(account.id)  # what was paid in is known, as if linked by words
 
         current: Dict[int, float] = {}
         points, prev = [], None
@@ -467,14 +482,14 @@ class InvestmentService:
     @staticmethod
     def transactions(db: Session, start: Optional[str] = None, end: Optional[str] = None) -> dict:
         """Every transaction in an investing or saving category (subcategories included),
-        newest first, with deposits and withdrawals (`is_income`) totalled, and each linked to an investment or savings account by the words set on the accounts."""
+        newest first, with deposits and withdrawals (`is_income`) totalled, and each linked to an
+        investment or savings account by the words set on the accounts. Pension contributions on
+        payslips are listed with them (`source` "payslip"), since they never reach the bank."""
         start_d = parse_date(start) if start else None
         end_d = parse_date(end) if end else None
         if start_d and end_d and start_d > end_d:
             raise BadRequestError("The start date is after the end date.")
-        rows, inv_set, ids = InvestmentService._movements(db, start_d, end_d)
-        if not ids:
-            return {"transactions": [], "deposits": 0.0, "withdrawals": 0.0, "count": 0, "transfers": 0, "unlinked": 0}
+        rows, inv_set, _ = InvestmentService._movements(db, start_d, end_d)
         accounts = InvestmentService.list_accounts(db)
         names = {a.id: a.name for a in accounts}
         match = InvestmentService.matcher(accounts)
@@ -493,6 +508,18 @@ class InvestmentService:
                 "linked_account_id": linked,
                 "linked_account_name": names.get(linked),
             })
+        for p, account, paid in PayslipService.pension_contributions(db, start_d, end_d):
+            yours, theirs = float(p.pension_employee or 0), float(p.pension_employer or 0)
+            out.append({
+                "source": "payslip", "id": p.id, "part": None, "date": p.pay_date,
+                "description": f"Pension from pay - {p.employer}",
+                "notes": f"£{yours:,.2f} from you, £{theirs:,.2f} from your employer",
+                "amount": paid, "is_income": False, "account_name": None, "category_name": None,
+                "kind": "saving" if account.kind == "savings" else "investing",
+                "transfer_to": None, "transfer_from": None,
+                "linked_account_id": account.id, "linked_account_name": account.name,
+            })
+        out.sort(key=lambda t: t["date"], reverse=True)
         return {
             "transactions": out,
             "deposits": round(sum(t["amount"] for t in out if not t["is_income"]), 2),

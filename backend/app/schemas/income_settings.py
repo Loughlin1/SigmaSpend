@@ -12,6 +12,7 @@ class IncomeSettingsUpdate(BaseModel):
     pay_category_ids: Optional[List[int]] = Field(default=None, max_length=50)
     investment_category_ids: Optional[List[int]] = Field(default=None, max_length=50)
     savings_category_ids: Optional[List[int]] = Field(default=None, max_length=50)
+    interest_category_ids: Optional[List[int]] = Field(default=None, max_length=50)
     savings_interest_pct: Optional[condecimal(max_digits=5, decimal_places=2, ge=0, le=25)] = None
 
 
@@ -24,6 +25,7 @@ class IncomeSettingsResponse(BaseModel):
     # None means never chosen (the Investments page then suggests categories).
     investment_category_ids: Optional[List[int]] = None
     savings_category_ids: Optional[List[int]] = None
+    interest_category_ids: Optional[List[int]] = None
     savings_interest_pct: float = 0.0
     updated_at: Optional[datetime] = None
 

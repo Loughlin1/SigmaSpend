@@ -50,8 +50,9 @@ def _loggable(raw: bytes, content_type: str) -> object:
         return omitted
 
 
-# Payslips and bank statements: nothing sent to or returned by these is written to the log, not even in part.
-_PRIVATE_PATHS = (f"{settings.API_V1_STR}/payslips", f"{settings.API_V1_STR}/upload")
+# Payslips, bank statements and tax figures: nothing sent to or returned by these is written to the log,
+# not even in part.
+_PRIVATE_PATHS = tuple(f"{settings.API_V1_STR}/{path}" for path in ("payslips", "upload", "tax"))
 
 
 MAX_REQUEST_BYTES = 50 * 1024 * 1024  # 50 MB overall request cap

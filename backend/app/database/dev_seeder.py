@@ -18,6 +18,7 @@ from app.models.income_settings import IncomeSettings
 from app.models.investment_account import AccountBalance, InvestmentAccount, InvestmentAccountGroup
 from app.models.pay_period import PayPeriod
 from app.models.payslip import Payslip, PayslipDeduction
+from app.models.tax_entry import TaxEntry
 
 logger = logging.getLogger("sigmaspend")
 
@@ -156,6 +157,7 @@ def seed_dev_data(db: Session):
     seed_investment_accounts(db)
     seed_investment_groups(db)
     seed_payslips(db)
+    seed_tax_entries(db)
 
     # ── Holidays ──────────────────────────────────────────────────────────────
     def get_or_create_holiday(name, dest, start, end, flag, notes=None):
@@ -464,7 +466,8 @@ def _sample_payslip(month: int) -> dict:
         tax, net = "598.20", "4212.50"
     return {"pay_date": date(2026, month, 1), "gross_pay": Decimal(gross), "income_tax": Decimal(tax),
             "national_insurance": Decimal(ni), "pension_employee": Decimal(yours),
-            "pension_employer": Decimal(theirs), "student_loan": Decimal(loan), "net_pay": Decimal(net)}
+            "pension_employer": Decimal(theirs), "taxable_pay": Decimal(gross) - Decimal(yours),
+            "tax_code": "1257L", "ni_code": "A", "student_loan": Decimal(loan), "net_pay": Decimal(net)}
 
 
 SAMPLE_PAYSLIPS = [_sample_payslip(month) for month in range(1, 10)]
@@ -481,6 +484,23 @@ def seed_payslips(db: Session):
         db.add(Payslip(employer="Employer Ltd", period=values["pay_date"].strftime("%B %Y"),
                        pension_account_id=pension.id if pension else None,
                        deductions=[PayslipDeduction(name="Student loan", amount=loan)], **values))
+    db.flush()
+
+
+def seed_tax_entries(db: Session):
+    """Figures typed in on the Tax page for the current sample tax year."""
+    if db.query(TaxEntry).first():
+        return
+    isa = db.query(InvestmentAccount).filter_by(name="Stocks & Shares ISA").first()
+    db.add_all([
+        TaxEntry(start_year=2026, kind="interest", name="Building society", amount=Decimal("310.00")),
+        TaxEntry(start_year=2026, kind="dividends", name="Share plan", amount=Decimal("620.00")),
+        TaxEntry(start_year=2026, kind="self_employment", name="Weekend tutoring",
+                 amount=Decimal("1850.00"), expenses=Decimal("240.00")),
+    ])
+    if isa:
+        db.add(TaxEntry(start_year=2026, kind="capital_gains", name=isa.name, account_id=isa.id,
+                        amount=Decimal("840.00"), tax_free=True))
     db.flush()
 
 

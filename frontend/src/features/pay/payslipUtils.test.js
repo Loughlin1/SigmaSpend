@@ -39,6 +39,7 @@ describe('the review form', () => {
     expect(payslipPayload(formFromReading(reading))).toEqual({
       employer: 'Made Up Widgets Ltd', pay_date: '2026-08-28', period: null, gross_pay: 3600, income_tax: 458.4,
       national_insurance: null, pension_employee: 180, pension_employer: 108, net_pay: 2652.4,
+      taxable_pay: null, tax_code: null, ni_code: null,
       pension_before_gross: false, pension_account_id: 4, deductions: [{ name: 'Student Loan', amount: 105.04 }],
     });
   });

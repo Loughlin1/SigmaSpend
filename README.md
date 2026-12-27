@@ -18,7 +18,8 @@ A modern local personal finance tracker.
 - **Holidays** — trips coming up and past trips, each with its total, cost per night and a breakdown of where the money went (reimbursements netted off); headline figures across all trips; add and edit trips in a dialog with a searchable flag picker that suggests a flag from the destination
 - **Purchase check** — before you buy something, enter its price to see how many hours of work it costs (from your take-home pay and hours worked, with your hourly pay before and after tax), what the money could grow to by retirement if you invested it instead (at a yearly return you choose, up to the retirement age you set), and its cost per use over the years and how often you expect to use it. It shows your pay, hours and hourly rates read-only from the Pay page, with a link to change them there; your expected return and retirement date are summed up in one line under the item, with Change to edit them
 - **Pay** — your pay now (take-home, before tax, tax and deductions, hourly pay and hours a week, with the change since your last pay rise), a *Pay received* chart of the money that actually came in each month to the categories you choose as pay (for example Income › Salary and Freelance), stacked by source (biggest first) and compared with the take-home your pay history expected (click a bar to see its transactions), and your full pay history: add a pay change from any month, edit or remove one. Each pay applies from its month until the next change, so the Budget page shows each month against the pay you had then
-- **Payslips** — on the Pay page, add a payslip PDF to see what comes off your pay before it reaches your bank: income tax, National Insurance, your pension and your employer's, and other deductions such as a student loan, per payslip and in total for each UK tax year or all time. The PDF is read on your computer without AI and isn't kept; you check every figure beside the PDF before it's saved. Any that couldn't be read are left empty and flagged, and when more than one amount could be right you can pick from those found, with the one that makes the payslip add up marked. Each payslip is checked twice: that gross pay minus deductions equals net pay, and that the money arrived in your bank (*Matched*, *Amount differs* and by how much, or *No transaction found*), and you can pick the transaction yourself. Every underlined term explains itself in a tooltip. The same payslip can't be added twice. Choose your pension account and the contributions count as money put in on the Investments page
+- **Payslips** — on the Pay page, add a payslip PDF to see what comes off your pay before it reaches your bank: income tax, National Insurance, your pension and your employer's, and other deductions such as a student loan, per payslip and in total for each UK tax year or all time. The PDF is read on your computer without AI and isn't kept; you check every figure beside the PDF before it's saved. Any that couldn't be read are left empty and flagged, and when more than one amount could be right you can pick from those found, with the one that makes the payslip add up marked. Each payslip is checked twice: that gross pay minus deductions equals net pay, and that the money arrived in your bank (*Matched*, *Amount differs* and by how much, or *No transaction found*), and you can pick the transaction yourself. Every underlined term explains itself in a tooltip. The same payslip can't be added twice. Taxable pay, your tax code and your National Insurance code are kept too, for the Tax page. Choose your pension account and the contributions count as money put in on the Investments page
+- **Tax** — the figures for your tax return, one UK tax year at a time. *Pay* lists each month from your payslips (gross, taxable, PAYE tax, National Insurance, pension, net, tax code and NI code) with totals. *Interest* adds up the interest on each bank account from your transactions, in the categories you choose, and you can add accounts you don't import and mark ISAs as tax-free. *Income* brings pay and interest together with dividends, self-employed, rental and other income you add. *Capital gains* are typed in against your investment accounts. From these it estimates the income tax and Capital Gains Tax for the year at England, Wales and Northern Ireland rates (2021/22 to 2026/27), takes off what you've paid through PAYE, and shows what you owe or are due back, how it was worked out, and the date to file and pay by. It warns you when the year isn't over or a month has no payslip. It's an estimate, not tax advice, and says what it leaves out
 - **Investments & savings** — track what your investment and savings accounts are worth over time, kept apart from your bank accounts. Enter balances whenever you check them, and see totals by type, account or your own groups, with each change split into money put in (pension from your payslips included) and growth. *Deposits & Withdrawals* lists the transactions in your investing and saving categories, with monthly averages, and links them to accounts by words in their descriptions. *Projections* shows what your balances could grow to at the return, interest and monthly amounts you choose
 - **Settings** — accounts, categories, rules, backups and logs in one tabbed page. Each tab is a card with its main action at the top right; adding and editing happen in dialogs like the rest of the app, with edit and delete buttons that appear as you hover a row. Picking a bank fills in its usual statement layout and column headings; adding a subcategory starts from its parent's row; editing a rule shows how many transactions its keyword matches as you type
 - **Database Backups** — a copy of the database is saved every time SigmaSpend stops; make one any time from Settings → Backup; keeps the last 30 copies
@@ -56,9 +57,14 @@ To recapture them, run the dev app (`make dev`) with the sample data, then `node
 </p>
 
 <p>
-  <img src="docs/screenshots/08-purchase-check.png" width="49%" alt="Purchase check: a £249.99 item costs 8 hours 14 minutes of work, could grow to £2,558 by retirement, and costs £1.60 per use, with a one-line investing and retirement summary under the item and your pay from the Pay page (read-only) alongside" />
+  <img src="docs/screenshots/08-purchase-check.png" width="49%" alt="Purchase check: a £249.99 item costs 8 hours 56 minutes of work, could grow to £2,558 by retirement, and costs £1.60 per use, with a one-line investing and retirement summary under the item and your pay from the Pay page (read-only) alongside" />
   <img src="docs/screenshots/09-pay.png" width="49%" alt="Pay: today's take-home, before-tax and hourly pay, and a Pay received bar chart of monthly pay by source against the expected take-home, which steps up at a July pay rise, with Payslips below" />
   <img src="docs/screenshots/15-payslips.png" width="49%" alt="Payslips for the 2026/27 tax year: totals for income tax, National Insurance, pension, other deductions and net pay, then each payslip with whether it adds up and matches the bank, including one where £12.50 less was received" />
+</p>
+
+<p>
+  <img src="docs/screenshots/16-tax.png" width="49%" alt="Tax page for 2026/27: a provisional £1,190.49 due back, from £3,083.90 of income tax and no Capital Gains Tax against £4,274.39 already paid through PAYE, with notes that the year isn't over and which payslips are missing, then each month's pay, tax, National Insurance, pension and codes" />
+  <img src="docs/screenshots/17-tax-income.png" width="49%" alt="Tax page tables: interest by account with a tax-free tick box, capital gains by investment account, and income bringing together pay, interest, dividends and weekend tutoring" />
 </p>
 
 <p>
@@ -95,7 +101,7 @@ sigmaspend/
 │   └── src/
 │       ├── api/                      # Centralised Axios API client
 │       ├── app/                      # Routes, layout (sidebar), shared app data
-│       ├── pages/                    # Overview, Transactions, Budget, Holidays, Purchase check, Pay, Investments, Settings
+│       ├── pages/                    # Overview, Transactions, Budget, Holidays, Purchase check, Pay, Tax, Investments, Settings
 │       ├── components/               # Shared UI components (form dialog, modals, category picker, toasts, Settings panel)
 │       ├── features/
 │       │   ├── analytics/            # Charts and summary views
@@ -108,6 +114,7 @@ sigmaspend/
 │       │   ├── holidays/             # Trips: cards with spending breakdowns, add/edit dialog, flag picker
 │       │   ├── ledger/               # Transactions table, filters, bulk actions, transaction panel, split and payback editor, rule builder
 │       │   ├── pay/                  # Pay: today's pay tiles, pay-received chart by source, payslips (add, check, match to the bank, totals), pay history editor
+│       │   ├── tax/                  # Tax: a tax year's pay, interest, income and capital gains, and the estimate
 │       │   ├── investments/          # Investments & savings: accounts and balances, groups, totals over time by type / account / group, monthly contributions, projections
 │       │   ├── purchase-check/       # Purchase check: work-hours, missed growth and cost-per-use calculator
 │       │   └── logs-viewer/          # Structured log browser
@@ -128,11 +135,12 @@ sigmaspend/
     │   │   ├── categories.py         # Category management
     │   │   ├── expenses.py           # Expense CRUD, bulk actions, analytics
     │   │   ├── holidays.py           # Holiday CRUD
-    │   │   ├── income.py             # Planning settings (expected return, date of birth, retirement age, pay / investing / saving categories)
+    │   │   ├── income.py             # Planning settings (expected return, date of birth, retirement age, pay / investing / saving / interest categories)
     │   │   ├── investments.py        # Investment accounts, account groups, balances by date, and the Investments page summary
     │   │   ├── logs.py               # Log file browser
     │   │   ├── pay_periods.py        # Pay history (take-home, before-tax pay, hours from a month on)
     │   │   ├── payslips.py           # Payslips: read a PDF, save checked figures, match to the bank, totals
+    │   │   ├── tax.py                # Tax page: a tax year's figures and estimate, and the entries typed in
     │   │   ├── rules.py              # Automation rule engine
     │   │   └── upload.py             # CSV / PDF statement upload
     │   ├── core/
@@ -162,6 +170,8 @@ sigmaspend/
     │       ├── payslip_reader.py     # Reads the figures from a payslip PDF, locally and without AI
     │       ├── rule.py               # Automation rule logic
     │       ├── split.py              # Split transactions and payback links; the per-part amounts every total is built from
+    │       ├── tax.py                # A tax year's pay, interest, income and gains, and the entries typed in
+    │       ├── uk_tax.py             # Income tax and Capital Gains Tax sums, with each year's rates
     │       ├── utilities.py          # Shared helpers (date parsing etc.)
     │       └── ingestion/            # Statement upload pipeline
     │           ├── upload.py         # UploadService — orchestrates file ingestion
@@ -185,6 +195,7 @@ sigmaspend/
 | `bank_name` | String | Bank display name |
 | `amount_style` | String | `single_column` or `split_columns` |
 | `invert_amounts` | Boolean | Flips direction for credit cards |
+| `interest_tax_free` | Boolean | Its interest isn't taxed (a cash ISA, say); set on the Tax page |
 | `is_savings` | Boolean | A savings account: money leaving it, filed in a savings category, counts as taken out of savings |
 | `mappings` | JSON | CSV header names, pdf_regex, bypass keywords |
 | `is_active` | Boolean | Soft-delete flag |
@@ -268,6 +279,7 @@ Self-referential, two-level hierarchy (parent → subcategory).
 | `pay_category_ids` | JSON | Category / subcategory ids whose money in counts as pay on the Pay page |
 | `investment_category_ids` | JSON | Category ids whose money out counts as investing (null until chosen: the page suggests some) |
 | `savings_category_ids` | JSON | Category ids whose money out counts as saving (null until chosen) |
+| `interest_category_ids` | JSON | Categories whose money in is interest on the Tax page; null until you choose, when those with "interest" in their name are used |
 | `savings_interest_pct` | Numeric | Yearly interest assumed on cash savings in projections, in % (default 0) |
 
 ### `investment_accounts`
@@ -319,6 +331,8 @@ Only the figures are stored, never the PDF. An empty figure wasn't on the paysli
 | `pay_date` | Date | Also decides its UK tax year (from 6 April) |
 | `period` | String | Optional pay period as printed, e.g. "September 2026" |
 | `gross_pay`, `net_pay` | Numeric | |
+| `taxable_pay` | Numeric | Optional; the pay income tax is worked out on |
+| `tax_code`, `ni_code` | String | Optional, e.g. "1257L" and "A" |
 | `income_tax`, `national_insurance` | Numeric | Optional; negative for a refund |
 | `pension_employee`, `pension_employer` | Numeric | Optional contributions, yours and your employer's |
 | `pension_before_gross` | Boolean | Salary sacrifice where the gross pay shown is already less your pension |
@@ -333,6 +347,21 @@ Only the figures are stored, never the PDF. An empty figure wasn't on the paysli
 | `payslip_id` | Integer FK → `payslips` | Deleted with its payslip |
 | `name` | String | e.g. "Student loan" |
 | `amount` | Numeric | Negative for a refund |
+
+### `tax_entries`
+What you type in on the Tax page. Pay comes from `payslips` and bank interest from transactions, so neither is stored here.
+
+| Column | Type | Description |
+|---|---|---|
+| `id` | Integer PK | |
+| `start_year` | Integer | The year the tax year starts in: 2026 for 2026/27 |
+| `kind` | String | `interest`, `dividends`, `self_employment`, `rental`, `other` or `capital_gains` |
+| `name` | String | Where it came from; for a gain, its account's name, kept if the account is deleted |
+| `account_id` | Integer FK → `investment_accounts` | The account a gain was made in |
+| `amount` | Numeric | Negative only for a capital loss |
+| `expenses` | Numeric | Optional; self-employment and rental only |
+| `tax_free` | Boolean | In an ISA, for example: listed but not taxed |
+| `before_rate_change` | Boolean | A 2024/25 gain made before 30 October 2024, when the rates went up |
 
 ---
 
@@ -403,7 +432,7 @@ All endpoints are prefixed with `/api/v1`.
 ### Income — `/income`
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/income/` | Get settings (expected return, date of birth, retirement age, pay categories, investing and saving categories, interest on savings) |
+| `GET` | `/income/` | Get settings (expected return, date of birth, retirement age, pay categories, investing and saving categories, interest categories, interest on savings) |
 | `PUT` | `/income/` | Update any of them; fields left out are unchanged |
 
 ### Pay history — `/pay-periods`
@@ -425,6 +454,17 @@ Nothing sent to or returned by these is written to the log.
 | `DELETE` | `/payslips/{id}` | Delete a payslip |
 | `GET` | `/payslips/{id}/transactions` | Money in within 31 days of the pay date, closest amount first, to pick from |
 | `PUT` | `/payslips/{id}/transaction` | Match it to `transaction_id`, or null to find it automatically (within 5 days: the exact amount, then the closest in your pay categories) |
+
+### Tax — `/tax`
+Nothing sent to or returned by these is written to the log.
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/tax/?start_year=2026` | One tax year: pay by payslip, interest by account, other income, capital gains, their totals, tax months with no payslip, and the `estimate` (null for years without known rates). Without a year, the last finished one with anything in it, or the current one |
+| `POST` | `/tax/{start_year}/entries` | Add interest, income or a capital gain |
+| `PUT` | `/tax/entries/{id}` | Replace an entry |
+| `DELETE` | `/tax/entries/{id}` | Delete an entry |
+| `PUT` | `/tax/bank-accounts/{id}` | Say whether a bank account's interest is `tax_free`, in every year |
 
 ### Investments — `/investments`
 | Method | Path | Description |
@@ -537,7 +577,7 @@ curl -X POST http://localhost:8100/api/v1/backup/trigger
 
 ## Testing
 
-### Backend (pytest) — 467 tests
+### Backend (pytest) — 506 tests
 
 ```bash
 cd backend
@@ -559,7 +599,9 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_pay_periods.py` | Pay history: set from a month, carry-over, delete, pay in effect for a date |
 | `test_payslips.py` | Payslips: reading, duplicates, adding up, bank matching, tax-year totals, pension in Investments, nothing logged |
 | `test_payslip_reader.py` | Reading made-up payslip PDFs in several layouts, unclear figures, locked and scanned PDFs |
-| `test_dev_seeder_payslips.py` | The sample data's payslips |
+| `test_tax.py` | Tax page: pay, interest by account, entries, the estimate, which year opens, nothing logged |
+| `test_uk_tax.py` | Income tax and Capital Gains Tax sums against hand-worked and GOV.UK examples |
+| `test_dev_seeder_payslips.py` | The sample data's payslips and tax year |
 | `test_investments.py` | Investment accounts (and choosing their groups), account groups, balances by date, deposits and withdrawals, linking transactions to accounts by their words, totals carried forward per account, suggested and chosen categories, monthly contribution averages, money put in vs growth |
 | `test_backup.py` | Backup endpoints |
 | `test_backup_service.py` | `run_backup()`, `list_backups()`, pruning, backup on shutdown |
@@ -572,7 +614,7 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_expense_service.py` | Core business logic |
 | `test_utilities.py` | Date parsing |
 
-### Frontend (Vitest + React Testing Library) — 613 tests
+### Frontend (Vitest + React Testing Library) — 627 tests
 
 ```bash
 cd frontend
@@ -585,7 +627,7 @@ Helpers tested: net spending and savings (`spending`), budget maths (`budgetMath
 
 Hooks tested: `useExpenses`, `useExpenseAnalytics`, `useRules`, `useAccounts`, `useBanks`, `useBudget`, `useCategories`, `useHolidays`, `useExpenseFilters`, `useLogs`, `usePaySettings`
 
-Components tested: `TransactionPanel`, `SplitEditor`, `PurchaseSearchLinks`, `SimilarTransactions`, `LedgerSection`, `LedgerTable`, `LedgerRowRead`, `LedgerFilters`, `BulkActionsPanel`, `CategoryPicker`, `ConfirmationModal`, `ImportStatementDialog`, `Dashboard`, `BudgetSection`, `Trips`, `TripDialog`, `BackupSection`, `PurchaseCheck`, `PayOverview`, `Payslips`, `Term` (tooltips), plus the app routes
+Components tested: `TransactionPanel`, `SplitEditor`, `PurchaseSearchLinks`, `SimilarTransactions`, `LedgerSection`, `LedgerTable`, `LedgerRowRead`, `LedgerFilters`, `BulkActionsPanel`, `CategoryPicker`, `ConfirmationModal`, `ImportStatementDialog`, `Dashboard`, `BudgetSection`, `Trips`, `TripDialog`, `BackupSection`, `PurchaseCheck`, `PayOverview`, `Payslips`, `TaxOverview`, `Term` (tooltips), plus the app routes
 
 ---
 

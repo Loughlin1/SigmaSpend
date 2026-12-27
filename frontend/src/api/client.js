@@ -93,6 +93,16 @@ export const payslipApi = {
     apiClient.put(`/payslips/${id}/transaction`, { transaction_id: transactionId }).then(res => res.data),
 };
 
+// Tax page: one UK tax year's pay, interest, other income and capital gains, with an estimate.
+// startYear is 2026 for 2026/27; entries are what's typed in by hand.
+export const taxApi = {
+  year: (startYear) => apiClient.get('/tax/', { params: { start_year: startYear ?? undefined } }).then(res => res.data),
+  addEntry: (startYear, data) => apiClient.post(`/tax/${startYear}/entries`, data).then(res => res.data),
+  updateEntry: (id, data) => apiClient.put(`/tax/entries/${id}`, data).then(res => res.data),
+  removeEntry: (id) => apiClient.delete(`/tax/entries/${id}`),
+  setInterestTaxFree: (accountId, taxFree) => apiClient.put(`/tax/bank-accounts/${accountId}`, { tax_free: taxFree }),
+};
+
 // Investments page: investment and savings accounts (apart from bank accounts), their
 // balances by date (YYYY-MM-DD), and the page summary (totals over time, monthly contributions).
 export const investmentsApi = {

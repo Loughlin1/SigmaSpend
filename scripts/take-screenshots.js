@@ -73,6 +73,28 @@ const SHOTS = [
       });
     },
   },
+  {
+    // Picks the sample tax year that has figures in every table; nothing is saved.
+    name: "16-tax",
+    path: "/tax",
+    act: async (page) => {
+      await page.getByLabel("Tax year", { exact: true }).selectOption("2026");
+      await page.getByRole("heading", { name: "Estimate for 2026/27" }).waitFor();
+    },
+  },
+  {
+    // Scrolls to the interest, capital gains and income tables; nothing is saved.
+    name: "17-tax-income",
+    path: "/tax",
+    act: async (page) => {
+      await page.getByLabel("Tax year", { exact: true }).selectOption("2026");
+      await page.getByRole("heading", { name: "Estimate for 2026/27" }).waitFor();
+      await page.getByRole("heading", { name: "Interest", exact: true }).evaluate((el) => {
+        el.scrollIntoView({ block: "start" });
+        window.scrollBy(0, -76);
+      });
+    },
+  },
   { name: "10-investments", path: "/investments" },
   {
     // Scrolls to Balances over time and switches the chart to "by account"; nothing is saved.

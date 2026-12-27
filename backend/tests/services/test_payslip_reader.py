@@ -21,8 +21,9 @@ def test_payments_and_deductions_side_by_side():
         "employer": "Made Up Widgets Ltd", "pay_date": date(2026, 8, 28), "period": "Period 5",
         "gross_pay": D("3600.00"), "income_tax": D("458.40"), "national_insurance": D("204.16"),
         "pension_employee": D("180.00"), "pension_employer": D("108.00"), "net_pay": D("2652.40"),
+        "taxable_pay": D("3420.00"), "tax_code": "1257L", "ni_code": None,
     }
-    assert {f["status"] for f in r.fields.values()} == {"read"}
+    assert {k for k, f in r.fields.items() if f["status"] != "read"} == {"ni_code"}
     assert r.deductions == [{"name": "Student Loan Plan 2", "amount": D("105.04")}]
     assert r.pension_before_gross is False
 
@@ -33,6 +34,7 @@ def test_this_period_and_year_to_date_columns():
         "employer": "Imaginary Foods PLC", "pay_date": date(2026, 9, 30), "period": "September 2026",
         "gross_pay": D("3800.00"), "income_tax": D("550.10"), "national_insurance": D("220.12"),
         "pension_employee": D("200.00"), "pension_employer": D("240.00"), "net_pay": D("2989.78"),
+        "taxable_pay": None, "tax_code": None, "ni_code": None,
     }
     assert r.deductions == [{"name": "Cycle to work", "amount": D("40.00")}]
     assert r.pension_before_gross is True  # gross is already less the pension
@@ -157,3 +159,26 @@ def test_a_scan_has_no_text_and_nothing_is_read():
 def test_not_a_pdf():
     with pytest.raises(BadRequestError):
         read_payslip(b"hello")
+
+
+@pytest.mark.parametrize("label", ["Taxable Pay", "Taxable Gross Pay", "Total Taxable Pay", "Gross for Tax",
+                                   "PAYE Taxable Pay", "Taxable pay this period", "Pay subject to tax"])
+def test_taxable_pay_labels(label):
+    r = read_payslip(make_pdf(rows(40, (300,), 60, [(label, "3,420.00"), ("PAYE tax", "458.40")])))
+    assert (values(r)["taxable_pay"], values(r)["income_tax"]) == (D("3420.00"), D("458.40"))
+
+
+@pytest.mark.parametrize("text, tax_code, ni_code", [
+    ("Tax Code: 1257L", "1257L", None), ("PAYE Tax Code 1257l M1", "1257L M1", None), ("Tax Code K475", "K475", None),
+    ("Tax code: S1257L W1/M1", "S1257L W1/M1", None), ("Tax Code: BR", "BR", None), ("Tax Code: 0T", "0T", None),
+    ("NI Category: A", None, "A"), ("NI Table Letter C", None, "C"), ("NI Code: M", None, "M"),
+    ("Tax Code: see notes", None, None), ("NI Category: unknown", None, None), ("NI Number: QQ123456C", None, None),
+])
+def test_tax_and_ni_codes(text, tax_code, ni_code):
+    v = values(read_payslip(make_pdf([(40, 40, text)])))
+    assert (v["tax_code"], v["ni_code"]) == (tax_code, ni_code)
+
+
+def test_codes_printed_under_their_labels():
+    v = values(read_payslip(make_pdf([(40, 40, "Tax Code"), (200, 40, "NI Category"), (40, 54, "1257L"), (200, 54, "A")])))
+    assert (v["tax_code"], v["ni_code"]) == ("1257L", "A")

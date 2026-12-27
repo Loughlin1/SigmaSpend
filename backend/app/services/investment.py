@@ -13,6 +13,7 @@ from app.models.category import Category
 from app.models.expense import Expense
 from app.services.income import IncomeService
 from app.services.payslip import PayslipService
+from app.services.tax import TaxService
 from app.services.savings import SAVINGS_BUCKET, Movement, movements
 
 logger = logging.getLogger("sigmaspend")
@@ -115,6 +116,7 @@ class InvestmentService:
         """Delete an account and every balance saved for it."""
         row = InvestmentService._get_account(db, account_id)
         PayslipService.before_account_deleted(db, account_id)
+        TaxService.before_account_deleted(db, row)
         db.delete(row)
         db.commit()
         logger.info("Deleted investment account %s", account_id)

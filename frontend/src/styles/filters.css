@@ -276,6 +276,17 @@
   color: #fff;
 }
 
+/* The year picker: browsers ignore line-height on a select, so match the buttons' height. */
+select.ledger-preset {
+  height: calc(24px + 0.5rem + 2px);
+}
+
+/* The open list of the year picker keeps normal colours when a year is chosen. */
+.ledger-preset option {
+  background: #fff;
+  color: #4a5568;
+}
+
 .ledger-filterbar__warning {
   margin: 0 0 0.75rem;
   font-size: 0.8rem;

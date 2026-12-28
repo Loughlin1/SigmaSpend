@@ -31,6 +31,17 @@ export function countActiveFilters(filters) {
 const pad = (n) => String(n).padStart(2, '0');
 const isoDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
+/** The first and last day of a calendar year, as YYYY-MM-DD strings. */
+export const getYearRange = (year) => ({ start: `${year}-01-01`, end: `${year}-12-31` });
+
+/** The year ('2024') when a date range is exactly one calendar year, otherwise ''. */
+export function getWholeYear(start, end) {
+  const year = String(start || '').slice(0, 4);
+  if (!/^\d{4}$/.test(year)) return '';
+  const range = getYearRange(year);
+  return start === range.start && end === range.end ? year : '';
+}
+
 /** Quick date ranges, as local-time YYYY-MM-DD strings. */
 export function getDatePresets(today = new Date()) {
   const y = today.getFullYear();

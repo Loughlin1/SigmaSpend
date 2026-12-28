@@ -1,7 +1,10 @@
 // src/features/ledger/components/LedgerFilters.jsx
 import { useState, useEffect, useRef } from 'react';
 import CategoryPicker from '../../../components/ui/CategoryPicker/CategoryPicker';
-import { countActiveFilters, getDatePresets, isFilterActive as isActive } from '../utils/ledgerFilters';
+import { expenseApi } from '../../../api/client';
+import {
+  countActiveFilters, getDatePresets, getWholeYear, getYearRange, isFilterActive as isActive,
+} from '../utils/ledgerFilters';
 import '../../../styles/filters.css';
 
 const formatShortDate = (iso) => {
@@ -15,6 +18,7 @@ const formatAmount = (v) => `£${Number(v).toLocaleString('en-GB', { maximumFrac
 export default function LedgerFilters({ filters, onFilterChange, accountNameMap = {}, categories = [], holidays = [], actions = null }) {
   const [localSearch, setLocalSearch] = useState(filters.q || '');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [years, setYears] = useState([]); // years with transactions, newest first
   const searchRef = useRef(null);
 
   // "/" jumps to the search box from anywhere on the page (unless you're already typing).
@@ -29,6 +33,16 @@ export default function LedgerFilters({ filters, onFilterChange, accountNameMap 
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
+
+  // Loaded each time the drawer opens, so a year that has just been imported is listed.
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    let cancelled = false;
+    expenseApi.getYears()
+      .then(list => { if (!cancelled) setYears(list); })
+      .catch(err => console.error('Failed loading transaction years', err));
+    return () => { cancelled = true; };
+  }, [drawerOpen]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -72,6 +86,9 @@ export default function LedgerFilters({ filters, onFilterChange, accountNameMap 
 
   const presets = getDatePresets();
   const activePreset = presets.find(p => p.start === filters.start_date && p.end === filters.end_date);
+  const activeYear = getWholeYear(filters.start_date, filters.end_date);
+  // Keep the chosen year in the list even if it has no transactions (e.g. from a bookmark).
+  const yearOptions = [...new Set([...years.map(String), activeYear])].filter(Boolean).sort().reverse();
   const activeCount = countActiveFilters(filters);
   const hasSearch = Boolean(filters.q);
 
@@ -102,6 +119,7 @@ export default function LedgerFilters({ filters, onFilterChange, accountNameMap 
   if (isActive(filters, 'start_date') || isActive(filters, 'end_date')) {
     let label;
     if (activePreset) label = activePreset.label;
+    else if (activeYear) label = activeYear;
     else if (filters.start_date && filters.end_date) label = `${formatShortDate(filters.start_date)} – ${formatShortDate(filters.end_date)}`;
     else if (filters.start_date) label = `From ${formatShortDate(filters.start_date)}`;
     else label = `Until ${formatShortDate(filters.end_date)}`;
@@ -195,6 +213,20 @@ export default function LedgerFilters({ filters, onFilterChange, accountNameMap 
                 {p.label}
               </button>
             ))}
+            {yearOptions.length > 0 && (
+              <select
+                aria-label="Whole year"
+                className={`ledger-preset${activeYear ? ' ledger-preset--active' : ''}`}
+                value={activeYear}
+                onChange={(e) => {
+                  const { start, end } = e.target.value ? getYearRange(e.target.value) : { start: '', end: '' };
+                  setDateRange(start, end);
+                }}
+              >
+                <option value="">{activeYear ? 'Any year' : 'Year…'}</option>
+                {yearOptions.map(y => <option key={y} value={y}>{y}</option>)}
+              </select>
+            )}
           </div>
 
           <div className="ledger-filters">

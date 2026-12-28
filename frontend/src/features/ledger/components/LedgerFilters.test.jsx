@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import LedgerFilters from './LedgerFilters';
-import { getDatePresets } from '../utils/ledgerFilters';
+import { getDatePresets, getWholeYear } from '../utils/ledgerFilters';
+import { expenseApi } from '../../../api/client';
 
 // filters.css import would fail in jsdom — stub it
 vi.mock('../../../styles/filters.css', () => ({}));
+vi.mock('../../../api/client', () => ({ expenseApi: { getYears: vi.fn() } }));
 
 const HOLIDAYS = [
   { id: 1, name: 'Paris', destination: 'France', flag: '🇫🇷' },
@@ -29,6 +31,7 @@ describe('LedgerFilters', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     onFilterChange = vi.fn();
+    expenseApi.getYears.mockResolvedValue([]);
   });
 
   it('renders the search input', () => {
@@ -127,6 +130,39 @@ describe('LedgerFilters', () => {
     expect(byKey.last_month).toMatchObject({ start: '2024-02-01', end: '2024-02-29' });
     expect(byKey.last_3_months).toMatchObject({ start: '2024-01-01', end: '2024-03-31' });
     expect(byKey.last_year).toMatchObject({ start: '2023-01-01', end: '2023-12-31' });
+  });
+
+  it('selects a whole year from the years with transactions', async () => {
+    expenseApi.getYears.mockResolvedValue([2023, 2022]);
+    render(<LedgerFilters filters={DEFAULT_FILTERS} onFilterChange={onFilterChange} />);
+    fireEvent.click(screen.getByRole('button', { name: /Filters/i }));
+
+    const picker = await screen.findByRole('combobox', { name: 'Whole year' });
+    expect([...picker.options].map(o => o.text)).toEqual(['Year…', '2023', '2022']);
+    fireEvent.change(picker, { target: { value: '2022' } });
+    expect(onFilterChange).toHaveBeenCalledWith('start_date', '2022-01-01');
+    expect(onFilterChange).toHaveBeenCalledWith('end_date', '2022-12-31');
+  });
+
+  it('shows the chosen year in the chip and picker, and clears it with Any year', () => {
+    const filters = { ...DEFAULT_FILTERS, start_date: '2020-01-01', end_date: '2020-12-31' };
+    render(<LedgerFilters filters={filters} onFilterChange={onFilterChange} />);
+    expect(screen.getByText('Date: 2020')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+
+    const picker = screen.getByRole('combobox', { name: 'Whole year' });
+    expect(picker).toHaveValue('2020');
+    fireEvent.change(picker, { target: { value: '' } });
+    expect(onFilterChange).toHaveBeenCalledWith('start_date', '');
+    expect(onFilterChange).toHaveBeenCalledWith('end_date', '');
+  });
+
+  it('only treats 1 January to 31 December of one year as a whole year', () => {
+    expect(getWholeYear('2023-01-01', '2023-12-31')).toBe('2023');
+    expect(getWholeYear('2022-01-01', '2023-12-31')).toBe('');
+    expect(getWholeYear('2023-01-01', '2023-11-30')).toBe('');
+    expect(getWholeYear('2023-01-01', '')).toBe('');
+    expect(getWholeYear('', '')).toBe('');
   });
 
   it('clears the search box with its clear button', () => {

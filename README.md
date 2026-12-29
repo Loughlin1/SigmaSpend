@@ -21,6 +21,7 @@ A modern local personal finance tracker.
 - **Payslips** — on the Pay page, add a payslip PDF to see what comes off your pay before it reaches your bank: income tax, National Insurance, your pension and your employer's, and other deductions such as a student loan, per payslip and in total for each UK tax year or all time. The PDF is read on your computer without AI and isn't kept; you check every figure beside the PDF before it's saved. Any that couldn't be read are left empty and flagged, and when more than one amount could be right you can pick from those found, with the one that makes the payslip add up marked. Each payslip is checked twice: that gross pay minus deductions equals net pay, and that the money arrived in your bank (*Matched*, *Amount differs* and by how much, or *No transaction found*), and you can pick the transaction yourself. Every underlined term explains itself in a tooltip. The same payslip can't be added twice. Taxable pay, your tax code and your National Insurance code are kept too, for the Tax page. Choose your pension account and the contributions count as money put in on the Investments page
 - **Tax** — the figures for your tax return, one UK tax year at a time. *Pay* lists each month from your payslips (gross, taxable, PAYE tax, National Insurance, pension, net, tax code and NI code) with totals. *Interest* adds up the interest on each bank account from your transactions, in the categories you choose, and you can add accounts you don't import and mark ISAs as tax-free. *Income* brings pay and interest together with dividends, self-employed, rental and other income you add. *Capital gains* are typed in against your investment accounts. From these it estimates the income tax and Capital Gains Tax for the year at England, Wales and Northern Ireland rates (2021/22 to 2026/27), takes off what you've paid through PAYE, and shows what you owe or are due back, how it was worked out, and the date to file and pay by. It warns you when the year isn't over or a month has no payslip. It's an estimate, not tax advice, and says what it leaves out. *Export tax year* saves it all as one PDF for your accountant or your records, or any of its tables as a CSV (these include your employer, tax codes and account names)
 - **Investments & savings** — track what your investment and savings accounts are worth over time, kept apart from your bank accounts. Enter balances whenever you check them, and see totals by type, account or your own groups, with each change split into money put in (pension from your payslips included) and growth. *Deposits & Withdrawals* lists the transactions in your investing and saving categories, with monthly averages, and links them to accounts by words in their descriptions. *Projections* shows what your balances could grow to at the return, interest and monthly amounts you choose
+- **Property** — see what home you could afford, starting from your pay (Pay page) and the savings accounts you tick (Investments page), with a partner's income and other cash if you like, and what you'd have from selling your current home if you're moving. It keeps back three months of your spending for emergencies unless you change that. It shows a comfortable price (and what it would be if rates rose by 2 points), the highest price a lender might let you borrow for, and what is holding each back: income, cash, monthly cost or your other spending. Then try any price: it says whether the home is within reach (and if not, how much more to save and how long that takes at the rate you've been adding to the savings you ticked), warns if it would leave you short each month or with no savings, lists every cost to buy (deposit, Stamp Duty or its Scottish and Welsh versions for first-time buyers, movers and additional homes, legal, survey, mortgage and moving costs) and to own each month (mortgage, council tax, bills, insurance, service charge, upkeep), and what you'd have left after your usual spending, without the housing costs you pay now. The mortgage section shows total interest, what overpaying saves, payments if rates change, and what you'd owe and own year by year. You can also save up to three homes, update them and see them side by side, compare buying with renting over the years you'd stay (and see whether the answer changes if home values stay flat or grow faster), and see the price you could reach in one, two or five years. **I own a home** is the other side of the page: your share of the home, your mortgage and what it would cost when your deal ends, monthly running costs, and big jobs such as a boiler or roof with how much to put by each month to be ready for them; marking one as done takes its cost off what you've put by. Everything you change is saved
 - **Settings** — accounts, categories, rules, backups and logs in one tabbed page. Each tab is a card with its main action at the top right; adding and editing happen in dialogs like the rest of the app, with edit and delete buttons that appear as you hover a row. Picking a bank fills in its usual statement layout and column headings; adding a subcategory starts from its parent's row; rename a category, change its icon or move a subcategory under another one, or delete it, choosing where its transactions and rules go. Both dialogs list the transactions filed there, and deleting says which subcategories, rules and budgets are affected; editing a rule shows how many transactions its keyword matches as you type
 - **Database Backups** — a copy of the database is saved every time SigmaSpend stops; make one any time from Settings → Backup; keeps the last 30 copies
 - **Logs Viewer** — structured log browser with level and module filters. Uploaded statements and payslips are never logged, and amounts, descriptions and balances are hidden
@@ -59,7 +60,7 @@ To recapture them, run the dev app (`make dev`) with the sample data, then `node
 </p>
 
 <p>
-  <img src="docs/screenshots/08-purchase-check.png" width="49%" alt="Purchase check: a £249.99 item costs 8 hours 56 minutes of work, could grow to £2,558 by retirement, and costs £1.60 per use, with a one-line investing and retirement summary under the item and your pay from the Pay page (read-only) alongside" />
+  <img src="docs/screenshots/08-purchase-check.png" width="49%" alt="Purchase check: a £249.99 item costs 8 hours 14 minutes of work, could grow to £2,557 by retirement, and costs £1.60 per use, with a one-line investing and retirement summary under the item and your pay from the Pay page (read-only) alongside" />
   <img src="docs/screenshots/09-pay.png" width="49%" alt="Pay: today's take-home, before-tax and hourly pay, and a Pay received bar chart of monthly pay by source against the expected take-home, which steps up at a July pay rise, with Payslips below" />
   <img src="docs/screenshots/15-payslips.png" width="49%" alt="Payslips for the 2026/27 tax year: totals for income tax, National Insurance, pension, other deductions and net pay, then each payslip with whether it adds up and matches the bank, including one where £12.50 less was received" />
 </p>
@@ -75,6 +76,14 @@ To recapture them, run the dev app (`make dev`) with the sample data, then `node
   <img src="docs/screenshots/11-investment-history.png" width="49%" alt="Balances over time shown by account: a stacked chart of a Stocks and Shares ISA, a workplace pension and easy-access savings, with a table of each date where each balance shows the money put in from linked transactions and the growth, and balances carried forward are grey" />
   <img src="docs/screenshots/12-investment-deposits.png" width="49%" alt="Deposits and Withdrawals: the suggested investing and saving categories, tiles for £484 invested (pension from payslips included) and £375 saved a month on average over the last 12 months, then £10,308 deposited and nothing withdrawn over 24 transactions, totals by account, and a table of transfers with the account each is linked to" />
   <img src="docs/screenshots/13-investment-account-links.png" width="49%" alt="Editing the Stocks and Shares ISA: its two groups ticked, the words its transactions mention (Investment Transfer), and a preview showing they link 6 transactions and the latest five" />
+</p>
+
+<p>
+  <img src="docs/screenshots/21-property.png" width="49%" alt="Property, on the I'm buying side: a comfortable price of £253,000, falling to £221,000 at a 7.9% rate, next to the most you could borrow for, the largest mortgage and the cash to use, then a £253,000 home marked within reach" />
+  <img src="docs/screenshots/22-property-costs.png" width="49%" alt="One home's costs: £61,727 to buy it (deposit, Stamp Duty, fees and moving), £1,817 a month to own it (mortgage, council tax, bills, insurance and upkeep), and £1,695 a month left after other spending" />
+  <img src="docs/screenshots/23-property-compare.png" width="49%" alt="Compare homes: a £240,000 flat within reach and a £285,000 terrace marked a stretch, side by side with their deposit, tax, mortgage, bills and what each leaves a month" />
+  <img src="docs/screenshots/24-property-rent-or-buy.png" width="49%" alt="When could I afford it, with prices you could reach now and in one, two and five years, above Rent or buy, where buying works out about £49,000 cheaper over five years" />
+  <img src="docs/screenshots/25-property-owning.png" width="49%" alt="Property, on the I own a home side: a £110,000 share of a £320,000 home, a £929 mortgage rising to £1,333 when the deal ends in September 2028, and home costs of £1,689 a month" />
 </p>
 
 ---
@@ -104,7 +113,7 @@ sigmaspend/
 │   └── src/
 │       ├── api/                      # Centralised Axios API client
 │       ├── app/                      # Routes, layout (sidebar), shared app data
-│       ├── pages/                    # Overview, Transactions, Budget, Holidays, Purchase check, Pay, Tax, Investments, Settings
+│       ├── pages/                    # Overview, Transactions, Budget, Holidays, Purchase check, Pay, Tax, Investments, Property, Settings
 │       ├── components/               # Shared UI components (form dialog, modals, category picker, toasts, printed reports, Settings panel)
 │       ├── features/
 │       │   ├── analytics/            # Charts and summary views
@@ -120,6 +129,7 @@ sigmaspend/
 │       │   ├── tax/                  # Tax: a tax year's pay, interest, income and capital gains, the estimate, and the tax year export
 │       │   ├── investments/          # Investments & savings: accounts and balances, groups, totals over time by type / account / group, monthly contributions, projections
 │       │   ├── purchase-check/       # Purchase check: work-hours, missed growth and cost-per-use calculator
+│       │   ├── property/             # Property: affordability, purchase tax, buying and owning costs, comparing homes, rent or buy, a home you own
 │       │   └── logs-viewer/          # Structured log browser
 │       ├── styles/                   # Global CSS
 │       └── utils/                    # Date formatters, category helpers, CSV files
@@ -366,6 +376,14 @@ What you type in on the Tax page. Pay comes from `payslips` and bank interest fr
 | `tax_free` | Boolean | In an ISA, for example: listed but not taxed |
 | `before_rate_change` | Boolean | A 2024/25 gain made before 30 October 2024, when the rates went up |
 
+### `property_plans`
+A single row with what you've typed in on the Property page. Pay, balances and spending are read from their own pages, so they aren't stored here.
+
+| Column | Type | Description |
+|---|---|---|
+| `id` | Integer PK | |
+| `choices` | JSON | Only what you've changed, by name (e.g. `price`, `rate_pct`, `account_ids`); anything missing uses the page's starting value |
+
 ---
 
 ## API Reference
@@ -472,6 +490,14 @@ Nothing sent to or returned by these is written to the log.
 | `PUT` | `/tax/entries/{id}` | Replace an entry |
 | `DELETE` | `/tax/entries/{id}` | Delete an entry |
 | `PUT` | `/tax/bank-accounts/{id}` | Say whether a bank account's interest is `tax_free`, in every year |
+
+### Property — `/property`
+Nothing sent to or returned by these is written to the log.
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/property/` | What's been chosen on the Property page; null for anything left at its starting value |
+| `PUT` | `/property/` | Change any of the choices; fields left out are unchanged and null clears one |
 
 ### Investments — `/investments`
 | Method | Path | Description |
@@ -584,7 +610,7 @@ curl -X POST http://localhost:8100/api/v1/backup/trigger
 
 ## Testing
 
-### Backend (pytest) — 538 tests
+### Backend (pytest) — 563 tests
 
 ```bash
 cd backend
@@ -609,6 +635,7 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_payslip_reader.py` | Reading made-up payslip PDFs in several layouts, unclear figures, locked and scanned PDFs |
 | `test_tax.py` | Tax page: pay, interest by account, entries, the estimate, which year opens, nothing logged |
 | `test_uk_tax.py` | Income tax and Capital Gains Tax sums against hand-worked and GOV.UK examples |
+| `test_property.py` | Property page choices: partial updates, clearing, saved homes, big jobs, limits, nothing logged |
 | `test_dev_seeder_payslips.py` | The sample data's payslips and tax year |
 | `test_investments.py` | Investment accounts (and choosing their groups), account groups, balances by date, deposits and withdrawals, linking transactions to accounts by their words, totals carried forward per account, suggested and chosen categories, monthly contribution averages, money put in vs growth |
 | `test_backup.py` | Backup endpoints |
@@ -622,7 +649,7 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_expense_service.py` | Core business logic |
 | `test_utilities.py` | Date parsing |
 
-### Frontend (Vitest + React Testing Library) — 700 tests
+### Frontend (Vitest + React Testing Library) — 792 tests
 
 ```bash
 cd frontend
@@ -631,11 +658,11 @@ npm run test:watch   # watch mode
 npm run test:coverage
 ```
 
-Helpers tested: net spending and savings (`spending`), budget maths (`budgetMath`), trip dates, breakdowns and flags (`holidayUtils`), Overview figures (`dashboard`), exported summaries and trip reports (`spendingReport`, `tripReport`, `taxPack`, `budgetCsv`), CSV files (`csv`), rule keywords (`ruleKeyword`), splits and paybacks (`splits`), pay history (`pay`), purchase check maths (`purchaseMath`), pay changes and pay received by source (`payUtils`), payslip forms and checks (`payslipUtils`), investment projections, balance history, account and group totals, the type / account / group split, and deposit periods and totals (`investmentMath`)
+Helpers tested: net spending and savings (`spending`), budget maths (`budgetMath`), trip dates, breakdowns and flags (`holidayUtils`), Overview figures (`dashboard`), exported summaries and trip reports (`spendingReport`, `tripReport`, `taxPack`, `budgetCsv`), CSV files (`csv`), rule keywords (`ruleKeyword`), splits and paybacks (`splits`), pay history (`pay`), purchase check maths (`purchaseMath`), property maths (`propertyMath`, `ownMath`), pay changes and pay received by source (`payUtils`), payslip forms and checks (`payslipUtils`), investment projections, balance history, account and group totals, the type / account / group split, and deposit periods and totals (`investmentMath`)
 
 Hooks tested: `useExpenses`, `useExpenseAnalytics`, `useRules`, `useAccounts`, `useBanks`, `useBudget`, `useCategories`, `useHolidays`, `useExpenseFilters`, `useLogs`, `usePaySettings`
 
-Components tested: `TransactionPanel`, `SplitEditor`, `PurchaseSearchLinks`, `SimilarTransactions`, `LedgerSection`, `LedgerTable`, `LedgerRowRead`, `LedgerFilters`, `BulkActionsPanel`, `CategoryPicker`, `ConfirmationModal`, `ImportStatementDialog`, `SpendingExportDialog`, `TripExportDialog`, `TaxExportDialog`, `Dashboard`, `BudgetSection`, `Trips`, `TripDialog`, `BackupSection`, `PurchaseCheck`, `PayOverview`, `Payslips`, `TaxOverview`, `CategoryManager`, `Term` (tooltips), plus the app routes
+Components tested: `TransactionPanel`, `SplitEditor`, `PurchaseSearchLinks`, `SimilarTransactions`, `LedgerSection`, `LedgerTable`, `LedgerRowRead`, `LedgerFilters`, `BulkActionsPanel`, `CategoryPicker`, `ConfirmationModal`, `ImportStatementDialog`, `SpendingExportDialog`, `TripExportDialog`, `TaxExportDialog`, `Dashboard`, `BudgetSection`, `Trips`, `TripDialog`, `BackupSection`, `PurchaseCheck`, `PropertyPlanner`, `PayOverview`, `Payslips`, `TaxOverview`, `CategoryManager`, `Term` (tooltips), plus the app routes
 
 ---
 

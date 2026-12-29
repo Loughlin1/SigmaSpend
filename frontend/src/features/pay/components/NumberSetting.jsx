@@ -4,8 +4,10 @@ import { useState } from 'react';
 
 const NUMBER = /^-?\d*\.?\d*$/;
 
-function parseSetting(raw, { min, max, allowEmpty = false, integer = false }) {
-  const v = raw.trim();
+const withCommas = (v) => Number(v).toLocaleString('en-GB', { maximumFractionDigits: 10 });
+
+function parseSetting(raw, { min, max, allowEmpty = false, integer = false, grouped = false }) {
+  const v = grouped ? raw.replace(/[,\s]/g, '') : raw.trim();
   if (v === '') return allowEmpty ? { ok: true, value: null } : { ok: false };
   if (!NUMBER.test(v) || v === '-' || v === '.') return { ok: false };
   const n = Number(v);
@@ -17,11 +19,12 @@ function parseSetting(raw, { min, max, allowEmpty = false, integer = false }) {
 export default function NumberSetting({
   id, value, onCommit, label, suffix, prefix, placeholder = '—',
   min, max, allowEmpty = false, integer = false, describedBy,
+  grouped = false, // show large numbers with commas, and accept them typed
 }) {
   const [draft, setDraft] = useState(null); // null while not being edited
   const saved = value === null || value === undefined ? '' : String(value);
-  const shown = draft ?? saved;
-  const parsed = draft === null ? { ok: true } : parseSetting(draft, { min, max, allowEmpty, integer });
+  const shown = draft ?? (grouped && saved !== '' ? withCommas(saved) : saved);
+  const parsed = draft === null ? { ok: true } : parseSetting(draft, { min, max, allowEmpty, integer, grouped });
   const invalid = !parsed.ok;
 
   const commit = () => {

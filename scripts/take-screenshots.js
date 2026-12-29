@@ -30,6 +30,39 @@ if (!["localhost", "127.0.0.1"].includes(hostname) || port === "8101") {
 // The sample data runs to September 2026, so pages that pick a month are pointed at it.
 const SAMPLE_MONTH = "2026-09";
 
+// The sample data has no property plan, and its savings are too small to buy with. The Property
+// shots are handed a made-up plan in the browser instead, so nothing is saved.
+const withPropertyPlan = (plan) => (page) => page.route("**/api/v1/property/", (route) => (
+  route.request().method() === "GET" ? route.fulfill({ json: plan }) : route.abort()
+));
+const PARK_FLAT = {
+  name: "Flat by the park", nation: "england", price: 240000, furnishing: 0, council_tax_monthly: 150,
+  utilities_monthly: 180, insurance_monthly: 20, service_charge_monthly: 120, maintenance_pct: 0.5,
+};
+const BUYING = {
+  other_cash: 60000,
+  homes: [
+    PARK_FLAT,
+    {
+      ...PARK_FLAT, name: "Terrace on Mill Lane", price: 285000, furnishing: 8000, council_tax_monthly: 190,
+      utilities_monthly: 230, insurance_monthly: 28, service_charge_monthly: 0, maintenance_pct: 1,
+    },
+  ],
+};
+const OWNING = {
+  view: "own", own_value: 320000, own_owed: 210000, own_rate_pct: 2.1, own_years_left: 24, own_deal_ends: "2028-09",
+  own_jobs_saved: 1500,
+  own_jobs: [
+    { name: "New boiler", cost: 3200, due: "2029-10" },
+    { name: "Bathroom", cost: 6500, due: "2030-06" },
+    { name: "Roof", cost: 9000, due: "2032-05" },
+  ],
+};
+const scrollToHeading = (name) => (page) => page.getByRole("heading", { name }).evaluate((el) => {
+  el.scrollIntoView({ block: "start" });
+  window.scrollBy(0, -76);
+});
+
 const SHOTS = [
   {
     name: "00-import",
@@ -121,6 +154,11 @@ const SHOTS = [
       await page.getByLabel(/CSV/).check();
     },
   },
+  { name: "21-property", path: "/property", before: withPropertyPlan(BUYING) },
+  { name: "22-property-costs", path: "/property", before: withPropertyPlan(BUYING), act: scrollToHeading("Cost to buy") },
+  { name: "23-property-compare", path: "/property", before: withPropertyPlan(BUYING), act: scrollToHeading("Compare homes") },
+  { name: "24-property-rent-or-buy", path: "/property", before: withPropertyPlan(BUYING), act: scrollToHeading("When could I afford it?") },
+  { name: "25-property-owning", path: "/property", before: withPropertyPlan(OWNING) },
   { name: "10-investments", path: "/investments" },
   {
     // Scrolls to Balances over time and switches the chart to "by account"; nothing is saved.
@@ -197,6 +235,8 @@ async function launch() {
 
     for (const shot of SHOTS) {
       if (only.size && !only.has(shot.name)) continue;
+      await page.unrouteAll();
+      if (shot.before) await shot.before(page);
       await page.goto(BASE_URL + shot.path, { waitUntil: "networkidle" });
       if (shot.act) {
         await shot.act(page);

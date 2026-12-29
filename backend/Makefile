@@ -5,7 +5,7 @@ UVICORN := .venv/bin/uvicorn
 PYTEST := .venv/bin/pytest
 ALEMBIC := .venv/bin/alembic
 
-.PHONY: help venv install run-dev run-prod migrate-dev migrate-prod test clean db-reset-dev db-reset-prod
+.PHONY: help venv install run-dev run-prod migrate-dev migrate-prod test clean db-reset-dev db-reset-prod ml-report ml-report-prod
 
 # Refuse production targets when invoked by Claude Code (it sets CLAUDECODE=1).
 # Claude must only run SigmaSpend in dev mode; see CLAUDE.md.
@@ -29,11 +29,13 @@ help:
 	@echo "  make run-dev        - Spin up FastAPI with live reload (.env.development)"
 	@echo "  make migrate-dev    - Apply Alembic migrations to development DB"
 	@echo "  make db-reset-dev   - Purge local development SQLite database file"
+	@echo "  make ml-report      - Test the category classifier on the development DB"
 	@echo ""
 	@echo "Production Environment (Confidential Live Data):"
 	@echo "  make run-prod       - Spin up FastAPI in optimized production mode"
 	@echo "  make migrate-prod   - Securely apply migrations to production DB"
 	@echo "  make db-reset-prod  - Purge production database file (Handle with care)"
+	@echo "  make ml-report-prod - Test the category classifier on your real transactions (read-only)"
 	@echo ""
 	@echo "Testing & Utility Tools:"
 	@echo "  make test           - Run the isolated unit testing suite via Pytest"
@@ -70,6 +72,10 @@ db-reset-dev:
 	rm -rf ./dev_data/sigmaspend_dev.db
 	@echo "[Database] Development DB cleared cleanly."
 
+# How well the category classifier does. ARGS=--by-category also shows each category by name.
+ml-report:
+	@APP_ENV=development $(PYTHON) -m app.services.ml.report $(ARGS)
+
 # ============================================================================
 # Production Targets
 # ============================================================================
@@ -91,6 +97,11 @@ db-reset-prod:
 	# Cleans absolute path safely outside code repository matching your secure folder layout
 	rm -f /Users/loughlindavidson/SecureDocuments/SigmaSpend/sigmaspend_prod.db
 	@echo "[Database] Production DB file removed cleanly."
+
+# Only reads the database; prints counts and percentages, never transactions.
+ml-report-prod:
+	$(NO_CLAUDE_PROD)
+	@APP_ENV=production $(PYTHON) -m app.services.ml.report $(ARGS)
 
 # ============================================================================
 # Core Utility Targets

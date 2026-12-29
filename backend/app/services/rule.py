@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.category_rules import CategoryRule
 from app.models.category import Category
-from app.models.expense import Expense
+from app.models.expense import CATEGORY_FROM_RULE, Expense
 from app.schemas.category_rules import CategoryRuleCreate, CategoryRuleUpdate
 from app.exceptions import BadRequestError, CategoryNotFoundError, DuplicateRuleError, RuleNotFoundError
 
@@ -124,6 +124,7 @@ class RuleService:
             for expense in RuleService.matching_expenses(db, normalized_keyword, target_field):
                 if expense.category_id is None and not expense.splits:
                     expense.category_id = rule_in.category_id
+                    expense.category_source = CATEGORY_FROM_RULE
                     applied += 1
 
         db.commit()

@@ -10,6 +10,7 @@ from app.models.expense import Expense
 from app.models.expense_split import ExpenseSplit
 from app.models.income_settings import IncomeSettings
 from app.exceptions import BadRequestError, CategoryNotFoundError, DuplicateCategoryError
+from app.services.suggestion import SuggestionService
 
 logger = logging.getLogger("sigmaspend")
 
@@ -170,12 +171,17 @@ class CategoryService:
             db.query(model).filter(model.category_id.in_(ids)).update(
                 {model.category_id: move_to}, synchronize_session=False
             )
+        if move_to is None:
+            db.query(Expense).filter(Expense.category_id.is_(None), Expense.category_source.isnot(None)).update(
+                {Expense.category_source: None}, synchronize_session=False
+            )
         rules = db.query(CategoryRule).filter(CategoryRule.category_id.in_(ids))
         if move_to is None:
             rules.delete(synchronize_session=False)
         else:
             rules.update({CategoryRule.category_id: move_to}, synchronize_session=False)
         db.query(Budget).filter(Budget.category_id.in_(ids)).delete(synchronize_session=False)
+        SuggestionService.before_categories_deleted(db, ids)
 
         settings = db.query(IncomeSettings).first()
         for field in SETTINGS_LISTS:

@@ -3,6 +3,8 @@ import datetime
 from typing import Optional, Dict, Any, List
 from pydantic import BaseModel, ConfigDict, field_serializer, Field, model_validator
 
+from app.schemas.suggestion import SuggestionOut
+
 
 class SplitIn(BaseModel):
     """One part of a transaction. `repays_id` is the purchase this part pays back."""
@@ -80,6 +82,7 @@ class ExpenseResponse(ExpenseBase):
     holiday_name: Optional[str] = None
     splits: List[SplitResponse] = []
     paid_back_by: List[PaybackResponse] = []
+    suggestion: Optional[SuggestionOut] = None  # a category suggested for it, while it has none
     category_metadata: Dict[str, Any] = Field(
         default={
             "name": "Uncategorized",

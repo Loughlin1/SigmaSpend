@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import LedgerSection from './LedgerSection';
-import { expenseApi, rulesApi } from '../../../api/client';
+import { expenseApi, rulesApi, suggestionsApi } from '../../../api/client';
 
 
 // The rule preview waits 300ms after typing; allow for a busy test run.
@@ -15,6 +15,7 @@ vi.mock('../../../api/client', () => ({
     delete: vi.fn(),
   },
   rulesApi: { create: vi.fn(), preview: vi.fn() },
+  suggestionsApi: { summary: vi.fn(), refresh: vi.fn(), accept: vi.fn(), reject: vi.fn(), restore: vi.fn() },
 }));
 
 const HOLIDAYS = [
@@ -43,6 +44,51 @@ describe('LedgerSection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     expenseApi.getAll.mockResolvedValue(EMPTY_ENVELOPE);
+    suggestionsApi.summary.mockResolvedValue({ pending: 0, confident: 0, uncategorised: 0, confident_from: 0.8 });
+  });
+
+  describe('suggested categories', () => {
+    const waiting = { pending: 2, confident: 1, uncategorised: 5, confident_from: 0.8 };
+
+    it('shows only the suggestions, and all transactions again', async () => {
+      suggestionsApi.summary.mockResolvedValue(waiting);
+      renderLedger('/transactions?q=tesco');
+      fireEvent.click(await screen.findByRole('button', { name: 'Show only these' }));
+      await waitFor(() => expect(lastFetch().suggested).toBe('true'));
+      expect(lastFetch().q).toBeUndefined(); // the count covers everything, so other filters go
+      expect(screen.getByText('Has a suggested category')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Show all transactions' }));
+      await waitFor(() => expect(lastFetch().suggested).toBeUndefined());
+    });
+
+    it('looks for suggestions and reloads the rows', async () => {
+      suggestionsApi.summary.mockResolvedValue({ ...waiting, pending: 0 });
+      suggestionsApi.refresh.mockResolvedValue(waiting);
+      renderLedger();
+      const button = await screen.findByRole('button', { name: 'Suggest categories' });
+      const before = expenseApi.getAll.mock.calls.length;
+      fireEvent.click(button);
+      expect(await screen.findByText('Found suggestions for 2 transactions.')).toBeInTheDocument();
+      expect(expenseApi.getAll.mock.calls.length).toBe(before + 1);
+      expect(screen.getByText('2 suggested categories')).toBeInTheDocument();
+    });
+
+    it('says why it can’t suggest yet', async () => {
+      suggestionsApi.summary.mockResolvedValue({ ...waiting, pending: 0 });
+      suggestionsApi.refresh.mockRejectedValue({ response: { data: { detail: 'Can’t suggest categories yet.' } } });
+      renderLedger();
+      fireEvent.click(await screen.findByRole('button', { name: 'Suggest categories' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Can’t suggest categories yet.');
+    });
+
+    it('still shows the ledger when suggestions can’t load', async () => {
+      const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+      suggestionsApi.summary.mockRejectedValue(new Error('down'));
+      renderLedger();
+      expect(await screen.findByText('No transactions found')).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Suggested categories' })).not.toBeInTheDocument();
+      quiet.mockRestore();
+    });
   });
 
   it('fetches expenses without a holiday filter by default', async () => {

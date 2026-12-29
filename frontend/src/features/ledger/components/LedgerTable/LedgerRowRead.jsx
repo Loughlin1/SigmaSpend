@@ -3,6 +3,7 @@ import { useState } from 'react';
 import CategoryPicker from '../../../../components/ui/CategoryPicker/CategoryPicker';
 import { formatLedgerDate, formatMoney, parseLedgerDate, toIsoDate } from '../../utils/ledgerFormat';
 import { categoryLabel, paidBackPence, toPence } from '../../utils/splits';
+import { confidencePercent } from '../../utils/suggestions';
 
 export default function LedgerRowRead({
   expense,
@@ -19,6 +20,10 @@ export default function LedgerRowRead({
   onQuickCategorize,        // (expense, categoryId|null) => void
   onQuickAddHoliday,        // (expense, holiday) => void
   onQuickRemoveHoliday,     // (expense) => void
+  suggestedCategory = null, // { name, icon } of expense.suggestion
+  onAcceptSuggestion,       // (expense) => void
+  onRejectSuggestion,       // (expense) => void
+  answeringSuggestion = false,
 }) {
   const tdStyle = { padding: rowPadding };
   const [pickingCategory, setPickingCategory] = useState(false);
@@ -161,6 +166,41 @@ export default function LedgerRowRead({
             ariaLabel={`Category for ${label}`}
             placeholder="Uncategorised"
           />
+        ) : expense.suggestion && suggestedCategory ? (
+          <div className="ledger-suggestion">
+            <button
+              type="button"
+              className="ledger-suggestion__accept"
+              title={`Suggested: ${suggestedCategory.name}, ${confidencePercent(expense.suggestion.confidence)} sure. Click to accept`}
+              aria-label={`Accept ${suggestedCategory.name} for ${label}, ${confidencePercent(expense.suggestion.confidence)} sure`}
+              onClick={() => onAcceptSuggestion?.(expense)}
+              disabled={answeringSuggestion}
+            >
+              <span className="ledger-suggestion__name"><span aria-hidden="true">{suggestedCategory.icon} </span>{suggestedCategory.name}?</span>
+              <span className="ledger-suggestion__sure">{confidencePercent(expense.suggestion.confidence)}</span>
+            </button>
+            <button
+              type="button"
+              className="ledger-suggestion__other"
+              title="Not this category"
+              aria-label={`Reject ${suggestedCategory.name} for ${label}`}
+              onClick={() => onRejectSuggestion?.(expense)}
+              disabled={answeringSuggestion}
+            >
+              ×
+            </button>
+            {onQuickCategorize && (
+              <button
+                type="button"
+                className="ledger-suggestion__other"
+                title="Choose another category"
+                aria-label={`Choose another category for ${label}`}
+                onClick={() => setPickingCategory(true)}
+              >
+                ▾
+              </button>
+            )}
+          </div>
         ) : (
           <button
             type="button"

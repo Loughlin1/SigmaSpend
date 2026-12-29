@@ -5,12 +5,13 @@ from typing import Optional, List, Tuple
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.models.expense import Expense as ExpenseModel
+from app.models.expense import CATEGORY_FROM_RULE, CATEGORY_FROM_USER, Expense as ExpenseModel
 from app.models.category import Category as CategoryModel
 from app.models.category_rules import CategoryRule as CategoryRuleModel
 from app.schemas.expense import ExpenseCreate, ExpenseUpdate
 from app.services.payslip import PayslipService
 from app.services.split import SplitService, lines, load_options
+from app.services.suggestion import SuggestionService
 from app.services.utilities import parse_uk_date
 from app.exceptions import BadRequestError, ExpenseNotFoundError
 
@@ -72,6 +73,7 @@ class ExpenseService:
         max_amount: Optional[float] = None,
         holiday_id: Optional[int] = None,
         import_batch: Optional[str] = None,
+        suggested: bool = False,
     ):
         """The expenses matching the ledger's filters, as an unordered query. Shared by the
         paged list and the totals so both always describe the same set of rows."""
@@ -103,6 +105,8 @@ class ExpenseService:
             query = query.filter(ExpenseModel.amount <= max_amount)
         if import_batch:
             query = query.filter(ExpenseModel.import_batch == import_batch)
+        if suggested:
+            query = query.filter(*SuggestionService.open_filter())
 
         return query
 
@@ -119,12 +123,13 @@ class ExpenseService:
         max_amount: Optional[float] = None,
         holiday_id: Optional[int] = None,
         import_batch: Optional[str] = None,
+        suggested: bool = False,
     ) -> dict:
         """Money in and out across every row matching the filters (not just one page). With a
         category or holiday filter, only the matching parts of a split transaction count."""
         matching = ExpenseService._filtered_query(
             db, category, account_id, is_income, start_date, end_date,
-            q, min_amount, max_amount, holiday_id, import_batch,
+            q, min_amount, max_amount, holiday_id, import_batch, suggested,
         ).with_entities(ExpenseModel.id)
         line = lines()
         income, expenses = db.query(
@@ -152,15 +157,17 @@ class ExpenseService:
         sort_date: Optional[str] = "desc",
         holiday_id: Optional[int] = None,
         import_batch: Optional[str] = None,
+        suggested: bool = False,
     ) -> Tuple[List[ExpenseModel], int]:
         query = ExpenseService._filtered_query(
             db, category, account_id, is_income, start_date, end_date,
-            q, min_amount, max_amount, holiday_id, import_batch,
+            q, min_amount, max_amount, holiday_id, import_batch, suggested,
         )
         total_count = query.count()
         query = query.options(
             joinedload(ExpenseModel.category_rel).joinedload(CategoryModel.parent),
             joinedload(ExpenseModel.holiday_rel),
+            joinedload(ExpenseModel.pending_suggestion),
             *load_options(),
         )
         date_order = ExpenseModel.date.asc() if sort_date == "asc" else ExpenseModel.date.desc()
@@ -172,6 +179,7 @@ class ExpenseService:
         expense = db.query(ExpenseModel).options(
             joinedload(ExpenseModel.category_rel).joinedload(CategoryModel.parent),
             joinedload(ExpenseModel.holiday_rel),
+            joinedload(ExpenseModel.pending_suggestion),
             *load_options(),
         ).filter(ExpenseModel.id == expense_id).first()
         if not expense:
@@ -190,6 +198,7 @@ class ExpenseService:
         db_obj = ExpenseModel(**expense_data)
         if expense_in.splits:
             SplitService.set_parts(db, db_obj, expense_in.splits)
+        db_obj.category_source = CATEGORY_FROM_USER if db_obj.category_id else None
         db.add(db_obj)
         db.commit()
         db.refresh(db_obj)
@@ -207,6 +216,7 @@ class ExpenseService:
         if "date" in update_data and update_data["date"] is not None:
             update_data["date"] = parse_uk_date(update_data["date"], logger)
 
+        old_category_id = expense.category_id
         for field, value in update_data.items():
             setattr(expense, field, value)
 
@@ -220,6 +230,10 @@ class ExpenseService:
             db.expunge_all()  # drop the half-made edit
             raise
 
+        # The form sends the category on every save, so only a change counts as choosing it.
+        if expense.category_id != old_category_id:
+            expense.category_source = CATEGORY_FROM_USER if expense.category_id else None
+
         db.add(expense)
         db.commit()
         db.refresh(expense)
@@ -231,6 +245,7 @@ class ExpenseService:
         expense = ExpenseService.get_by_id(db, expense_id)
         SplitService.before_delete(db, [expense_id])
         PayslipService.before_transactions_deleted(db, [expense_id])
+        SuggestionService.before_transactions_deleted(db, [expense_id])
         db.delete(expense)
         db.commit()
         logger.info(f"Permanently deleted expense ID {expense_id}")
@@ -251,7 +266,11 @@ class ExpenseService:
         split = SplitService.split_ids(db, expense_ids)
         whole = [i for i in expense_ids if i not in split]
         updated = db.query(ExpenseModel).filter(ExpenseModel.id.in_(whole)).update(
-            {ExpenseModel.category_id: category_id}, synchronize_session=False
+            {
+                ExpenseModel.category_id: category_id,
+                ExpenseModel.category_source: CATEGORY_FROM_USER if category_id else None,
+            },
+            synchronize_session=False,
         )
         db.commit()
         return {"updated": updated, "split_skipped": len(split)}
@@ -260,6 +279,7 @@ class ExpenseService:
     def bulk_delete(db: Session, expense_ids: List[int]) -> int:
         SplitService.before_delete(db, expense_ids)
         PayslipService.before_transactions_deleted(db, expense_ids)
+        SuggestionService.before_transactions_deleted(db, expense_ids)
         deleted = db.query(ExpenseModel).filter(ExpenseModel.id.in_(expense_ids)).delete(
             synchronize_session=False
         )
@@ -323,6 +343,7 @@ class ExpenseService:
                 counts["no_match"] += 1
             else:
                 expense.category_id = matched_category_id
+                expense.category_source = CATEGORY_FROM_RULE
                 counts["updated"] += 1
 
         db.commit()

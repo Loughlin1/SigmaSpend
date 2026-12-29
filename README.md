@@ -11,6 +11,7 @@ A modern local personal finance tracker.
 - **Overview** — the month at a glance: spent, income, saved, net and uncategorised count, a 12-month spending chart, where the money went, budgets and the latest transactions; every figure links through to the matching transactions. Spending is counted net per category: paybacks filed in the same category lower it, and both sides of a transfer between your accounts cancel out. Money moved into a category in the Savings bucket is shown as saved, never as spending or income, whether or not you import the savings account, and money you take back out comes off it; a budget on one is a target to reach. *Export summary* saves a month, a year, 12 months or any dates as a PDF to share or a CSV for a spreadsheet: totals, categories and month-by-month figures, without account names, notes or individual transactions
 - **Import** — import CSV/PDF bank statements from any page via the sidebar's *Import statement* button. When it finishes, the pop-up links straight to just the transactions that import added (or just its uncategorised ones), ready to categorise
 - **Transactions** — search (press `/`), filter and sort, with quick date ranges including any whole year you have transactions for, and with filters, page and rows per page kept in the URL so views survive a reload and can be bookmarked and shared; money in / out / net totals for everything matching the filters; change a category straight from its chip, or add a transaction to a suggested holiday with one click and take it out again with the × on its tag (all with Undo); bulk categorise, delete, export to CSV, re-run rules or assign a holiday
+- **Suggested categories** — uncategorised transactions get a suggested category with how sure it is, such as *Groceries? 92%*. Click to accept, × to reject (it won't be suggested for that transaction again) or ▾ to choose another; accept all the surest ones on the page (80% or more) at once, or show only the transactions with a suggestion. All can be undone, and nothing is filed until you accept it. Suggestions are made after each statement import, or when you press *Suggest categories* or *Look again*. They are learnt from the transactions you've already categorised, entirely on your computer, and guesses less than 50% sure aren't shown
 - **Transaction panel** — open any transaction to view, edit or add it in one side panel: step through the page with ←/→, assign a holiday (when the date falls within a trip it is suggested, and *Add it* files it there without opening the edit form), and see *More like this* — the newest similar transactions, the last 12 months' total and monthly average. To work out what a purchase was for, jump to that day in Google Calendar, search the web for the bank's description, or search Gmail for a receipt or for the exact amount
 - **Splits and paybacks** — split a transaction into parts, each with its own category and holiday, when it covers several things. When someone pays you back, link the money (or each part of it) to the purchase it is for: it then lowers that purchase's category in the month you bought it, even if the money arrives months later, and the purchase shows how much has been paid back. The Transactions page keeps the real bank dates and amounts, so its totals for a month can differ from the Overview and Budget
 - **Automation Rules** — keyword rules that auto-categorise transactions on import. Make one from the transaction panel with a suggested, editable keyword and a live preview of what it would match, optionally filing the matching uncategorised transactions straight away; add, edit, search and delete them in Settings → Rules; re-running rules only fills in uncategorised transactions
@@ -36,6 +37,10 @@ To recapture them, run the dev app (`make dev`) with the sample data, then `node
 <p>
   <img src="docs/screenshots/01-overview.png" width="49%" alt="Overview: the month's spending, income, savings and net, a 12-month spending chart and where the money went" />
   <img src="docs/screenshots/04-ledger.png" width="49%" alt="Transactions: search, filters, money in and out totals and the transaction table" />
+</p>
+
+<p>
+  <img src="docs/screenshots/26-category-suggestions.png" width="49%" alt="Suggested categories: five uncategorised transactions with a suggestion each and how sure it is, such as Gym at 98%, and a button to accept the four on this page that are at least 80% sure" />
 </p>
 
 <p>
@@ -96,7 +101,8 @@ To recapture them, run the dev app (`make dev`) with the sample data, then `node
 | Backend | Python 3.11, FastAPI, SQLAlchemy 2.0 |
 | Database | SQLite (via Alembic migrations) |
 | PDF Parsing | pdfplumber |
-| AI Classification | Ollama (Llama 3 / Mistral) — optional |
+| Category classifier | scikit-learn, trained on your own transactions and run locally |
+| AI Classification | Ollama (Llama 3 / Mistral) — written but switched off |
 | Backend Testing | pytest, pytest-asyncio |
 | Frontend Testing | Vitest, React Testing Library |
 
@@ -124,7 +130,7 @@ sigmaspend/
 │       │   ├── budget/               # Budget: 60/30/10 plan, category budgets, month / year / range views, CSV export
 │       │   ├── categories/           # Categories tab: categories, subcategories, add/edit and delete dialogs
 │       │   ├── holidays/             # Trips: cards with spending breakdowns, add/edit dialog, flag picker, cost report export
-│       │   ├── ledger/               # Transactions table, filters, bulk actions, transaction panel, split and payback editor, rule builder
+│       │   ├── ledger/               # Transactions table, filters, bulk actions, transaction panel, suggested categories, split and payback editor, rule builder
 │       │   ├── pay/                  # Pay: today's pay tiles, pay-received chart by source, payslips (add, check, match to the bank, totals), pay history editor
 │       │   ├── tax/                  # Tax: a tax year's pay, interest, income and capital gains, the estimate, and the tax year export
 │       │   ├── investments/          # Investments & savings: accounts and balances, groups, totals over time by type / account / group, monthly contributions, projections
@@ -155,6 +161,7 @@ sigmaspend/
     │   │   ├── payslips.py           # Payslips: read a PDF, save checked figures, match to the bank, totals
     │   │   ├── tax.py                # Tax page: a tax year's figures and estimate, and the entries typed in
     │   │   ├── rules.py              # Automation rule engine
+    │   │   ├── suggestions.py        # Suggested categories for uncategorised transactions
     │   │   └── upload.py             # CSV / PDF statement upload
     │   ├── core/
     │   │   ├── config.py             # Environment config (pydantic-settings)
@@ -183,9 +190,15 @@ sigmaspend/
     │       ├── payslip_reader.py     # Reads the figures from a payslip PDF, locally and without AI
     │       ├── rule.py               # Automation rule logic
     │       ├── split.py              # Split transactions and payback links; the per-part amounts every total is built from
+    │       ├── suggestion.py         # Suggested categories: make, accept, reject, undo
     │       ├── tax.py                # A tax year's pay, interest, income and gains, and the entries typed in
     │       ├── uk_tax.py             # Income tax and Capital Gains Tax sums, with each year's rates
     │       ├── utilities.py          # Shared helpers (date parsing etc.)
+    │       ├── ml/                   # Category classifier behind the suggestions
+    │       │   ├── dataset.py        # Categorised transactions as examples to learn from
+    │       │   ├── classifier.py     # Suggests a category with a checked confidence
+    │       │   ├── evaluation.py     # Learns from older transactions, tests on newer ones
+    │       │   └── report.py         # Prints the accuracy report
     │       └── ingestion/            # Statement upload pipeline
     │           ├── upload.py         # UploadService — orchestrates file ingestion
     │           ├── parser.py         # CSV statement parser
@@ -223,6 +236,7 @@ sigmaspend/
 | `description` | String | Raw merchant/description text |
 | `notes` | String | Optional user notes |
 | `category_id` | Integer FK → `categories` | `NULL` = Uncategorized |
+| `category_source` | String | Who chose the category: `rule`, `manual`, or `suggestion` (one you accepted). `NULL` = no category, or set before this was recorded |
 | `account_id` | Integer FK → `bank_accounts` | |
 | `holiday_id` | Integer FK → `holidays` | `NULL` = not assigned; `SET NULL` on holiday delete |
 | `transaction_hash` | String (unique) | Deduplication fingerprint |
@@ -274,6 +288,16 @@ Self-referential, two-level hierarchy (parent → subcategory).
 |---|---|---|
 | `bucket_key` | String PK | `50_needs`, `30_wants`, `20_savings` |
 | `amount` | Numeric(10,2) | Monthly budget for the bucket |
+
+### `category_suggestions`
+Categories suggested by the classifier. Decided ones are kept, so the same category isn't suggested for a transaction again.
+
+| Column | Type | Description |
+|---|---|---|
+| `expense_id` | Integer FK → `expenses` | |
+| `category_id` | Integer FK → `categories` | The suggested category. Unique with `expense_id` |
+| `confidence` | Float | The chance it's right, 0 to 1 |
+| `status` | String | `pending`, `accepted` or `rejected` |
 
 ### `category_rules`
 | Column | Type | Description |
@@ -400,7 +424,7 @@ All endpoints are prefixed with `/api/v1`.
 ### Expenses — `/expenses`
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/expenses/` | Paginated + filtered list, with `total_income` / `total_expenses` across all matching rows; `import_batch` limits it to one import. With a category or holiday filter, only the matching parts of a split transaction are totalled |
+| `GET` | `/expenses/` | Paginated + filtered list, with `total_income` / `total_expenses` across all matching rows; `import_batch` limits it to one import and `suggested=true` to those with a suggested category. With a category or holiday filter, only the matching parts of a split transaction are totalled |
 | `POST` | `/expenses/` | Create manual transaction, optionally with `splits` |
 | `PUT` | `/expenses/{id}` | Update transaction. `splits` replaces its parts (`amount`, `category_id`, `holiday_id`, `repays_id`); `[]` stops splitting it; leaving it out keeps them |
 | `DELETE` | `/expenses/{id}` | Delete transaction |
@@ -433,6 +457,15 @@ All endpoints are prefixed with `/api/v1`.
 | `GET` | `/bucket-budgets/` | List bucket budgets |
 | `PUT` | `/bucket-budgets/{key}` | Upsert bucket budget |
 | `DELETE` | `/bucket-budgets/{key}` | Remove bucket budget |
+
+### Suggested categories — `/suggestions`
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/suggestions/` | How many are waiting, how many of those are at least 80% sure, and how many transactions are uncategorised |
+| `POST` | `/suggestions/refresh` | Learn from the categorised transactions and suggest again; 400 if there are too few |
+| `POST` | `/suggestions/accept` | File transactions under the suggestions you were shown |
+| `POST` | `/suggestions/reject` | Turn suggestions down |
+| `POST` | `/suggestions/restore` | Undo accepting or rejecting |
 
 ### Categories — `/categories`
 | Method | Path | Description |
@@ -527,7 +560,7 @@ No transaction from a statement is written to the log; only file names, row coun
 
 | Method | Path | Description |
 |---|---|---|
-| `POST` | `/upload/statement?account_id=N` | Upload CSV or PDF statement; the summary's `import_batch` identifies the rows it added |
+| `POST` | `/upload/statement?account_id=N` | Upload CSV or PDF statement; the summary's `import_batch` identifies the rows it added, and `suggested` counts those given a suggested category |
 
 ---
 
@@ -578,6 +611,7 @@ make help         # full list of targets
 make migrate-dev  # run Alembic migrations on dev DB
 make migrate-prod # run Alembic migrations on prod DB
 make test         # run pytest suite
+make ml-report    # test the category classifier on the dev DB
 ```
 
 Interactive API docs: `http://localhost:8100/docs`
@@ -608,9 +642,23 @@ curl -X POST http://localhost:8100/api/v1/backup/trigger
 
 ---
 
+## Category Classifier Report
+
+Category suggestions come from a classifier that learns from the transactions you've already categorised. This report shows how good it is on yours: it learns from your older transactions, tests itself on the newer ones, and compares the result with simply reusing each merchant's last category.
+
+To run it on your real transactions, from `backend/`:
+
+```bash
+make ml-report-prod
+```
+
+It runs on this machine, only reads the database, and prints counts and percentages, never a description, amount or date. Add `ARGS=--by-category` to see each category by name. `make ml-report` does the same for the sample data, which is too small and tidy to judge by.
+
+---
+
 ## Testing
 
-### Backend (pytest) — 563 tests
+### Backend (pytest) — 609 tests
 
 ```bash
 cd backend
@@ -644,12 +692,15 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_log_privacy.py` | Nothing from an uploaded statement reaches the log; only JSON bodies are logged, with sensitive fields hidden at any depth |
 | `test_rules.py` | Rule CRUD, match preview, filing uncategorised matches |
 | `test_upload.py` | CSV/PDF statement upload |
+| `test_category_source.py` | Whether a rule or you chose each category, for every way of setting one |
+| `test_suggestions.py` | Suggested categories: making, accepting, rejecting, undoing, after an import, clean-up on delete |
+| `test_ml.py` | Category classifier: learning, honest confidence, testing on newer transactions, a report that shows no transactions |
 | `test_analytics.py` | Aggregation queries |
 | `test_savings.py` | Money put in to and taken out of savings, transfers between accounts, the savings account setting |
 | `test_expense_service.py` | Core business logic |
 | `test_utilities.py` | Date parsing |
 
-### Frontend (Vitest + React Testing Library) — 792 tests
+### Frontend (Vitest + React Testing Library) — 802 tests
 
 ```bash
 cd frontend

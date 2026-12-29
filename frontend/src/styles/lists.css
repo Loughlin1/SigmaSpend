@@ -537,6 +537,59 @@
   .ledger-cat__caret { opacity: 0.6; }
 }
 
+/* A suggested category: the chip accepts it, × rejects it and ▾ opens the category picker. */
+.ledger-suggestion { display: inline-flex; align-items: center; max-width: 100%; }
+
+.ledger-suggestion__accept {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.1rem 0.5rem;
+  border: 1px dashed #b794f4;
+  border-radius: 999px;
+  background: #faf5ff;
+  color: #553c9a;
+  font: inherit;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.ledger-suggestion__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ledger-suggestion__sure { flex-shrink: 0; font-size: 0.72rem; font-variant-numeric: tabular-nums; }
+.ledger-suggestion__accept:hover:not(:disabled) { background: #e9d8fd; border-style: solid; }
+
+.ledger-suggestion__other {
+  flex-shrink: 0;
+  min-width: 1.3rem;
+  min-height: 1.5rem;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: #4a5568;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ledger-suggestion__other:hover:not(:disabled) { background: #edf2f7; }
+.ledger-suggestion button:disabled { cursor: default; opacity: 0.6; }
+.ledger-suggestion button:focus-visible { outline: 2px solid #63b3ed; outline-offset: 1px; }
+
+.ledger-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid #edf2f7;
+  background: #faf5ff;
+}
+
+.ledger-suggestions__text { margin: 0; font-size: 0.85rem; color: #2d3748; }
+.ledger-suggestions__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
 .ledger-cell-category .cat-picker { min-width: 180px; }
 
 .ledger-table-view td.ledger-cell-amount {
@@ -676,12 +729,13 @@
   .ledger-table-view tr.ledger-row > td.ledger-cell-desc { grid-area: desc; }
   .ledger-table-view tr.ledger-row > td.ledger-cell-amount { grid-area: amount; font-size: 1rem; }
   .ledger-table-view tr.ledger-row > td.ledger-cell-date { grid-area: date; font-size: 0.8rem; color: #718096; }
-  .ledger-table-view tr.ledger-row > td.ledger-cell-category { grid-area: cat; justify-self: end; font-size: 0.8rem; }
+  .ledger-table-view tr.ledger-row > td.ledger-cell-category { grid-area: cat; justify-self: end; min-width: 0; max-width: 100%; font-size: 0.8rem; }
   .ledger-table-view tr.ledger-row > td.ledger-cell-account { grid-area: account; font-size: 0.8rem; color: #718096; }
   .ledger-table-view tr.ledger-row > td.ledger-cell-actions { grid-area: actions; justify-self: end; }
 
   /* Undo the generic card rule that right-aligns and narrows cell contents. */
   .ledger-table-view tr.ledger-row > td > .ledger-cell-desc__main,
+  .ledger-table-view tr.ledger-row > td > .ledger-suggestion,
   .ledger-table-view tr.ledger-row > td > .ledger-row__actions {
     max-width: none;
     text-align: left;

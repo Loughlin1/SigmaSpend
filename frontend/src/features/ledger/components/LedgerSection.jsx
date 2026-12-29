@@ -10,6 +10,7 @@ import { expenseApi, rulesApi } from '../../../api/client';
 // Custom Hooks
 import useExpenses from '../hooks/useExpenses';
 import useExpenseFilters from '../hooks/useExpenseFilters';
+import useSuggestions from '../hooks/useSuggestions';
 
 export default function LedgerSection({
   accountNameMap,
@@ -33,6 +34,7 @@ export default function LedgerSection({
   // into the ledger simply by linking to /transactions?<filters>.
   // Changing any filter also resets the page to 1.
   const { filters, page, limit, handleFilterChange: updateFilter, setPage, setLimit } = useExpenseFilters();
+  const { summary: suggestions, finding, reload: reloadSuggestions, find: findSuggestions } = useSuggestions();
   // The transaction panel: which transaction, and whether we're viewing, editing or adding.
   // `snapshot` keeps a transaction showing if it drops off the current page (e.g. a new one).
   const [panel, setPanel] = useState(null); // { mode, id, snapshot, saved }
@@ -57,7 +59,7 @@ export default function LedgerSection({
   }, [expensesLoading, expensesError, totalCount, limit, page, setPage]);
 
   const handleLocalRefresh = async () => {
-    await fetchExpenses(cleanParams, page, limit);
+    await Promise.all([fetchExpenses(cleanParams, page, limit), reloadSuggestions()]);
     await triggerGlobalRefresh(); 
   };
 
@@ -173,6 +175,19 @@ export default function LedgerSection({
         onBulkUpdateSuccess={handleLocalRefresh}
         onRowClick={openPanel}
         onEditRow={(expense) => openPanel(expense, 'edit')}
+        suggestions={suggestions}
+        findingSuggestions={finding}
+        onFindSuggestions={async () => {
+          const found = await findSuggestions();
+          await fetchExpenses(cleanParams, page, limit);
+          return found;
+        }}
+        showingSuggested={filters.suggested === 'true'}
+        onToggleSuggested={() => {
+          // The bar counts every suggestion, so showing them clears the other filters.
+          if (!filters.suggested) updateFilter('reset', null);
+          updateFilter('suggested', filters.suggested ? '' : 'true');
+        }}
         page={page}
         limit={limit}
         totalCount={totalCount}

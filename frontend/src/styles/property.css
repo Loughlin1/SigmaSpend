@@ -1,0 +1,97 @@
+/* src/styles/property.css — Property page */
+
+.prop-page { display: flex; flex-direction: column; gap: 1rem; margin-bottom: 1.5rem; }
+
+.prop-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+.prop-tiles .stat-tile:hover { border-color: #e2e8f0; box-shadow: none; } /* not links */
+.prop-tiles .stat-tile:last-child { grid-column: auto; } /* four tiles pair up; the Overview's odd fifth spans */
+
+.prop-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+
+.prop-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 1.5rem;
+  margin-top: 1rem;
+}
+.prop-fields--row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.prop-fields .pc-number { width: 9.5rem; max-width: 100%; }
+.prop-fields .pc-select { max-width: 100%; }
+.prop-fields .link-button { padding: 0; font-size: inherit; }
+
+.prop-facts { margin-top: 0.75rem; }
+.prop-source { margin-top: 0.4rem; }
+.prop-page .prop-source a,
+.prop-accounts + p a { color: #2b6cb0; }
+
+.prop-accounts { margin: 0.75rem 0 0; padding: 0; list-style: none; font-size: 0.86rem; }
+.prop-accounts label { display: flex; align-items: center; gap: 0.6rem; padding: 0.3rem 0; cursor: pointer; }
+.prop-accounts label > span { flex: 1; min-width: 0; }
+.prop-accounts small { margin-left: 0.5rem; font-size: 0.75rem; color: #718096; }
+.prop-accounts strong { font-variant-numeric: tabular-nums; }
+
+/* Icon and words carry the verdict; the colour only backs them up. */
+.prop-verdict {
+  margin: 1rem 0 0;
+  padding: 0.65rem 0.85rem;
+  border-left: 4px solid #a0aec0;
+  border-radius: 6px;
+  background: #f7fafc;
+  font-size: 0.9rem;
+  color: #2d3748;
+}
+.prop-verdict p { margin: 0; color: inherit; }
+.prop-verdict p + p { margin-top: 0.3rem; }
+.prop-verdict--ok { border-color: #2f855a; background: #f0fff4; }
+.prop-verdict--near { border-color: #dd6b20; background: #fffaf0; }
+.prop-verdict--no { border-color: #c53030; background: #fff5f5; }
+
+.prop-key { display: flex; flex-wrap: wrap; gap: 0.75rem 2.5rem; margin: 1rem 0 0; }
+.prop-key dt { font-size: 0.78rem; color: #718096; }
+.prop-key dd { margin: 0; font-size: 1.15rem; font-weight: 700; color: #1a202c; font-variant-numeric: tabular-nums; }
+
+.prop-costs { margin-top: 0.5rem; }
+.prop-costs th,
+.prop-costs td { height: 3rem; padding: 0.3rem 0.25rem; white-space: normal; }
+.prop-costs tbody th { font-weight: 500; }
+.prop-costs small { display: block; font-size: 0.75rem; font-weight: 400; color: #718096; }
+.prop-costs .money-input { width: 7rem; }
+.prop-costs .money-input input { text-align: right; }
+.prop-costs .prop-total th,
+.prop-costs .prop-total td { border-top: 2px solid #cbd5e0; font-size: 1rem; font-weight: 700; }
+
+.prop-subtitle { margin: 1.25rem 0 0.4rem; font-size: 0.95rem; font-weight: 700; }
+.prop-rates { max-width: 34rem; }
+
+.prop-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 1.5rem; }
+.prop-foot .inlineButton { flex-shrink: 0; }
+
+@media (max-width: 1100px) {
+  .prop-tiles, .prop-fields--row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+  .prop-pair { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .prop-tiles, .prop-fields, .prop-fields--row { grid-template-columns: minmax(0, 1fr); }
+  .prop-foot { flex-direction: column; }
+}
+
+.prop-views { align-self: flex-start; }
+.prop-save { margin-top: 1rem; }
+.prop-save .pc-field__hint { margin: 0; }
+.prop-later { margin-top: 1rem; }
+.prop-month { width: 11rem; max-width: 100%; }
+.prop-compare thead td { border-bottom: 1px solid #e2e8f0; }
+.prop-compare thead th.num { max-width: 14rem; white-space: normal; text-transform: none; letter-spacing: 0; font-size: 0.9rem; color: #1a202c; }
+.prop-compare__actions .inlineButton + .inlineButton { margin-left: 0.4rem; }
+.prop-page .pay-table-wrap { position: relative; } /* keeps hidden labels inside the part that scrolls */
+.prop-page .dash-card__header .inlineButton { flex-shrink: 0; white-space: nowrap; }
+.prop-save { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.prop-page .pay-table__actions .inlineButton + .inlineButton { margin-left: 0.4rem; }
+@media (max-width: 520px) {
+  .prop-compare { font-size: 0.8rem; }
+  .prop-compare th, .prop-compare td, .prop-compare thead th.num { padding-left: 0.25rem; padding-right: 0.25rem; white-space: normal; font-size: inherit; }
+  .prop-compare__actions .inlineButton { padding: 0.3rem 0.45rem; }
+  .prop-compare__actions .inlineButton + .inlineButton { margin: 0.3rem 0 0; }
+}

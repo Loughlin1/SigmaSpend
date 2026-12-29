@@ -12,6 +12,7 @@ export const NAV_ITEMS = [
   { to: '/pay', label: 'Pay', icon: '💷' },
   { to: '/tax', label: 'Tax', icon: '🏛️' },
   { to: '/investments', label: 'Investments', icon: '📈' },
+  { to: '/property', label: 'Property', icon: '🏠' },
   { to: '/settings', label: 'Settings', icon: '⚙️' },
 ];
 

@@ -112,6 +112,12 @@ export const taxApi = {
   setInterestTaxFree: (accountId, taxFree) => apiClient.put(`/tax/bank-accounts/${accountId}`, { tax_free: taxFree }),
 };
 
+// Property page: what's been typed in (null = left at its starting value).
+export const propertyApi = {
+  get: () => apiClient.get('/property/').then(res => res.data),
+  update: (changes) => apiClient.put('/property/', changes).then(res => res.data),
+};
+
 // Investments page: investment and savings accounts (apart from bank accounts), their
 // balances by date (YYYY-MM-DD), and the page summary (totals over time, monthly contributions).
 export const investmentsApi = {

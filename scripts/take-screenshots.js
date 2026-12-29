@@ -63,6 +63,28 @@ const scrollToHeading = (name) => (page) => page.getByRole("heading", { name }).
   window.scrollBy(0, -76);
 });
 
+// Everything in the sample data has a category. The suggestions shot takes some away and adds made-up
+// suggestions in the browser instead, so nothing is saved.
+const SUGGESTED = {
+  "Investment Transfer September": 0.97, "Just Eat Takeaway": 0.93, "Leisure Centre Gym": 0.98,
+  "Airport Coffee & Snacks": 0.86, "Royal Mile Pub Crawl": 0.58,
+};
+const withSuggestions = async (page) => {
+  await page.route("**/api/v1/suggestions/", (route) => route.fulfill({
+    json: { pending: 5, confident: 4, uncategorised: 6, confident_from: 0.8 },
+  }));
+  await page.route("**/api/v1/expenses/?*", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    for (const e of json.items) {
+      if (!(e.description in SUGGESTED)) continue;
+      e.suggestion = { category_id: e.category_id, confidence: SUGGESTED[e.description] };
+      e.category_id = null;
+    }
+    await route.fulfill({ response, json });
+  });
+};
+
 const SHOTS = [
   {
     name: "00-import",
@@ -79,6 +101,12 @@ const SHOTS = [
   { name: "02-budget-planner", path: `/budget?month=${SAMPLE_MONTH}` },
   { name: "03-holiday-analytics", path: "/holidays" },
   { name: "04-ledger", path: "/transactions" },
+  {
+    name: "26-category-suggestions",
+    path: "/transactions",
+    before: withSuggestions,
+    act: (page) => page.getByRole("button", { name: /^Accept Gym/ }).waitFor(),
+  },
   {
     name: "05-transaction-panel",
     path: "/transactions?q=starbucks",

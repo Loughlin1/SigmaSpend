@@ -8,7 +8,7 @@ from app.exceptions import AccountNotFoundError, MissingBankConfigError
 from dateutil import parser as date_parser
 from typing import List, Dict, Any, Tuple, Optional
 
-from app.models.expense import Expense
+from app.models.expense import CATEGORY_FROM_RULE, Expense
 from app.models.bank_account import BankAccount
 from app.services.ingestion.classifier import match_rule_based_category, classify_description_with_ai
 from app.models.category_rules import CategoryRule
@@ -226,6 +226,7 @@ class StatementParserService:
                 # Rule Engine & AI Category Assignment
                 cat_id = cls._assign_category(new_expense, all_rules, category_map)
                 new_expense.category_id = cat_id # type: ignore
+                new_expense.category_source = CATEGORY_FROM_RULE if cat_id else None
                 if cat_id:
                     categorized_count += 1
                 else:

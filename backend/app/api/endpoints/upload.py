@@ -1,9 +1,11 @@
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query, status
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import get_db
 from app.services.ingestion import UploadService
+from app.services.suggestion import SuggestionService
 
 import logging
 logger = logging.getLogger("sigmaspend")
@@ -30,6 +32,10 @@ async def upload_bank_statement(
     UploadService.validate_extensions(files)
     UploadService.get_active_account(db, account_id)
     summary = await UploadService.process_files(files, db, account_id)
+    summary["suggested"] = (
+        await run_in_threadpool(SuggestionService.after_import, db, summary["import_batch"])
+        if summary["import_batch"] and summary["uncategorized"] else 0
+    )
 
     logger.info(
         f"Upload finished for account '{account_id}'. "

@@ -9,7 +9,7 @@ from app.exceptions import MissingParserConfigError
 import pdfplumber
 from sqlalchemy.orm import Session
 
-from app.models.expense import Expense
+from app.models.expense import CATEGORY_FROM_RULE, Expense
 from app.models.category_rules import CategoryRule
 from app.services.ingestion.parser import StatementParserService
 
@@ -290,6 +290,7 @@ class PDFStatementParser:
 
             cat_id = StatementParserService._assign_category(new_expense, all_rules, category_map)
             new_expense.category_id = cat_id
+            new_expense.category_source = CATEGORY_FROM_RULE if cat_id else None
             if cat_id:
                 counters["categorized"] += 1
             else:

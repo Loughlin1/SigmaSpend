@@ -32,6 +32,15 @@ export const expenseApi = {
     apiClient.post('/expenses/bulk-assign-holiday', { expense_ids: expenseIds, holiday_id: holidayId }).then(res => res.data),
 };
 
+// Categories suggested for uncategorised transactions. picks: [{ expense_id, category_id }].
+export const suggestionsApi = {
+  summary: () => apiClient.get('/suggestions/').then(res => res.data),
+  refresh: () => apiClient.post('/suggestions/refresh').then(res => res.data),
+  accept: (picks) => apiClient.post('/suggestions/accept', { items: picks }).then(res => res.data),
+  reject: (expenseIds) => apiClient.post('/suggestions/reject', { expense_ids: expenseIds }).then(res => res.data),
+  restore: (picks) => apiClient.post('/suggestions/restore', { items: picks }).then(res => res.data),
+};
+
 export const ingestionApi = {
   uploadStatement: (files, accountId) => {
     const formData = new FormData();

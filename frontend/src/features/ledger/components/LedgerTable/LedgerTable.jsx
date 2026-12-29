@@ -1,8 +1,9 @@
 // src/features/ledger/components/LedgerTable/LedgerTable.jsx
 import { useCallback, useMemo, useState } from 'react';
-import { expenseApi } from '../../../../api/client';
+import { expenseApi, suggestionsApi } from '../../../../api/client';
 import BulkActionsPanel, { BULK_UNCATEGORIZED } from './BulkActionsPanel';
 import LedgerRowRead from './LedgerRowRead';
+import SuggestionsBar from './SuggestionsBar';
 import ConfirmationModal from '../../../../components/ui/ConfirmationModal';
 import CustomModal from '../../../../components/ui/CustomModal';
 import Toast from '../../../../components/ui/Toast';
@@ -11,6 +12,7 @@ import { getCategoryDisplay } from '../../../../utils/formatters';
 import { PAGE_SIZES } from '../../hooks/useExpenseFilters';
 import { categoryLabel } from '../../utils/splits';
 import { changePayload, formatMoney } from '../../utils/ledgerFormat';
+import { suggestionPicks } from '../../utils/suggestions';
 
 import '../../../../styles/lists.css';
 import '../../../../styles/forms.css';
@@ -51,6 +53,11 @@ export default function LedgerTable({
   onClearFilters,
   sortDate = 'desc',
   onSortDateChange,
+  suggestions = null, // { pending, confident, uncategorised, confident_from }
+  findingSuggestions = false,
+  onFindSuggestions,
+  showingSuggested = false,
+  onToggleSuggested,
 }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkCategory, setBulkCategory] = useState("");
@@ -59,6 +66,7 @@ export default function LedgerTable({
   const [bulkDeletePending, setBulkDeletePending] = useState(false);
   const [density, setDensityState] = useState(readStoredDensity);
   const [toast, setToast] = useState(null);
+  const [answering, setAnswering] = useState(false); // a suggestion is being accepted or rejected
   const [errorModal, setErrorModal] = useState({ isOpen: false, title: '', message: '' });
   const [anchorIndex, setAnchorIndex] = useState(null); // last clicked row, for shift-click ranges
 
@@ -277,6 +285,71 @@ export default function LedgerTable({
     }
   };
 
+  const refreshRows = async () => { if (typeof onBulkUpdateSuccess === 'function') await onBulkUpdateSuccess(); };
+
+  // Accept or reject suggested categories, with Undo in the toast.
+  const answerSuggestions = async (rows, send, describe) => {
+    if (answering || !rows.length) return;
+    const picks = suggestionPicks(rows);
+    setAnswering(true);
+    try {
+      const { updated } = await send(picks);
+      await refreshRows();
+      if (!updated) {
+        showToast('That suggestion has changed since. The list is up to date now.', 'danger');
+        return;
+      }
+      showToast(describe(updated), 'success', {
+        label: 'Undo',
+        onClick: async () => {
+          try {
+            await suggestionsApi.restore(picks);
+            await refreshRows();
+          } catch {
+            showToast('Couldn’t undo that change.', 'danger');
+          }
+        },
+      });
+    } catch (err) {
+      console.error('[SigmaSpend UI] Answering a suggestion failed:', err);
+      showToast('Couldn’t save that. Check the backend is running.', 'danger');
+    } finally {
+      setAnswering(false);
+    }
+  };
+
+  const suggestedName = (expense) => getCategoryDisplay(expense.suggestion.category_id, categories).name;
+
+  const handleAcceptSuggestion = (expense) => answerSuggestions(
+    [expense], suggestionsApi.accept, () => `Moved “${expense.description}” to ${suggestedName(expense)}.`,
+  );
+
+  const handleRejectSuggestion = (expense) => answerSuggestions(
+    [expense],
+    (picks) => suggestionsApi.reject(picks.map(p => p.expense_id)),
+    () => `${suggestedName(expense)} won’t be suggested for “${expense.description}” again.`,
+  );
+
+  const confidentRows = suggestions
+    ? expenses.filter(e => e.suggestion && e.suggestion.confidence >= suggestions.confident_from)
+    : EMPTY_LIST;
+
+  const handleAcceptConfident = () => answerSuggestions(
+    confidentRows, suggestionsApi.accept, (n) => `Categorised ${plural(n)} as suggested.`,
+  );
+
+  const handleFindSuggestions = async () => {
+    try {
+      const { pending } = await onFindSuggestions();
+      showToast(pending
+        ? `Found suggestions for ${plural(pending)}.`
+        : 'Nothing it’s sure enough about to suggest.');
+    } catch (err) {
+      const detail = err?.response?.data?.detail;
+      showToast(typeof detail === 'string' ? detail : 'Couldn’t look for suggestions. Check the backend is running.', 'danger');
+    }
+  };
+
   const handleConfirmDelete = async () => {
     if (deleteTargetId && typeof onDelete === 'function') {
       await onDelete(deleteTargetId);
@@ -375,6 +448,17 @@ export default function LedgerTable({
         </dl>
       )}
 
+      <SuggestionsBar
+        summary={suggestions}
+        finding={findingSuggestions}
+        busy={answering}
+        confidentOnPage={confidentRows.length}
+        showingOnly={showingSuggested}
+        onFind={handleFindSuggestions}
+        onToggleShow={onToggleSuggested}
+        onAcceptConfident={handleAcceptConfident}
+      />
+
       {paginationStrip(true)}
 
       <table className={`table ledger-table-view ledger-table-view--${density}`}>
@@ -408,7 +492,7 @@ export default function LedgerTable({
             </th>
             <th style={{ padding: rowPadding }}>Description</th>
             <th className="ledger-col-account" style={{ width: '14%', padding: rowPadding }}>Account</th>
-            <th style={{ width: '18%', padding: rowPadding }}>Category</th>
+            <th style={{ width: '22%', padding: rowPadding }}>Category</th>
             <th style={{ width: '12%', padding: rowPadding, textAlign: 'right' }}>Amount</th>
             <th style={{ width: '8%', padding: rowPadding }}><span className="visually-hidden">Actions</span></th>
           </tr>
@@ -455,6 +539,10 @@ export default function LedgerTable({
                 onQuickCategorize={onExpenseSaved ? handleQuickCategorize : undefined}
                 onQuickAddHoliday={onExpenseSaved ? handleQuickAddHoliday : undefined}
                 onQuickRemoveHoliday={onExpenseSaved ? handleQuickRemoveHoliday : undefined}
+                suggestedCategory={exp.suggestion ? getCategoryDisplay(exp.suggestion.category_id, categories) : null}
+                onAcceptSuggestion={handleAcceptSuggestion}
+                onRejectSuggestion={handleRejectSuggestion}
+                answeringSuggestion={answering}
                 onDelete={setDeleteTargetId}
                 onRowClick={onRowClick}
                 holidays={holidays}

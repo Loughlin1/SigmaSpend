@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, aliased, joinedload, selectinload
 
 from app.exceptions import BadRequestError
 from app.models.category import Category
-from app.models.expense import Expense
+from app.models.expense import CATEGORY_FROM_USER, Expense
 from app.models.expense_split import ExpenseSplit
 from app.models.holiday import Holiday
 from app.schemas.expense import SplitIn
@@ -231,6 +231,7 @@ class SplitService:
         for expense in db.query(Expense).filter(Expense.id.in_(touched)).all():
             if len(expense.splits) == 1 and expense.splits[0].repays_id is None:
                 expense.category_id = expense.splits[0].category_id
+                expense.category_source = CATEGORY_FROM_USER if expense.category_id else None
                 expense.holiday_id = expense.splits[0].holiday_id
                 expense.splits = []
         db.flush()

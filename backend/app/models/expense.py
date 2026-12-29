@@ -5,6 +5,7 @@ from sqlalchemy.orm import relationship
 from app.database.session import Base
 from app.models import expense_split  # noqa: F401  (registers ExpenseSplit for the relationships below)
 from app.models import category_suggestion  # noqa: F401  (and CategorySuggestion)
+from app.models import transaction_flag  # noqa: F401  (and TransactionFlag)
 
 # Where a transaction's category came from (Expense.category_source)
 CATEGORY_FROM_RULE = "rule"
@@ -48,6 +49,15 @@ class Expense(Base):
         primaryjoin="and_(Expense.id == CategorySuggestion.expense_id, CategorySuggestion.status == 'pending')",
     )
 
+    # What the checks raised and still applies: not dismissed, and not since changed
+    open_flags = relationship(
+        "TransactionFlag", viewonly=True, order_by="TransactionFlag.id",
+        primaryjoin="and_(Expense.id == TransactionFlag.expense_id, TransactionFlag.dismissed.is_(False), "
+                    "TransactionFlag.amount == Expense.amount, "
+                    "or_(TransactionFlag.kind != 'category', TransactionFlag.category_id == Expense.category_id))",
+        foreign_keys="TransactionFlag.expense_id",
+    )
+
     # Shared by every row added in one statement import, so the import can be reviewed as a set
     import_batch = Column(String, nullable=True, index=True)
 
@@ -58,3 +68,8 @@ class Expense(Base):
     def suggestion(self):
         """The suggested category waiting to be accepted or rejected, if it still needs one."""
         return self.pending_suggestion if self.category_id is None and not self.splits else None
+
+    @property
+    def flags(self):
+        """What's worth checking about it. A split transaction isn't checked."""
+        return [] if self.splits else self.open_flags

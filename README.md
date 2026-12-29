@@ -12,6 +12,7 @@ A modern local personal finance tracker.
 - **Import** — import CSV/PDF bank statements from any page via the sidebar's *Import statement* button. When it finishes, the pop-up links straight to just the transactions that import added (or just its uncategorised ones), ready to categorise
 - **Transactions** — search (press `/`), filter and sort, with quick date ranges including any whole year you have transactions for, and with filters, page and rows per page kept in the URL so views survive a reload and can be bookmarked and shared; money in / out / net totals for everything matching the filters; change a category straight from its chip, or add a transaction to a suggested holiday with one click and take it out again with the × on its tag (all with Undo); bulk categorise, delete, export to CSV, re-run rules or assign a holiday
 - **Suggested categories** — uncategorised transactions get a suggested category with how sure it is, such as *Groceries? 92%*. Click to accept, × to reject (it won't be suggested for that transaction again) or ▾ to choose another; accept all the surest ones on the page (80% or more) at once, or show only the transactions with a suggestion. All can be undone, and nothing is filed until you accept it. Suggestions are made after each statement import, or when you press *Suggest categories* or *Look again*. They are learnt from the transactions you've already categorised, entirely on your computer, and guesses less than 50% sure aren't shown
+- **Transactions worth checking** — press *Check transactions* to look through the last year for possible duplicates (the same amount and a similar description within a few days), amounts far above what's usual for that merchant or category, and transactions that look filed under the wrong category. Each statement import is checked too. Flagged transactions get a tag, and opening one says why: see the other transaction, move it to the likelier category, or press *Looks fine* (with Undo) so it isn't raised again. It all runs on your computer, and nothing is changed for you
 - **Transaction panel** — open any transaction to view, edit or add it in one side panel: step through the page with ←/→, assign a holiday (when the date falls within a trip it is suggested, and *Add it* files it there without opening the edit form), and see *More like this* — the newest similar transactions, the last 12 months' total and monthly average. To work out what a purchase was for, jump to that day in Google Calendar, search the web for the bank's description, or search Gmail for a receipt or for the exact amount
 - **Splits and paybacks** — split a transaction into parts, each with its own category and holiday, when it covers several things. When someone pays you back, link the money (or each part of it) to the purchase it is for: it then lowers that purchase's category in the month you bought it, even if the money arrives months later, and the purchase shows how much has been paid back. The Transactions page keeps the real bank dates and amounts, so its totals for a month can differ from the Overview and Budget
 - **Automation Rules** — keyword rules that auto-categorise transactions on import. Make one from the transaction panel with a suggested, editable keyword and a live preview of what it would match, optionally filing the matching uncategorised transactions straight away; add, edit, search and delete them in Settings → Rules; re-running rules only fills in uncategorised transactions
@@ -41,6 +42,7 @@ To recapture them, run the dev app (`make dev`) with the sample data, then `node
 
 <p>
   <img src="docs/screenshots/26-category-suggestions.png" width="49%" alt="Suggested categories: five uncategorised transactions with a suggestion each and how sure it is, such as Gym at 98%, and a button to accept the four on this page that are at least 80% sure" />
+  <img src="docs/screenshots/27-transaction-checks.png" width="49%" alt="Transactions worth checking: two transactions tagged as an unusual amount and a possible duplicate, with one open to show why (£258.00, when about £46.00 is usual) and a Looks fine button" />
 </p>
 
 <p>
@@ -130,7 +132,7 @@ sigmaspend/
 │       │   ├── budget/               # Budget: 60/30/10 plan, category budgets, month / year / range views, CSV export
 │       │   ├── categories/           # Categories tab: categories, subcategories, add/edit and delete dialogs
 │       │   ├── holidays/             # Trips: cards with spending breakdowns, add/edit dialog, flag picker, cost report export
-│       │   ├── ledger/               # Transactions table, filters, bulk actions, transaction panel, suggested categories, split and payback editor, rule builder
+│       │   ├── ledger/               # Transactions table, filters, bulk actions, transaction panel, suggested categories, checks, split and payback editor, rule builder
 │       │   ├── pay/                  # Pay: today's pay tiles, pay-received chart by source, payslips (add, check, match to the bank, totals), pay history editor
 │       │   ├── tax/                  # Tax: a tax year's pay, interest, income and capital gains, the estimate, and the tax year export
 │       │   ├── investments/          # Investments & savings: accounts and balances, groups, totals over time by type / account / group, monthly contributions, projections
@@ -161,6 +163,7 @@ sigmaspend/
     │   │   ├── payslips.py           # Payslips: read a PDF, save checked figures, match to the bank, totals
     │   │   ├── tax.py                # Tax page: a tax year's figures and estimate, and the entries typed in
     │   │   ├── rules.py              # Automation rule engine
+    │   │   ├── checks.py             # Transactions worth checking: run the checks, mark as fine
     │   │   ├── suggestions.py        # Suggested categories for uncategorised transactions
     │   │   └── upload.py             # CSV / PDF statement upload
     │   ├── core/
@@ -176,10 +179,12 @@ sigmaspend/
     │       ├── analytics.py          # Multi-tier aggregation queries
     │       ├── savings.py            # Money put in to and taken out of savings, transfers counted once
     │       ├── backup.py             # SQLite backup (safe live copy + pruning)
+    │       ├── anomalies.py          # Finds possible duplicates and unusual amounts
     │       ├── bank.py               # Bank profile loader (banks.yaml)
     │       ├── bucket_budget.py      # Bucket budget logic
     │       ├── budget.py             # Category budget logic
     │       ├── category.py           # Category management logic
+    │       ├── check.py              # Transactions worth checking: run the checks, keep and clear flags
     │       ├── expense.py            # Expense query and creation logic
     │       ├── holiday.py            # Holiday logic
     │       ├── income.py             # Planning settings logic
@@ -194,9 +199,10 @@ sigmaspend/
     │       ├── tax.py                # A tax year's pay, interest, income and gains, and the entries typed in
     │       ├── uk_tax.py             # Income tax and Capital Gains Tax sums, with each year's rates
     │       ├── utilities.py          # Shared helpers (date parsing etc.)
-    │       ├── ml/                   # Category classifier behind the suggestions
+    │       ├── ml/                   # Category classifier behind the suggestions and checks
     │       │   ├── dataset.py        # Categorised transactions as examples to learn from
     │       │   ├── classifier.py     # Suggests a category with a checked confidence
+    │       │   ├── misfiled.py       # Finds transactions that look filed under the wrong category
     │       │   ├── evaluation.py     # Learns from older transactions, tests on newer ones
     │       │   └── report.py         # Prints the accuracy report
     │       └── ingestion/            # Statement upload pipeline
@@ -298,6 +304,19 @@ Categories suggested by the classifier. Decided ones are kept, so the same categ
 | `category_id` | Integer FK → `categories` | The suggested category. Unique with `expense_id` |
 | `confidence` | Float | The chance it's right, 0 to 1 |
 | `status` | String | `pending`, `accepted` or `rejected` |
+
+### `transaction_flags`
+What the checks found. A flag stops applying once the amount (or, for `category`, the category) changes. Ones marked as fine are kept, so they aren't raised again.
+
+| Column | Type | Description |
+|---|---|---|
+| `expense_id` | Integer FK → `expenses` | |
+| `kind` | String | `duplicate`, `amount` or `category`. Unique with `expense_id` |
+| `dismissed` | Boolean | Marked as *Looks fine* |
+| `amount`, `category_id` | Float, Integer FK → `categories` | The transaction's own when it was checked |
+| `other_id` | Integer FK → `expenses` | `duplicate`: the one it looks the same as |
+| `typical_amount`, `typical_for` | Float, String | `amount`: what's usual, for its `merchant` or `category` |
+| `suggested_category_id`, `confidence` | Integer FK → `categories`, Float | `category`: what it looks like instead, and the chance that's right |
 
 ### `category_rules`
 | Column | Type | Description |
@@ -424,7 +443,7 @@ All endpoints are prefixed with `/api/v1`.
 ### Expenses — `/expenses`
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/expenses/` | Paginated + filtered list, with `total_income` / `total_expenses` across all matching rows; `import_batch` limits it to one import and `suggested=true` to those with a suggested category. With a category or holiday filter, only the matching parts of a split transaction are totalled |
+| `GET` | `/expenses/` | Paginated + filtered list, with `total_income` / `total_expenses` across all matching rows; `import_batch` limits it to one import `suggested=true` to those with a suggested category and `flagged=true` to those worth checking. With a category or holiday filter, only the matching parts of a split transaction are totalled |
 | `POST` | `/expenses/` | Create manual transaction, optionally with `splits` |
 | `PUT` | `/expenses/{id}` | Update transaction. `splits` replaces its parts (`amount`, `category_id`, `holiday_id`, `repays_id`); `[]` stops splitting it; leaving it out keeps them |
 | `DELETE` | `/expenses/{id}` | Delete transaction |
@@ -466,6 +485,14 @@ All endpoints are prefixed with `/api/v1`.
 | `POST` | `/suggestions/accept` | File transactions under the suggestions you were shown |
 | `POST` | `/suggestions/reject` | Turn suggestions down |
 | `POST` | `/suggestions/restore` | Undo accepting or rejecting |
+
+### Transactions worth checking — `/checks`
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/checks/` | How many transactions are flagged |
+| `POST` | `/checks/run` | Check the last year of transactions again |
+| `POST` | `/checks/dismiss` | Mark flags as fine |
+| `POST` | `/checks/reopen` | Undo that |
 
 ### Categories — `/categories`
 | Method | Path | Description |
@@ -560,7 +587,7 @@ No transaction from a statement is written to the log; only file names, row coun
 
 | Method | Path | Description |
 |---|---|---|
-| `POST` | `/upload/statement?account_id=N` | Upload CSV or PDF statement; the summary's `import_batch` identifies the rows it added, and `suggested` counts those given a suggested category |
+| `POST` | `/upload/statement?account_id=N` | Upload CSV or PDF statement; the summary's `import_batch` identifies the rows it added, `suggested` counts those given a suggested category and `flagged` those worth checking |
 
 ---
 
@@ -658,7 +685,7 @@ It runs on this machine, only reads the database, and prints counts and percenta
 
 ## Testing
 
-### Backend (pytest) — 609 tests
+### Backend (pytest) — 640 tests
 
 ```bash
 cd backend
@@ -694,13 +721,14 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_upload.py` | CSV/PDF statement upload |
 | `test_category_source.py` | Whether a rule or you chose each category, for every way of setting one |
 | `test_suggestions.py` | Suggested categories: making, accepting, rejecting, undoing, after an import, clean-up on delete |
+| `test_checks.py` | Transactions worth checking: duplicates, unusual amounts, wrong categories, marking as fine, after an import, clean-up on delete |
 | `test_ml.py` | Category classifier: learning, honest confidence, testing on newer transactions, a report that shows no transactions |
 | `test_analytics.py` | Aggregation queries |
 | `test_savings.py` | Money put in to and taken out of savings, transfers between accounts, the savings account setting |
 | `test_expense_service.py` | Core business logic |
 | `test_utilities.py` | Date parsing |
 
-### Frontend (Vitest + React Testing Library) — 802 tests
+### Frontend (Vitest + React Testing Library) — 809 tests
 
 ```bash
 cd frontend

@@ -81,6 +81,7 @@ export default function ImportStatementDialog({ isOpen, onClose, accounts = [], 
           uncategorized: m.uncategorized ?? 0,
           errors: m.errors ?? 0,
           suggested: m.suggested ?? 0,
+          flagged: m.flagged ?? 0,
         },
       });
       onImported?.();
@@ -155,6 +156,7 @@ export default function ImportStatementDialog({ isOpen, onClose, accounts = [], 
       { label: 'Categorised by rules', value: metrics.categorized },
       { label: 'Uncategorised', value: metrics.uncategorized, tone: metrics.uncategorized ? 'warn' : undefined },
       ...(metrics.suggested ? [{ label: 'With a suggested category', value: metrics.suggested }] : []),
+      ...(metrics.flagged ? [{ label: 'Worth checking', value: metrics.flagged, tone: 'warn' }] : []),
       { label: 'Skipped (duplicates)', value: metrics.skipped },
       { label: 'Errors', value: metrics.errors, tone: metrics.errors ? 'bad' : undefined },
     ];

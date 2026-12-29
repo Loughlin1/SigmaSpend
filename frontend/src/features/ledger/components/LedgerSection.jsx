@@ -5,12 +5,14 @@ import { countActiveFilters } from '../utils/ledgerFilters';
 import { changePayload } from '../utils/ledgerFormat';
 import LedgerTable from './LedgerTable/LedgerTable';
 import TransactionPanel from './TransactionPanel';
-import { expenseApi, rulesApi } from '../../../api/client';
+import { checksApi, expenseApi, rulesApi } from '../../../api/client';
 
 // Custom Hooks
 import useExpenses from '../hooks/useExpenses';
 import useExpenseFilters from '../hooks/useExpenseFilters';
 import useSuggestions from '../hooks/useSuggestions';
+import useChecks from '../hooks/useChecks';
+import { getCategoryDisplay } from '../../../utils/formatters';
 
 export default function LedgerSection({
   accountNameMap,
@@ -35,6 +37,7 @@ export default function LedgerSection({
   // Changing any filter also resets the page to 1.
   const { filters, page, limit, handleFilterChange: updateFilter, setPage, setLimit } = useExpenseFilters();
   const { summary: suggestions, finding, reload: reloadSuggestions, find: findSuggestions } = useSuggestions();
+  const { summary: checks, checking, reload: reloadChecks, run: runChecks } = useChecks();
   // The transaction panel: which transaction, and whether we're viewing, editing or adding.
   // `snapshot` keeps a transaction showing if it drops off the current page (e.g. a new one).
   const [panel, setPanel] = useState(null); // { mode, id, snapshot, saved }
@@ -59,7 +62,7 @@ export default function LedgerSection({
   }, [expensesLoading, expensesError, totalCount, limit, page, setPage]);
 
   const handleLocalRefresh = async () => {
-    await Promise.all([fetchExpenses(cleanParams, page, limit), reloadSuggestions()]);
+    await Promise.all([fetchExpenses(cleanParams, page, limit), reloadSuggestions(), reloadChecks()]);
     await triggerGlobalRefresh(); 
   };
 
@@ -107,6 +110,25 @@ export default function LedgerSection({
     setPanel(p => (p?.id === expense.id && p.mode === 'view'
       ? { ...p, snapshot: saved, saved: `Added to ${holiday.name}` }
       : p));
+  };
+
+  const handleMoveCategory = async (expense, categoryId) => {
+    const saved = await expenseApi.update(expense.id, changePayload(expense, { category_id: categoryId }));
+    await handleLocalRefresh();
+    setPanel(p => (p?.id === expense.id && p.mode === 'view'
+      ? { ...p, snapshot: saved, saved: `Moved to ${getCategoryDisplay(categoryId, categories).name}` }
+      : p));
+  };
+
+  const handleAnswerFlag = async (flag, fine) => {
+    await (fine ? checksApi.dismiss : checksApi.reopen)([flag.id]);
+    await Promise.all([fetchExpenses(cleanParams, page, limit), reloadChecks()]);
+  };
+
+  // The bars count everything waiting, so showing just those clears the other filters.
+  const toggleOnly = (key) => {
+    if (!filters[key]) updateFilter('reset', null);
+    updateFilter(key, filters[key] ? '' : 'true');
   };
 
   const handlePanelDelete = async (id) => {
@@ -183,11 +205,16 @@ export default function LedgerSection({
           return found;
         }}
         showingSuggested={filters.suggested === 'true'}
-        onToggleSuggested={() => {
-          // The bar counts every suggestion, so showing them clears the other filters.
-          if (!filters.suggested) updateFilter('reset', null);
-          updateFilter('suggested', filters.suggested ? '' : 'true');
+        onToggleSuggested={() => toggleOnly('suggested')}
+        checks={checks}
+        checking={checking}
+        onRunChecks={async () => {
+          const result = await runChecks();
+          await fetchExpenses(cleanParams, page, limit);
+          return result;
         }}
+        showingFlagged={filters.flagged === 'true'}
+        onToggleFlagged={() => toggleOnly('flagged')}
         page={page}
         limit={limit}
         totalCount={totalCount}
@@ -213,6 +240,8 @@ export default function LedgerSection({
           onSave={handlePanelSave}
           onAddHoliday={handlePanelAddHoliday}
           onDelete={handlePanelDelete}
+          onAnswerFlag={handleAnswerFlag}
+          onMoveCategory={handleMoveCategory}
           savedMessage={panel.saved}
           startWithRule={!!panel.withRule}
           onOpenTransaction={(e) => openPanel(e)}

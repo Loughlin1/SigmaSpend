@@ -85,6 +85,25 @@ const withSuggestions = async (page) => {
   });
 };
 
+// The sample data has nothing out of place, so this shot adds made-up flags the same way.
+const withChecks = async (page) => {
+  await page.route("**/api/v1/checks/", (route) => route.fulfill({ json: { flagged: 2 } }));
+  await page.route("**/api/v1/expenses/?*", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    for (const e of json.items) {
+      if (e.description === "Just Eat Takeaway") {
+        e.amount = 258;
+        e.flags = [{ id: 1, kind: "amount", reason: "£258.00, when about £46.00 is usual for this one" }];
+      }
+      if (e.description === "Leisure Centre Gym") {
+        e.flags = [{ id: 2, kind: "duplicate", reason: "Looks the same as “CARD PAYMENT LEISURE CENTRE” two days earlier" }];
+      }
+    }
+    await route.fulfill({ response, json });
+  });
+};
+
 const SHOTS = [
   {
     name: "00-import",
@@ -106,6 +125,12 @@ const SHOTS = [
     path: "/transactions",
     before: withSuggestions,
     act: (page) => page.getByRole("button", { name: /^Accept Gym/ }).waitFor(),
+  },
+  {
+    name: "27-transaction-checks",
+    path: "/transactions",
+    before: withChecks,
+    act: (page) => page.getByText("Unusual amount").first().click(),
   },
   {
     name: "05-transaction-panel",

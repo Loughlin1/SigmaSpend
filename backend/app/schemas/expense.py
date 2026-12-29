@@ -3,6 +3,7 @@ import datetime
 from typing import Optional, Dict, Any, List
 from pydantic import BaseModel, ConfigDict, field_serializer, Field, model_validator
 
+from app.schemas.check import FlagOut
 from app.schemas.suggestion import SuggestionOut
 
 
@@ -82,6 +83,7 @@ class ExpenseResponse(ExpenseBase):
     holiday_name: Optional[str] = None
     splits: List[SplitResponse] = []
     paid_back_by: List[PaybackResponse] = []
+    flags: List[FlagOut] = []  # what the checks found worth a look
     suggestion: Optional[SuggestionOut] = None  # a category suggested for it, while it has none
     category_metadata: Dict[str, Any] = Field(
         default={

@@ -53,6 +53,9 @@ export const checksApi = {
 export const transfersApi = {
   summary: () => apiClient.get('/transfers/').then(res => res.data),
   match: (expenseId) => apiClient.get(`/transfers/${expenseId}`).then(res => res.data),
+  check: () => apiClient.get('/transfers/check').then(res => res.data),
+  link: (moneyOutId, moneyInId) =>
+    apiClient.post('/transfers/link', { money_out_id: moneyOutId, money_in_id: moneyInId }).then(res => res.data),
 };
 
 export const ingestionApi = {

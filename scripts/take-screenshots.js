@@ -151,6 +151,36 @@ const withTransfer = async (page) => {
   });
 };
 
+// A made-up transfer check, as the sample data has nothing to find. Nothing is saved.
+const withTransferCheck = (page) => {
+  const side = (id, date, description, amount, account_name, category_name = "Transfers") => (
+    { id, date, description, amount, account_name, category_name });
+  const pair = (reason, money_out, money_in, more = {}) => (
+    { reason, money_out, money_in, file_ids: [], category_id: 1, days: 1, difference: 0, ...more });
+  return page.route("**/api/v1/transfers/check", (route) => route.fulfill({
+    json: {
+      transfers: 52, matched: 23, category_id: 1,
+      suggestions: [
+        pair("elsewhere", side(1, "28/08/2026", "Credit card payment", 412.6, "Current Account"),
+          side(2, "29/08/2026", "Payment received, thank you", 412.6, "Credit Card", null), { file_ids: [2] }),
+        pair("late", side(3, "26/06/2026", "Transfer to joint", 350, "Current Account"),
+          side(4, "04/07/2026", "From current", 350, "Joint Account"), { days: 8 }),
+        pair("amount", side(5, "11/05/2026", "Transfer abroad", 500, "Current Account"),
+          side(6, "12/05/2026", "Incoming transfer", 495.01, "Travel Account"), { difference: 4.99 }),
+      ],
+      unfiled: [
+        pair("unfiled", side(7, "20/04/2026", "Mobile payment 0420", 120, "Current Account", null),
+          side(8, "20/04/2026", "Received 0420", 120, "Joint Account", null), { file_ids: [7, 8], days: 0 }),
+      ],
+      missing: [{
+        account_id: 1, account_name: "Current Account", month: "2026-03", quiet_accounts: ["Credit Card"],
+        transfers: [{ ...side(9, "27/03/2026", "Credit card payment", 388.15, "Current Account"), is_income: false }],
+      }],
+      uncertain: [],
+    },
+  }));
+};
+
 const SHOTS = [
   {
     name: "00-import",
@@ -310,6 +340,12 @@ const SHOTS = [
       await page.getByText("Credit card payment", { exact: true }).first().click();
       await page.getByRole("button", { name: /^Match with/ }).waitFor();
     },
+  },
+  {
+    name: "30-transfer-check",
+    path: "/transactions?check=transfers",
+    before: withTransferCheck,
+    act: async (page) => { await page.getByRole("button", { name: /^Link Transfer to joint/ }).waitFor(); },
   },
   {
     // Opens the search for the purchase a payback is for; nothing is linked or saved.

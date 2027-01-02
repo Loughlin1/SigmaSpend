@@ -1,7 +1,7 @@
 // src/features/ledger/components/LedgerTable/ChecksBar.jsx
 
 /** How many transactions are worth checking, with ways to see them or check again. */
-export default function ChecksBar({ summary, checking = false, showingOnly = false, onRun, onToggleShow }) {
+export default function ChecksBar({ summary, checking = false, showingOnly = false, onRun, onToggleShow, onCheckTransfers }) {
   if (!summary) return null;
   const { flagged } = summary;
 
@@ -28,6 +28,11 @@ export default function ChecksBar({ summary, checking = false, showingOnly = fal
         >
           {checking ? 'Checking…' : flagged > 0 ? 'Check again' : 'Check transactions'}
         </button>
+        {onCheckTransfers && (
+          <button type="button" className="inlineButton" onClick={onCheckTransfers} title="Finds transfers between your accounts that don’t add up">
+            Check transfers
+          </button>
+        )}
       </div>
     </div>
   );

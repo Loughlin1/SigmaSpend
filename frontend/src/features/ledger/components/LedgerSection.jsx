@@ -1,11 +1,13 @@
 // src/features/ledger/components/LedgerSection.jsx
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import LedgerFilters from './LedgerFilters';
 import { countActiveFilters } from '../utils/ledgerFilters';
 import { changePayload } from '../utils/ledgerFormat';
 import LedgerTable from './LedgerTable/LedgerTable';
 import TransactionPanel from './TransactionPanel';
-import { checksApi, expenseApi, rulesApi } from '../../../api/client';
+import TransferCheck from './TransferCheck';
+import { checksApi, expenseApi, rulesApi, transfersApi } from '../../../api/client';
 
 // Custom Hooks
 import useExpenses from '../hooks/useExpenses';
@@ -45,6 +47,17 @@ export default function LedgerSection({
   // `snapshot` keeps a transaction showing if it drops off the current page (e.g. a new one).
   const [panel, setPanel] = useState(null); // { mode, id, snapshot, saved, from }
 
+  // ?check=transfers shows the transfer check in place of the table. It's a step in the browser's
+  // history, and keeps your filters for when you come back.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const checkingTransfers = searchParams.get('check') === 'transfers';
+  const [checkVersion, setCheckVersion] = useState(0);
+  const showTransferCheck = (show) => setSearchParams((params) => {
+    if (show) params.set('check', 'transfers');
+    else params.delete('check');
+    return params;
+  });
+
   const hasActiveFilters = countActiveFilters(filters) > 0 || Boolean(filters.q);
 
   // 3. React automatically to filter and pagination page bounds changes
@@ -65,6 +78,7 @@ export default function LedgerSection({
   }, [expensesLoading, expensesError, totalCount, limit, page, setPage]);
 
   const handleLocalRefresh = async () => {
+    setCheckVersion(v => v + 1);
     await Promise.all([fetchExpenses(cleanParams, page, limit), reloadSuggestions(), reloadChecks(), reloadTransfers()]);
     await triggerGlobalRefresh(); 
   };
@@ -188,6 +202,21 @@ export default function LedgerSection({
 
   return (
     <section className={`sectionCard ledger-page ${className}`} aria-label="Transactions">
+      {checkingTransfers ? (
+        <TransferCheck
+          version={checkVersion}
+          onOpen={openById}
+          onFile={async (ids, categoryId) => {
+            await expenseApi.bulkClassify(ids, categoryId);
+            await handleLocalRefresh();
+          }}
+          onLink={async (outId, inId) => {
+            await transfersApi.link(outId, inId);
+            await handleLocalRefresh();
+          }}
+          onClose={() => showTransferCheck(false)}
+        />
+      ) : (<>
       <LedgerFilters
         filters={filters}
         onFilterChange={updateFilter}
@@ -245,6 +274,7 @@ export default function LedgerSection({
         viewingTransfers={showsTransfers(filters.category)}
         showingUnmatched={filters.unmatched_transfers === 'true'}
         onToggleUnmatched={() => toggleOnly('unmatched_transfers')}
+        onCheckTransfers={() => showTransferCheck(true)}
         page={page}
         limit={limit}
         totalCount={totalCount}
@@ -252,6 +282,7 @@ export default function LedgerSection({
         onPageChange={setPage}
         onLimitChange={setLimit}
       />
+      </>)}
 
       {panel && (panel.mode === 'create' || panelExpense) && (
         <TransactionPanel
@@ -261,9 +292,9 @@ export default function LedgerSection({
           categories={categories}
           accountNameMap={accountNameMap}
           holidays={holidays}
-          position={panel.mode === 'view' && panelIndex >= 0 ? { index: panelIndex, total: expenses.length } : null}
-          onPrev={panelIndex > 0 ? () => stepPanel(-1) : undefined}
-          onNext={panelIndex >= 0 && panelIndex < expenses.length - 1 ? () => stepPanel(1) : undefined}
+          position={panel.mode === 'view' && panelIndex >= 0 && !checkingTransfers ? { index: panelIndex, total: expenses.length } : null}
+          onPrev={panelIndex > 0 && !checkingTransfers ? () => stepPanel(-1) : undefined}
+          onNext={panelIndex >= 0 && !checkingTransfers && panelIndex < expenses.length - 1 ? () => stepPanel(1) : undefined}
           onEdit={({ withRule = false } = {}) => setPanel(p => ({ ...p, mode: 'edit', saved: '', withRule }))}
           onCancelEdit={() => setPanel(p => ({ ...p, mode: 'view' }))}
           onClose={closePanel}
@@ -280,6 +311,10 @@ export default function LedgerSection({
           onOpenLinked={openById}
           onSeeAll={(term) => {
             setPanel(null);
+            if (checkingTransfers) {
+              setSearchParams({ q: term });
+              return;
+            }
             updateFilter('reset', null);
             updateFilter('q', term);
           }}

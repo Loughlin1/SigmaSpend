@@ -16,7 +16,7 @@ vi.mock('../../../api/client', () => ({
     delete: vi.fn(),
     bulkClassify: vi.fn(),
   },
-  transfersApi: { summary: vi.fn(), match: vi.fn() },
+  transfersApi: { summary: vi.fn(), match: vi.fn(), check: vi.fn(), link: vi.fn() },
   rulesApi: { create: vi.fn(), preview: vi.fn() },
   suggestionsApi: { summary: vi.fn(), refresh: vi.fn(), accept: vi.fn(), reject: vi.fn(), restore: vi.fn() },
   checksApi: { summary: vi.fn(), run: vi.fn(), dismiss: vi.fn(), reopen: vi.fn() },
@@ -286,6 +286,24 @@ describe('LedgerSection', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Match with Card payment' }));
       await waitFor(() => expect(expenseApi.bulkClassify).toHaveBeenCalledWith([1], 12));
       await waitFor(() => expect(transfersApi.match.mock.calls.length).toBeGreaterThan(1)); // looks again
+    });
+
+    it('checks transfers in place of the table, and looks again after a fix', async () => {
+      const side = (id, description) => ({ id, description, date: '29/09/2026', amount: 40, account_name: 'Current', category_name: 'Transfers' });
+      const late = { reason: 'late', money_out: side(1, 'Card payment'), money_in: side(9, 'Received'), file_ids: [], category_id: 12, days: 9, difference: 0 };
+      const nothing = { transfers: 2, matched: 0, category_id: 12, suggestions: [], unfiled: [], missing: [], uncertain: [] };
+      transfersApi.check.mockResolvedValueOnce({ ...nothing, suggestions: [late] }).mockResolvedValue(nothing);
+      transfersApi.link.mockResolvedValue();
+      expenseApi.getAll.mockResolvedValue({ items: ROWS, total_count: 2 });
+      renderLedger('/transactions?q=tesco');
+      fireEvent.click(await screen.findByRole('button', { name: 'Check transfers' }));
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      fireEvent.click(await screen.findByRole('button', { name: /^Link Card payment/ }));
+      await waitFor(() => expect(transfersApi.link).toHaveBeenCalledWith(1, 9));
+      expect(await screen.findByText(/Nothing stands out/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Back to transactions' }));
+      expect(await screen.findByRole('table')).toBeInTheDocument();
+      expect(lastFetch().q).toBe('tesco'); // filters are kept
     });
 
     it('opens a nearby transaction and goes back to the one you were on', async () => {

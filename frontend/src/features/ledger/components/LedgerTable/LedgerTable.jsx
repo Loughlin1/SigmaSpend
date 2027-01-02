@@ -69,6 +69,7 @@ export default function LedgerTable({
   viewingTransfers = false,
   showingUnmatched = false,
   onToggleUnmatched,
+  onCheckTransfers,
 }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkCategory, setBulkCategory] = useState("");
@@ -486,12 +487,14 @@ export default function LedgerTable({
         showingOnly={showingFlagged}
         onRun={handleRunChecks}
         onToggleShow={onToggleFlagged}
+        onCheckTransfers={onCheckTransfers}
       />
       <TransfersBar
         summary={transfers}
         viewingTransfers={viewingTransfers}
         showingOnly={showingUnmatched}
         onToggleShow={onToggleUnmatched}
+        onCheck={onCheckTransfers}
       />
 
       {paginationStrip(true)}

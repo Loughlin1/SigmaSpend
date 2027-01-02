@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import ImportStatementDialog from './ImportStatementDialog';
 import { ingestionApi } from '../api/client';
 
 vi.mock('../api/client', () => ({
-  ingestionApi: { uploadStatement: vi.fn() },
+  ingestionApi: { uploadStatement: vi.fn(), getProgress: vi.fn() },
 }));
 
 const ACCOUNTS = [{ id: 7, account_name: 'Current Account', bank_name: 'Revolut' }];
@@ -29,7 +29,10 @@ const chooseFile = () => {
 };
 
 describe('ImportStatementDialog', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    ingestionApi.getProgress.mockResolvedValue({ stages: [] });
+  });
 
   it('renders nothing when closed', () => {
     render(<MemoryRouter><ImportStatementDialog isOpen={false} onClose={vi.fn()} /></MemoryRouter>);
@@ -60,7 +63,7 @@ describe('ImportStatementDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Import' }));
 
     await waitFor(() => expect(screen.getByRole('dialog', { name: 'Import complete' })).toBeInTheDocument());
-    expect(ingestionApi.uploadStatement).toHaveBeenCalledWith([file], '7');
+    expect(ingestionApi.uploadStatement).toHaveBeenCalledWith([file], '7', expect.stringMatching(/^[\w-]{8,64}$/));
     expect(onImported).toHaveBeenCalledOnce();
     expect(screen.getByText(/into/)).toHaveTextContent('Imported 1 file into Current Account.');
     expect(screen.getByText('Added').nextSibling).toHaveTextContent('12');
@@ -72,6 +75,46 @@ describe('ImportStatementDialog', () => {
       .toHaveAttribute('href', '/transactions?account_id=7&import_batch=abc123');
     expect(screen.getByRole('link', { name: 'Categorise 3 uncategorised' }))
       .toHaveAttribute('href', '/transactions?account_id=7&import_batch=abc123&category=Uncategorized');
+  });
+
+  it('shows a bar for each stage while importing', async () => {
+    let finish;
+    ingestionApi.uploadStatement.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    ingestionApi.getProgress.mockResolvedValue({
+      stages: [
+        { key: 'read', status: 'done', percent: 100 },
+        { key: 'suggest', status: 'running', percent: 45 },
+        { key: 'check', status: 'waiting', percent: 0 },
+      ],
+    });
+    const { onClose } = renderDialog();
+    chooseAccount();
+    chooseFile();
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+
+    expect(screen.getByRole('dialog', { name: 'Importing into Current Account' })).toBeInTheDocument();
+    const suggesting = screen.getByRole('progressbar', { name: 'Suggesting categories' });
+    await waitFor(() => expect(suggesting).toHaveAttribute('aria-valuenow', '45'));
+    expect(screen.getByRole('progressbar', { name: 'Reading the statement' })).toHaveAttribute('aria-valuetext', 'Done');
+    expect(screen.getByRole('progressbar', { name: 'Checking for anything unusual' })).toHaveAttribute('aria-valuetext', 'Waiting');
+    expect(ingestionApi.getProgress).toHaveBeenCalledWith(ingestionApi.uploadStatement.mock.calls[0][2]);
+
+    fireEvent.keyDown(document, { key: 'Escape' }); // can't be closed part way
+    expect(onClose).not.toHaveBeenCalled();
+
+    await act(async () => finish({ summary: { added: 1, import_batch: 'b' } }));
+    expect(screen.getByRole('dialog', { name: 'Import complete' })).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  });
+
+  it('still imports when progress is unavailable', async () => {
+    ingestionApi.getProgress.mockRejectedValue(new Error('offline'));
+    ingestionApi.uploadStatement.mockResolvedValueOnce({ summary: { added: 1, import_batch: 'b' } });
+    renderDialog();
+    chooseAccount();
+    chooseFile();
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+    expect(await screen.findByRole('dialog', { name: 'Import complete' })).toBeInTheDocument();
   });
 
   it('falls back to the account when nothing new was added', async () => {
@@ -104,6 +147,8 @@ describe('ImportStatementDialog', () => {
     chooseFile();
     fireEvent.click(screen.getByRole('button', { name: 'Import' }));
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Unrecognised CSV format'));
+    expect(document.querySelector('input[type="file"]').files).toHaveLength(1); // ready to try again
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
     expect(onImported).not.toHaveBeenCalled();
   });

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.models.category import Category
 from app.models.expense import Expense
 from app.models.transaction_flag import AMOUNT, CATEGORY, DUPLICATE, TransactionFlag
+from app.services.progress import Report, no_report, part_of
 from app.services.savings import SAVINGS_BUCKET
 
 logger = logging.getLogger("sigmaspend")
@@ -33,13 +34,14 @@ class CheckService:
         return {"flagged": db.query(Expense).filter(*CheckService.flagged_filter()).count()}
 
     @staticmethod
-    def run(db: Session, import_batch: Optional[str] = None) -> dict:
+    def run(db: Session, import_batch: Optional[str] = None, report: Report = no_report) -> dict:
         """Check the last year of transactions, or just one import, replacing their open flags."""
         # scikit-learn is slow to import, so it's only loaded when a check is asked for.
         from app.services.anomalies import find_duplicates, find_unusual_amounts
         from app.services.ml.classifier import NotEnoughDataError
         from app.services.ml.dataset import load_examples
         from app.services.ml.misfiled import PARTS, find_misfiled
+        report(0.1)
 
         with _checking:
             # Split transactions are left out: their amount and category cover several things.
@@ -59,13 +61,17 @@ class CheckService:
 
             flags = [dict(expense_id=d.expense_id, kind=DUPLICATE, other_id=d.other_id)
                      for d in find_duplicates(expenses, targets)]
+            report(0.2)
             flags += [dict(expense_id=a.expense_id, kind=AMOUNT, typical_amount=a.typical_amount,
                            typical_for=a.typical_for)
                       for a in find_unusual_amounts(expenses, targets, savings)]
+            report(0.3)
             categories_checked = True
             try:
-                misfiled = find_misfiled(load_examples(db), targets, {c.id: c.parent_id for c in categories},
-                                         parts=1 if import_batch else PARTS)
+                misfiled = find_misfiled(load_examples(db, part_of(report, 0.3, 0.45)), targets,
+                                         {c.id: c.parent_id for c in categories},
+                                         parts=1 if import_batch else PARTS,
+                                         report=part_of(report, 0.45, 0.95))
                 flags += [dict(expense_id=m.expense_id, kind=CATEGORY, suggested_category_id=m.category_id,
                                confidence=m.confidence) for m in misfiled]
             except NotEnoughDataError:
@@ -90,11 +96,11 @@ class CheckService:
         return result
 
     @staticmethod
-    def after_import(db: Session, import_batch: str) -> int:
+    def after_import(db: Session, import_batch: str, report: Report = no_report) -> int:
         """Check one statement import, and count its flagged transactions. The import has already
         worked, so a problem here is logged and never raised."""
         try:
-            CheckService.run(db, import_batch)
+            CheckService.run(db, import_batch, report)
             return db.query(Expense).filter(
                 Expense.import_batch == import_batch, *CheckService.flagged_filter()).count()
         except Exception as e:  # the message could quote a transaction, so it isn't logged

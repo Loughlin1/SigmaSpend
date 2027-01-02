@@ -59,17 +59,21 @@ export const transfersApi = {
 };
 
 export const ingestionApi = {
-  uploadStatement: (files, accountId) => {
+  // importId is any id you make up; getProgress uses it to follow the import while it runs.
+  uploadStatement: (files, accountId, importId) => {
     const formData = new FormData();
     if (Array.isArray(files)) {
       files.forEach((file) => formData.append('files', file));
     } else {
       formData.append('files', files);
     }
-    return apiClient.post(`/upload/statement?account_id=${encodeURIComponent(accountId)}`, formData, {
+    return apiClient.post('/upload/statement', formData, {
+      params: { account_id: accountId, progress_id: importId },
       headers: { 'Content-Type': 'multipart/form-data' },
     }).then(res => res.data);
   },
+  getProgress: (importId) =>
+    apiClient.get(`/upload/progress/${encodeURIComponent(importId)}`).then(res => res.data),
 };
 
 export const accountsApi = {

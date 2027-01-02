@@ -12,6 +12,7 @@ from app.models.category import Category
 from app.models.category_rules import CategoryRule
 from app.models.expense import CATEGORY_FROM_RULE, CATEGORY_FROM_USER, Expense
 from app.services.ingestion.classifier import match_rule_based_category
+from app.services.progress import Report, no_report
 
 # match_rule_based_category logs every match, which would flood the log here.
 _silent = logging.getLogger("sigmaspend.ml.silent")
@@ -51,7 +52,7 @@ def merchant_key(description: str) -> str:
     return " ".join(w for w in words if w and w not in _DATE_WORDS) or " ".join(text.split())
 
 
-def load_examples(db: Session) -> List[Example]:
+def load_examples(db: Session, report: Report = no_report) -> List[Example]:
     """Every categorised transaction, oldest first. Split and linked ones are left out: their
     description covers several categories, or belongs to someone paying a purchase back."""
     rules = db.query(CategoryRule).all()
@@ -63,7 +64,8 @@ def load_examples(db: Session) -> List[Example]:
         .all()
     )
     examples = []
-    for e in expenses:
+    for index, e in enumerate(expenses):
+        report(index / len(expenses))
         rule_category_id = None
         if rules:
             name = match_rule_based_category(e, rules, _silent)

@@ -84,7 +84,8 @@ def register_middleware(app: FastAPI) -> None:
         path = request.url.path
         client_host = request.client.host if request.client else "unknown"
 
-        if path.startswith(f"{settings.API_V1_STR}/logs"):
+        # The app asks for these over and over: logging each one would bury everything else.
+        if path.startswith((f"{settings.API_V1_STR}/logs", f"{settings.API_V1_STR}/upload/progress/")):
             return await call_next(request)
 
         private = path.startswith(_PRIVATE_PATHS)

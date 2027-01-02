@@ -177,7 +177,7 @@ class TestImport:
 
     def test_a_failure_does_not_break_the_import_or_log_its_text(self, client, ledger, test_bank_account,
                                                                  monkeypatch, caplog):
-        def fail(db):
+        def fail(*args):
             raise ValueError("TESCO STORES 77")
         monkeypatch.setattr(SuggestionService, "refresh", staticmethod(fail))
         with caplog.at_level(logging.DEBUG):

@@ -9,6 +9,7 @@ from app.exceptions import BadRequestError
 from app.models.category_suggestion import ACCEPTED, PENDING, REJECTED, CategorySuggestion
 from app.models.expense import CATEGORY_FROM_SUGGESTION, Expense
 from app.schemas.suggestion import SuggestionPick
+from app.services.progress import Report, no_report, part_of
 
 logger = logging.getLogger("sigmaspend")
 
@@ -51,11 +52,12 @@ class SuggestionService:
         }
 
     @staticmethod
-    def refresh(db: Session) -> dict:
+    def refresh(db: Session, report: Report = no_report) -> dict:
         """Learn from everything categorised so far, then replace the waiting suggestions."""
         # scikit-learn is slow to import, so it's only loaded when suggestions are asked for.
         from app.services.ml.classifier import CategoryClassifier, NotEnoughDataError
         from app.services.ml.dataset import load_examples, load_uncategorised
+        report(0.1)
 
         with _refreshing:
             # Learn first and write after, so that failing to learn changes nothing.
@@ -63,7 +65,8 @@ class SuggestionService:
             predictions = []
             if uncategorised:
                 try:
-                    classifier = CategoryClassifier().fit(load_examples(db))
+                    classifier = CategoryClassifier().fit(
+                        load_examples(db, part_of(report, 0.1, 0.3)), part_of(report, 0.3, 0.95))
                 except NotEnoughDataError as e:
                     raise BadRequestError(f"Can't suggest categories yet. {e}")
                 if not classifier.is_calibrated:
@@ -94,11 +97,11 @@ class SuggestionService:
         db.flush()
 
     @staticmethod
-    def after_import(db: Session, import_batch: str) -> int:
+    def after_import(db: Session, import_batch: str, report: Report = no_report) -> int:
         """Refresh after a statement import, and count the suggestions for its transactions.
         The import has already worked, so a problem here is logged and never raised."""
         try:
-            SuggestionService.refresh(db)
+            SuggestionService.refresh(db, report)
             return SuggestionService._open(db).filter(Expense.import_batch == import_batch).count()
         except BadRequestError:
             logger.info("[suggestions] Not enough categorised transactions to suggest from yet")

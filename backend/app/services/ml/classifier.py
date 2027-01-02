@@ -17,11 +17,14 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
 from app.services.ml.dataset import Example
+from app.services.progress import Report, no_report
 
 MIN_EXAMPLES = 50
 # The newest part of the training data, held back to learn how far to trust the model.
 CALIBRATION_SHARE = 0.2
 MIN_CALIBRATION = 30
+# Roughly how much of the time learning takes goes on that.
+CALIBRATION_WORK = 0.45
 
 
 class NotEnoughDataError(Exception):
@@ -127,7 +130,7 @@ class CategoryClassifier:
         """False when there was too little data to check the confidence against."""
         return self._calibration is not None
 
-    def fit(self, examples: Sequence[Example]) -> "CategoryClassifier":
+    def fit(self, examples: Sequence[Example], report: Report = no_report) -> "CategoryClassifier":
         self._check(examples)
         self._calibration = None
         older, newest = split_by_date(examples, CALIBRATION_SHARE)
@@ -138,7 +141,9 @@ class CategoryClassifier:
         if len(held_back) >= MIN_CALIBRATION and len({e.category_id for e in older}) > 1:
             ids, scores = _Model(older).top(held_back)
             self._calibration = _Calibration(scores, ids == np.array([e.category_id for e in held_back]))
+        report(CALIBRATION_WORK)
         self._model = _Model(examples)
+        report(1)
         return self
 
     def predict(self, examples: Sequence[Example]) -> List[Prediction]:

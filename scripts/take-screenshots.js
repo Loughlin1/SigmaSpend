@@ -151,6 +151,21 @@ const withTransfer = async (page) => {
   });
 };
 
+// The import in this shot never reaches the server: its upload is left hanging in the browser and its
+// progress is made up, so nothing is imported.
+const withImportRunning = async (page) => {
+  await page.route("**/api/v1/upload/statement*", () => {});
+  await page.route("**/api/v1/upload/progress/*", (route) => route.fulfill({
+    json: {
+      stages: [
+        { key: "read", status: "done", percent: 100 },
+        { key: "suggest", status: "running", percent: 62 },
+        { key: "check", status: "waiting", percent: 0 },
+      ],
+    },
+  }));
+};
+
 // A made-up transfer check, as the sample data has nothing to find. Nothing is saved.
 const withTransferCheck = (page) => {
   const side = (id, date, description, amount, account_name, category_name = "Transfers") => (
@@ -186,6 +201,21 @@ const SHOTS = [
     name: "00-import",
     path: "/",
     act: (page) => page.getByRole("button", { name: /Import statement/ }).first().click(),
+  },
+  {
+    name: "00-import-progress",
+    path: "/",
+    before: withImportRunning,
+    act: async (page) => {
+      await page.getByRole("button", { name: /Import statement/ }).first().click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("combobox").selectOption({ index: 1 });
+      await dialog.locator('input[type="file"]').setInputFiles({
+        name: "statement.csv", mimeType: "text/csv", buffer: Buffer.from("Date,Description,Amount\n"),
+      });
+      await dialog.getByRole("button", { name: "Import", exact: true }).click();
+      await dialog.getByText("62%").waitFor();
+    },
   },
   { name: "01-overview", path: `/?month=${SAMPLE_MONTH}` },
   {

@@ -7,6 +7,7 @@ from typing import Dict, List, Optional, Sequence, Set
 
 from app.services.ml.classifier import CategoryClassifier, NotEnoughDataError
 from app.services.ml.dataset import Example
+from app.services.progress import Report, no_report, part_of
 
 SURE_FROM = 0.9
 PARTS = 4
@@ -20,7 +21,7 @@ class MisfiledFound:
 
 
 def find_misfiled(examples: Sequence[Example], targets: Set[int], parents: Dict[int, Optional[int]],
-                  parts: int = PARTS) -> List[MisfiledFound]:
+                  parts: int = PARTS, report: Report = no_report) -> List[MisfiledFound]:
     """Check the examples in `targets`, `parts` groups at a time, each against a model taught
     by everything else. `parents` maps a category to its parent: filing under a parent instead of
     its subcategory (or the other way round) isn't a mistake. Raises NotEnoughDataError."""
@@ -36,7 +37,8 @@ def find_misfiled(examples: Sequence[Example], targets: Set[int], parents: Dict[
         if not held_out:
             continue
         ids = {e.id for e in held_out}
-        classifier = CategoryClassifier().fit([e for e in examples if e.id not in ids])
+        classifier = CategoryClassifier().fit([e for e in examples if e.id not in ids],
+                                              part_of(report, part / parts, (part + 1) / parts))
         if not classifier.is_calibrated:
             raise NotEnoughDataError("There's too little data to know how sure to be.")
         for e, p in zip(held_out, classifier.predict(held_out)):

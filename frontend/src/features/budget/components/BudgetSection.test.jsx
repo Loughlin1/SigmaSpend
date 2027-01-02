@@ -199,6 +199,7 @@ describe('BudgetSection', () => {
     expect(rows).toContainEqual(['Category', 'Wants', 'Coffee', null, 40, 50, -10]);
 
     await router.navigate('/budget?view=range&from=2026-06&to=2026-03');
+    await waitFor(() => expect(screen.queryByText(/£10 over/)).not.toBeInTheDocument()); // the range is showing
     fireEvent.click(await screen.findByRole('button', { name: 'Export CSV' }));
     await waitFor(() => expect(downloadCsv).toHaveBeenCalledTimes(2));
     expect(downloadCsv.mock.calls[1][0]).toBe('sigmaspend-budget-2026-03-to-2026-06');

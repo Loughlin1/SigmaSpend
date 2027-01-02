@@ -151,6 +151,9 @@ class PaginatedExpenseResponse(BaseModel):
     # Money in and out across every row matching the filters, not just this page.
     total_income: float = 0.0
     total_expenses: float = 0.0
+    # Matched transfers between your accounts, which those totals leave out.
+    transfers_left_out: int = 0
+    transfers_amount: float = 0.0
 
     class Config:
         from_attributes = True

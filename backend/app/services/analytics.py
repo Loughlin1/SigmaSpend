@@ -9,6 +9,7 @@ from datetime import datetime
 from app.models.category import Category as CategoryModel
 from app.services.savings import SAVINGS_BUCKET, movements
 from app.services.split import lines
+from app.services.transfer import TransferService, id_in
 
 
 class ExpenseAnalyticsService:
@@ -59,7 +60,8 @@ class ExpenseAnalyticsService:
         income_sum = func.sum(case((line.is_income == True, line.amount), else_=0.0))
         expense_sum = func.sum(case((line.is_income == False, line.amount), else_=0.0))
 
-        base_filters = []
+        # A matched transfer between your accounts is neither income nor spending.
+        base_filters = [~id_in(line.expense_id, TransferService.load(db).pairs)]
         start_dt = end_dt = None
         if account_id:
             base_filters.append(line.account_id == account_id)

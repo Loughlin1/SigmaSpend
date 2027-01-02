@@ -43,7 +43,12 @@ export default function useExpenses() {
         setTotalCount(envelope.total_count || 0);
         setTotals(
           envelope.total_income != null || envelope.total_expenses != null
-            ? { income: Number(envelope.total_income) || 0, expenses: Number(envelope.total_expenses) || 0 }
+            ? {
+              income: Number(envelope.total_income) || 0,
+              expenses: Number(envelope.total_expenses) || 0,
+              transfers: Number(envelope.transfers_left_out) || 0, // matched, so not in the totals
+              transfersAmount: Number(envelope.transfers_amount) || 0,
+            }
             : null,
         );
       } else {

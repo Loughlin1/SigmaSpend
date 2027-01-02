@@ -19,6 +19,8 @@ from app.models.category import Category
 from app.services.ml.classifier import NotEnoughDataError
 from app.services.ml.dataset import load_examples
 from app.services.ml.evaluation import Evaluation, Score, evaluate
+from app.services.ml.usage import Usage, load_usage
+from app.services.suggestion import CONFIDENT_FROM
 
 ENOUGH_TO_JUDGE = 100
 
@@ -40,7 +42,29 @@ def verdict(result: Evaluation) -> str:
     return "Not worth using yet: reusing each merchant's last category does better."
 
 
-def render(result: Evaluation, category_names: Optional[Dict[int, str]] = None) -> str:
+def render_usage(usage: Usage) -> str:
+    out = ["How it's done in real use"]
+    if not usage.decided:
+        return "\n".join(out + [f"  You haven't accepted or rejected any suggestions yet ({usage.waiting} waiting)."])
+
+    def line(label: str, count: int, said: str, right: Optional[float]) -> str:
+        return f"  {label:<32}{count:>7}{said:>9}{_pct(right):>9}"
+
+    out += [
+        "  Right means the transaction has the suggested category today.",
+        f"  {'confidence':<32}{'decided':>7}{'said':>9}{'right':>9}",
+        *(line(f"{_pct(b.low)} to {_pct(b.high)}", b.count, _pct(b.said), b.right) for b in usage.bands),
+        line("All", usage.decided, "", usage.share_right),
+        line(f"{_pct(CONFIDENT_FROM)} or more (Accept all)", usage.confident, "", usage.confident_share_right),
+        f"  Accepted but changed later: {usage.changed_later}. Still waiting, so not counted: {usage.waiting}.",
+    ]
+    if usage.decided < ENOUGH_TO_JUDGE:
+        out.append(f"  Treat these as rough: it takes about {ENOUGH_TO_JUDGE} decisions to judge.")
+    return "\n".join(out)
+
+
+def render(result: Evaluation, category_names: Optional[Dict[int, str]] = None,
+           usage: Optional[Usage] = None) -> str:
     def line(label: str, score: Score) -> str:
         return f"  {label:<32}{score.count:>7}{_pct(score.model):>9}{_pct(score.baseline):>15}"
 
@@ -72,6 +96,8 @@ def render(result: Evaluation, category_names: Optional[Dict[int, str]] = None) 
     ]
     if not result.is_calibrated:
         out += ["", "  There wasn't enough data to check its confidence, so treat those figures as rough."]
+    if usage is not None:
+        out += ["", render_usage(usage)]
     if category_names is not None:
         out += ["", f"By category ({judged})", f"  {'':<32}{'tested':>7}{'model':>9}{'last category':>15}"]
         out += [line(category_names.get(i, "?")[:31], s)
@@ -88,7 +114,7 @@ def main() -> int:
     try:
         result = evaluate(load_examples(db))
         names = dict(db.query(Category.id, Category.name).all()) if args.by_category else None
-        print(render(result, names))
+        print(render(result, names, load_usage(db)))
         return 0
     except NotEnoughDataError as e:
         print(f"Can't test the classifier yet. {e}")

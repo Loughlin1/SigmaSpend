@@ -49,6 +49,12 @@ export const checksApi = {
   reopen: (flagIds) => apiClient.post('/checks/reopen', { flag_ids: flagIds }).then(res => res.data),
 };
 
+// Transfers between your own accounts: how many lack their other side, and one transaction's match.
+export const transfersApi = {
+  summary: () => apiClient.get('/transfers/').then(res => res.data),
+  match: (expenseId) => apiClient.get(`/transfers/${expenseId}`).then(res => res.data),
+};
+
 export const ingestionApi = {
   uploadStatement: (files, accountId) => {
     const formData = new FormData();

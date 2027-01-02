@@ -8,13 +8,14 @@ A modern local personal finance tracker.
 
 ## Features
 
-- **Overview** — the month at a glance: spent, income, saved, net and uncategorised count, a 12-month spending chart, where the money went, budgets and the latest transactions; every figure links through to the matching transactions. Spending is counted net per category: paybacks filed in the same category lower it, and both sides of a transfer between your accounts cancel out. Money moved into a category in the Savings bucket is shown as saved, never as spending or income, whether or not you import the savings account, and money you take back out comes off it; a budget on one is a target to reach. *Export summary* saves a month, a year, 12 months or any dates as a PDF to share or a CSV for a spreadsheet: totals, categories and month-by-month figures, without account names, notes or individual transactions
+- **Overview** — the month at a glance: spent, income, saved, net and uncategorised count, a 12-month spending chart, where the money went, budgets and the latest transactions; every figure links through to the matching transactions. Spending is counted net per category: paybacks filed in the same category lower it, and transfers between your accounts aren't counted (see *Transfers* below). Money moved into a category in the Savings bucket is shown as saved, never as spending or income, whether or not you import the savings account, and money you take back out comes off it; a budget on one is a target to reach. *Export summary* saves a month, a year, 12 months or any dates as a PDF to share or a CSV for a spreadsheet: totals, categories and month-by-month figures, without account names, notes or individual transactions
 - **Import** — import CSV/PDF bank statements from any page via the sidebar's *Import statement* button. When it finishes, the pop-up links straight to just the transactions that import added (or just its uncategorised ones), ready to categorise
 - **Transactions** — search (press `/`), filter and sort, with quick date ranges including any whole year you have transactions for, and with filters, page and rows per page kept in the URL so views survive a reload and can be bookmarked and shared; money in / out / net totals for everything matching the filters; change a category straight from its chip, or add a transaction to a suggested holiday with one click and take it out again with the × on its tag (all with Undo); bulk categorise, delete, export to CSV, re-run rules or assign a holiday
 - **Suggested categories** — uncategorised transactions get a suggested category with how sure it is, such as *Groceries? 92%*. Click to accept, × to reject (it won't be suggested for that transaction again) or ▾ to choose another; accept all the surest ones on the page (80% or more) at once, or show only the transactions with a suggestion. All can be undone, and nothing is filed until you accept it. Suggestions are made after each statement import, or when you press *Suggest categories* or *Look again*. They are learnt from the transactions you've already categorised, entirely on your computer, and guesses less than 50% sure aren't shown
 - **Transactions worth checking** — press *Check transactions* to look through the last year for possible duplicates (the same amount and a similar description within a few days), amounts far above what's usual for that merchant or category, and transactions that look filed under the wrong category. Each statement import is checked too. Flagged transactions get a tag, and opening one says why: see the other transaction, move it to the likelier category, or press *Looks fine* (with Undo) so it isn't raised again. It all runs on your computer, and nothing is changed for you
-- **Transaction panel** — open any transaction to view, edit or add it in one side panel: step through the page with ←/→, assign a holiday (when the date falls within a trip it is suggested, and *Add it* files it there without opening the edit form), and see *More like this* — the newest similar transactions, the last 12 months' total and monthly average. To work out what a purchase was for, jump to that day in Google Calendar, search the web for the bank's description, or search Gmail for a receipt or for the exact amount
-- **Splits and paybacks** — split a transaction into parts, each with its own category and holiday, when it covers several things. When someone pays you back, link the money (or each part of it) to the purchase it is for: it then lowers that purchase's category in the month you bought it, even if the money arrives months later, and the purchase shows how much has been paid back. The Transactions page keeps the real bank dates and amounts, so its totals for a month can differ from the Overview and Budget
+- **Transaction panel** — open any transaction to view, edit or add it in one side panel: step through the page with ←/→, assign a holiday (when the date falls within a trip it is suggested, and *Add it* files it there without opening the edit form), see *More like this* — the newest similar transactions, the last 12 months' total and monthly average — and see *Around this date* — everything in the 3, 7 or 14 days either side, in every account and whatever you have filtered to, also shown while you edit, with a link back after opening one. To work out what a purchase was for, jump to that day in Google Calendar, search the web for the bank's description, or search Gmail for a receipt or for the exact amount
+- **Splits and paybacks** — split a transaction into parts, each with its own category and holiday, when it covers several things. When someone pays you back, link the money (or each part of it) to the purchase it is for. Purchases that cost exactly the same, or exactly twice as much (a bill split in two), are highlighted and listed first, including ones that reach your statement up to a week after the money; the rest follow with the nearest in date first, and searching your spending uses the same order. The payback then lowers that purchase's category in the month you bought it, even if the money arrives months later, and the purchase shows how much has been paid back. The Transactions page keeps the real bank dates and amounts, so its totals for a month can differ from the Overview and Budget
+- **Transfers** — moving money between your own accounts, such as paying off a credit card, isn't income or spending. File both sides under *Transfers* (a rule can do it) and they're matched when the same amount leaves one account and reaches another within 5 days, even across a month end. Matched ones are left out of every total, and the Transactions page says how much that was. A transfer missing its other side still counts, as it may be your only record of that money (a card you don't import, say); open it to see what the other side could be and match it in one click
 - **Automation Rules** — keyword rules that auto-categorise transactions on import. Make one from the transaction panel with a suggested, editable keyword and a live preview of what it would match, optionally filing the matching uncategorised transactions straight away; add, edit, search and delete them in Settings → Rules; re-running rules only fills in uncategorised transactions
 - **Budget** — split your take-home pay 60/30/10 into Needs, Wants and Savings and see how each month measured up (Savings counts what you put in to savings, less what you took out), with your own target per bucket if you prefer; set a monthly budget and bucket per category or subcategory, or one budget for a whole category with subcategories (shown on the Overview too); switch between a month, a whole year or a range of months, with the view kept in the URL; click any amount to see its transactions. *Export CSV* saves the month, year or range on screen as a table of budgets against spending for a spreadsheet. Each month is measured against the take-home pay you had then (from your pay history on the Pay page, shown here read-only), so a pay rise doesn't rewrite past months
 - **Holidays** — trips coming up and past trips, each with its total, cost per night and a breakdown of where the money went (reimbursements netted off); headline figures across all trips; export a trip's cost as a PDF or CSV to share with the people you went with (your notes and the list of transactions are only included if you tick them); add and edit trips in a dialog with a searchable flag picker that suggests a flag from the destination
@@ -46,12 +47,14 @@ To recapture them, run the dev app (`make dev`) with the sample data, then `node
 </p>
 
 <p>
-  <img src="docs/screenshots/05-transaction-panel.png" width="49%" alt="Transaction panel: a coffee purchase with its details and More like Starbucks, showing the 12-month total and recent visits, and links to search Google Calendar, the web and Gmail" />
+  <img src="docs/screenshots/05-transaction-panel.png" width="49%" alt="Transaction panel: a coffee purchase with its details, links to search Google Calendar, the web and Gmail, and More like Starbucks, showing the 12-month total and recent visits" />
   <img src="docs/screenshots/06-rule-builder.png" width="49%" alt="Editing a transaction and making a rule, with a live preview of the transactions the keyword matches" />
 </p>
 
 <p>
   <img src="docs/screenshots/14-split-payback.png" width="49%" alt="A £128.50 transfer from a friend split into two parts: £36 paying back a restaurant and £92.50 paying back flights, both bought in August" />
+  <img src="docs/screenshots/28-link-payback.png" width="49%" alt="Linking a £92.50 transfer from a friend to what it pays back: flights costing £185 are highlighted at the top of the list, marked Twice the amount" />
+  <img src="docs/screenshots/29-transfer-match.png" width="49%" alt="A £300 credit card payment missing its other side, with a payment received on the credit card two days later offered as the match" />
   <img src="docs/screenshots/18-export-summary.png" width="49%" alt="Export summary dialog on the Overview: a period, set to September 2026, and a choice of PDF or CSV" />
 </p>
 
@@ -164,6 +167,7 @@ sigmaspend/
     │   │   ├── tax.py                # Tax page: a tax year's figures and estimate, and the entries typed in
     │   │   ├── rules.py              # Automation rule engine
     │   │   ├── checks.py             # Transactions worth checking: run the checks, mark as fine
+    │   │   ├── transfers.py          # Transfers missing their other side, and a transaction's match
     │   │   ├── suggestions.py        # Suggested categories for uncategorised transactions
     │   │   └── upload.py             # CSV / PDF statement upload
     │   ├── core/
@@ -197,6 +201,7 @@ sigmaspend/
     │       ├── split.py              # Split transactions and payback links; the per-part amounts every total is built from
     │       ├── suggestion.py         # Suggested categories: make, accept, reject, undo
     │       ├── tax.py                # A tax year's pay, interest, income and gains, and the entries typed in
+    │       ├── transfer.py           # Matches the two sides of transfers between your accounts
     │       ├── uk_tax.py             # Income tax and Capital Gains Tax sums, with each year's rates
     │       ├── utilities.py          # Shared helpers (date parsing etc.)
     │       ├── ml/                   # Category classifier behind the suggestions and checks
@@ -204,6 +209,7 @@ sigmaspend/
     │       │   ├── classifier.py     # Suggests a category with a checked confidence
     │       │   ├── misfiled.py       # Finds transactions that look filed under the wrong category
     │       │   ├── evaluation.py     # Learns from older transactions, tests on newer ones
+    │       │   ├── usage.py          # How suggestions did in real use: accepted, rejected, changed later
     │       │   └── report.py         # Prints the accuracy report
     │       └── ingestion/            # Statement upload pipeline
     │           ├── upload.py         # UploadService — orchestrates file ingestion
@@ -443,7 +449,7 @@ All endpoints are prefixed with `/api/v1`.
 ### Expenses — `/expenses`
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/expenses/` | Paginated + filtered list, with `total_income` / `total_expenses` across all matching rows; `import_batch` limits it to one import `suggested=true` to those with a suggested category and `flagged=true` to those worth checking. With a category or holiday filter, only the matching parts of a split transaction are totalled |
+| `GET` | `/expenses/` | Paginated + filtered list, with `total_income` / `total_expenses` across all matching rows; `import_batch` limits it to one import `suggested=true` to those with a suggested category `flagged=true` to those worth checking and `unmatched_transfers=true` to transfers missing their other side. The totals leave out matched transfers, given as `transfers_left_out` and `transfers_amount`. With a category or holiday filter, only the matching parts of a split transaction are totalled |
 | `POST` | `/expenses/` | Create manual transaction, optionally with `splits` |
 | `PUT` | `/expenses/{id}` | Update transaction. `splits` replaces its parts (`amount`, `category_id`, `holiday_id`, `repays_id`); `[]` stops splitting it; leaving it out keeps them |
 | `DELETE` | `/expenses/{id}` | Delete transaction |
@@ -485,6 +491,12 @@ All endpoints are prefixed with `/api/v1`.
 | `POST` | `/suggestions/accept` | File transactions under the suggestions you were shown |
 | `POST` | `/suggestions/reject` | Turn suggestions down |
 | `POST` | `/suggestions/restore` | Undo accepting or rejecting |
+
+### Transfers — `/transfers`
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/transfers/` | How many transfers are missing their other side, and how many of those might match an uncategorised transaction |
+| `GET` | `/transfers/{id}` | A transaction's other side if it's a matched transfer, or what it could be |
 
 ### Transactions worth checking — `/checks`
 | Method | Path | Description |
@@ -673,6 +685,8 @@ curl -X POST http://localhost:8100/api/v1/backup/trigger
 
 Category suggestions come from a classifier that learns from the transactions you've already categorised. This report shows how good it is on yours: it learns from your older transactions, tests itself on the newer ones, and compares the result with simply reusing each merchant's last category.
 
+It also shows how suggestions have done in real use: of those you've accepted or rejected, how many were right, overall and by how sure it was. A suggestion is right if the transaction has that category today, so one you accepted and later corrected counts as wrong. Ones still waiting, and transactions that got no suggestion, aren't counted, so read it alongside the test above.
+
 To run it on your real transactions, from `backend/`:
 
 ```bash
@@ -685,7 +699,7 @@ It runs on this machine, only reads the database, and prints counts and percenta
 
 ## Testing
 
-### Backend (pytest) — 640 tests
+### Backend (pytest) — 663 tests
 
 ```bash
 cd backend
@@ -721,14 +735,15 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_upload.py` | CSV/PDF statement upload |
 | `test_category_source.py` | Whether a rule or you chose each category, for every way of setting one |
 | `test_suggestions.py` | Suggested categories: making, accepting, rejecting, undoing, after an import, clean-up on delete |
+| `test_transfers.py` | Matching transfers between accounts, leaving them out of totals and trips, finding a missing side |
 | `test_checks.py` | Transactions worth checking: duplicates, unusual amounts, wrong categories, marking as fine, after an import, clean-up on delete |
-| `test_ml.py` | Category classifier: learning, honest confidence, testing on newer transactions, a report that shows no transactions |
+| `test_ml.py` | Category classifier: learning, honest confidence, testing on newer transactions, how suggestions did in real use, a report that shows no transactions |
 | `test_analytics.py` | Aggregation queries |
 | `test_savings.py` | Money put in to and taken out of savings, transfers between accounts, the savings account setting |
 | `test_expense_service.py` | Core business logic |
 | `test_utilities.py` | Date parsing |
 
-### Frontend (Vitest + React Testing Library) — 809 tests
+### Frontend (Vitest + React Testing Library) — 829 tests
 
 ```bash
 cd frontend
@@ -741,7 +756,7 @@ Helpers tested: net spending and savings (`spending`), budget maths (`budgetMath
 
 Hooks tested: `useExpenses`, `useExpenseAnalytics`, `useRules`, `useAccounts`, `useBanks`, `useBudget`, `useCategories`, `useHolidays`, `useExpenseFilters`, `useLogs`, `usePaySettings`
 
-Components tested: `TransactionPanel`, `SplitEditor`, `PurchaseSearchLinks`, `SimilarTransactions`, `LedgerSection`, `LedgerTable`, `LedgerRowRead`, `LedgerFilters`, `BulkActionsPanel`, `CategoryPicker`, `ConfirmationModal`, `ImportStatementDialog`, `SpendingExportDialog`, `TripExportDialog`, `TaxExportDialog`, `Dashboard`, `BudgetSection`, `Trips`, `TripDialog`, `BackupSection`, `PurchaseCheck`, `PropertyPlanner`, `PayOverview`, `Payslips`, `TaxOverview`, `CategoryManager`, `Term` (tooltips), plus the app routes
+Components tested: `TransactionPanel`, `SplitEditor`, `PurchaseSearchLinks`, `SimilarTransactions`, `NearbyTransactions`, `TransferMatch`, `LedgerSection`, `LedgerTable`, `LedgerRowRead`, `LedgerFilters`, `BulkActionsPanel`, `CategoryPicker`, `ConfirmationModal`, `ImportStatementDialog`, `SpendingExportDialog`, `TripExportDialog`, `TaxExportDialog`, `Dashboard`, `BudgetSection`, `Trips`, `TripDialog`, `BackupSection`, `PurchaseCheck`, `PropertyPlanner`, `PayOverview`, `Payslips`, `TaxOverview`, `CategoryManager`, `Term` (tooltips), plus the app routes
 
 ---
 

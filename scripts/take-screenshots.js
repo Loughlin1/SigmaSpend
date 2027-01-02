@@ -104,6 +104,53 @@ const withChecks = async (page) => {
   });
 };
 
+// The sample payback is already split and linked. This shot shows it as one unlinked £92.50
+// transfer in the browser instead (half of the £185 flights), so nothing is saved.
+const withUnlinkedPayback = (page) => page.route("**/api/v1/expenses/?*", async (route) => {
+  const response = await route.fetch();
+  const json = await response.json();
+  for (const e of json.items) {
+    e.paid_back_by = [];
+    if (!e.description.startsWith("Sam Murphy")) continue;
+    Object.assign(e, { description: "Sam Murphy", amount: 92.5, splits: [], category_id: null, category_metadata: {} });
+  }
+  await route.fulfill({ response, json });
+});
+
+// The sample data has no transfers outside savings, so this shot turns one into a card payment in
+// the browser, with a made-up other side. Nothing is saved.
+const withTransfer = async (page) => {
+  await page.route("**/api/v1/transfers/", (route) => route.fulfill({ json: { unmatched: 1, likely: 1 } }));
+  await page.route(/\/api\/v1\/transfers\/\d+$/, (route) => route.fulfill({
+    json: {
+      status: "unmatched", other: null,
+      options: [{
+        id: 0, file_id: 0, category_id: 0, date: "01/10/2026", description: "Payment received, thank you",
+        amount: 300, account_name: "Credit Card", category_name: null,
+      }],
+    },
+  }));
+  await page.route("**/api/v1/expenses/?*", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    for (const e of json.items) {
+      if (e.description !== "Investment Transfer September") continue;
+      e.description = "Credit card payment";
+      e.category_metadata = { name: "Transfers", parent_name: "Transfers", full_path: "Transfers" };
+    }
+    await route.fulfill({ response, json });
+  });
+  // Its category chip comes from the category list, so point that category's name at Transfers.
+  await page.route("**/api/v1/categories/", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    for (const c of json) {
+      for (const sub of c.subcategories ?? []) if (sub.name === "Investments") Object.assign(sub, { name: "Transfers", icon: "🔁" });
+    }
+    await route.fulfill({ response, json });
+  });
+};
+
 const SHOTS = [
   {
     name: "00-import",
@@ -252,6 +299,28 @@ const SHOTS = [
     act: async (page) => {
       await page.getByText("Sam Murphy - dinner & flights").first().click();
       await page.getByText("Split into", { exact: true }).waitFor();
+    },
+  },
+  {
+    // Opens a transfer missing its other side; nothing is matched or saved.
+    name: "29-transfer-match",
+    path: "/transactions",
+    before: withTransfer,
+    act: async (page) => {
+      await page.getByText("Credit card payment", { exact: true }).first().click();
+      await page.getByRole("button", { name: /^Match with/ }).waitFor();
+    },
+  },
+  {
+    // Opens the search for the purchase a payback is for; nothing is linked or saved.
+    name: "28-link-payback",
+    path: "/transactions?start_date=2026-09-01&end_date=2026-09-30",
+    before: withUnlinkedPayback,
+    act: async (page) => {
+      await page.getByText("Sam Murphy", { exact: true }).first().click();
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await page.getByRole("button", { name: "Link to what it pays back" }).click();
+      await page.getByText("Twice the amount").first().waitFor();
     },
   },
 ];

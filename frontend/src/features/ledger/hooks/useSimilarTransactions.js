@@ -36,6 +36,7 @@ export default function useSimilarTransactions(term, excludeId, todayIso = toIso
           totalCount: recent.total_count ?? 0,
           yearTotals: { income: year.total_income ?? 0, expenses: year.total_expenses ?? 0 },
           yearCount: year.total_count ?? 0,
+          yearTransfers: year.transfers_left_out ?? 0,
           error: false,
         });
       })

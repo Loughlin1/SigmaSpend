@@ -12,6 +12,8 @@ import useExpenses from '../hooks/useExpenses';
 import useExpenseFilters from '../hooks/useExpenseFilters';
 import useSuggestions from '../hooks/useSuggestions';
 import useChecks from '../hooks/useChecks';
+import useTransfers from '../hooks/useTransfers';
+import { showsTransfers } from '../utils/transfers';
 import { getCategoryDisplay } from '../../../utils/formatters';
 
 export default function LedgerSection({
@@ -38,9 +40,10 @@ export default function LedgerSection({
   const { filters, page, limit, handleFilterChange: updateFilter, setPage, setLimit } = useExpenseFilters();
   const { summary: suggestions, finding, reload: reloadSuggestions, find: findSuggestions } = useSuggestions();
   const { summary: checks, checking, reload: reloadChecks, run: runChecks } = useChecks();
+  const { summary: transfers, reload: reloadTransfers } = useTransfers();
   // The transaction panel: which transaction, and whether we're viewing, editing or adding.
   // `snapshot` keeps a transaction showing if it drops off the current page (e.g. a new one).
-  const [panel, setPanel] = useState(null); // { mode, id, snapshot, saved }
+  const [panel, setPanel] = useState(null); // { mode, id, snapshot, saved, from }
 
   const hasActiveFilters = countActiveFilters(filters) > 0 || Boolean(filters.q);
 
@@ -62,7 +65,7 @@ export default function LedgerSection({
   }, [expensesLoading, expensesError, totalCount, limit, page, setPage]);
 
   const handleLocalRefresh = async () => {
-    await Promise.all([fetchExpenses(cleanParams, page, limit), reloadSuggestions(), reloadChecks()]);
+    await Promise.all([fetchExpenses(cleanParams, page, limit), reloadSuggestions(), reloadChecks(), reloadTransfers()]);
     await triggerGlobalRefresh(); 
   };
 
@@ -72,6 +75,20 @@ export default function LedgerSection({
   const openPanel = useCallback((expense, mode = 'view') => {
     setPanel({ mode, id: expense.id, snapshot: expense, saved: '' });
   }, []);
+  // Open another transaction from inside the panel, remembering the first one so you can go
+  // back to it and carry on stepping through the page.
+  const openFromPanel = (expense) => {
+    const from = panel?.from ?? panelExpense;
+    openPanel(expense);
+    if (from && from.id !== expense.id) setPanel(p => ({ ...p, from }));
+  };
+  const openById = async (id) => {
+    try {
+      openFromPanel(expenses.find(e => e.id === id) ?? await expenseApi.getById(id));
+    } catch (err) {
+      console.error('Failed opening linked transaction', err);
+    }
+  };
   const closePanel = () => setPanel(null);
   const stepPanel = (delta) => {
     const next = expenses[panelIndex + delta];
@@ -99,7 +116,7 @@ export default function LedgerSection({
     }
 
     await handleLocalRefresh();
-    setPanel({ mode: 'view', id: saved.id, snapshot: saved, saved: message });
+    setPanel(p => ({ mode: 'view', id: saved.id, snapshot: saved, saved: message, from: p?.from }));
   };
 
   // Add a transaction to its suggested holiday from the view panel, without the edit form.
@@ -118,6 +135,15 @@ export default function LedgerSection({
     setPanel(p => (p?.id === expense.id && p.mode === 'view'
       ? { ...p, snapshot: saved, saved: `Moved to ${getCategoryDisplay(categoryId, categories).name}` }
       : p));
+  };
+
+  const handleFileTransfer = async (fileId, categoryId) => {
+    const openId = panel.id;
+    await expenseApi.bulkClassify([fileId], categoryId);
+    // Filing it can drop it off a filtered page, so keep an up-to-date copy in the panel.
+    const saved = fileId === openId ? await expenseApi.getById(fileId) : null;
+    await handleLocalRefresh();
+    if (saved) setPanel(p => (p?.id === openId && p.mode === 'view' ? { ...p, snapshot: saved } : p));
   };
 
   const handleAnswerFlag = async (flag, fine) => {
@@ -215,6 +241,10 @@ export default function LedgerSection({
         }}
         showingFlagged={filters.flagged === 'true'}
         onToggleFlagged={() => toggleOnly('flagged')}
+        transfers={transfers}
+        viewingTransfers={showsTransfers(filters.category)}
+        showingUnmatched={filters.unmatched_transfers === 'true'}
+        onToggleUnmatched={() => toggleOnly('unmatched_transfers')}
         page={page}
         limit={limit}
         totalCount={totalCount}
@@ -242,16 +272,12 @@ export default function LedgerSection({
           onDelete={handlePanelDelete}
           onAnswerFlag={handleAnswerFlag}
           onMoveCategory={handleMoveCategory}
+          onFileTransfer={handleFileTransfer}
           savedMessage={panel.saved}
           startWithRule={!!panel.withRule}
-          onOpenTransaction={(e) => openPanel(e)}
-          onOpenLinked={async (id) => {
-            try {
-              openPanel(expenses.find(e => e.id === id) ?? await expenseApi.getById(id));
-            } catch (err) {
-              console.error('Failed opening linked transaction', err);
-            }
-          }}
+          onOpenTransaction={openFromPanel}
+          back={panel.from ? { label: panel.from.description, onClick: () => openById(panel.from.id) } : null}
+          onOpenLinked={openById}
           onSeeAll={(term) => {
             setPanel(null);
             updateFilter('reset', null);

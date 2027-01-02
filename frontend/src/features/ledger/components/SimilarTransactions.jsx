@@ -63,6 +63,9 @@ export default function SimilarTransactions({ expense, onOpen, onSeeAll, todayIs
 
 function YearSummary({ similar, isIncome }) {
   const total = isIncome ? similar.yearTotals.income : similar.yearTotals.expenses;
+  if (!total && similar.yearTransfers > 0) {
+    return <p className="tx-similar__muted">Transfers between your accounts, so not counted.</p>;
+  }
   if (!similar.yearCount || !total) {
     return <p className="tx-similar__muted">Nothing in the last 12 months.</p>;
   }

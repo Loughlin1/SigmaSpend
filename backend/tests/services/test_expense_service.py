@@ -195,7 +195,7 @@ class TestGetFilteredTotals:
         _seed_expense(db_session, acc, "Salary", 3000.0, is_income=True)
 
         totals = ExpenseService.get_filtered_totals(db_session)
-        assert totals == {"total_income": 3000.0, "total_expenses": 85.25}
+        assert totals == {"total_income": 3000.0, "total_expenses": 85.25, "transfers_left_out": 0, "transfers_amount": 0.0}
 
     def test_uses_the_same_filters_as_the_list(self, db_session):
         acc = _seed_account(db_session)
@@ -208,7 +208,7 @@ class TestGetFilteredTotals:
         _, count = ExpenseService.get_filtered_expenses_with_count(db_session, **filters)
         totals = ExpenseService.get_filtered_totals(db_session, **filters)
         assert count == 1
-        assert totals == {"total_income": 0.0, "total_expenses": 60.0}
+        assert totals == {"total_income": 0.0, "total_expenses": 60.0, "transfers_left_out": 0, "transfers_amount": 0.0}
 
     def test_covers_every_matching_row_not_just_one_page(self, db_session):
         acc = _seed_account(db_session)
@@ -225,7 +225,7 @@ class TestGetFilteredTotals:
         _seed_expense(db_session, acc, "Coffee", 5.0)
 
         totals = ExpenseService.get_filtered_totals(db_session, q="no such thing")
-        assert totals == {"total_income": 0.0, "total_expenses": 0.0}
+        assert totals == {"total_income": 0.0, "total_expenses": 0.0, "transfers_left_out": 0, "transfers_amount": 0.0}
 
 
 class TestCreateManualExpense:

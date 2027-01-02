@@ -8,12 +8,14 @@
 // the form while editing.
 import { useEffect, useId, useRef, useState } from 'react';
 import CategoryPicker from '../../../components/ui/CategoryPicker/CategoryPicker';
+import NearbyTransactions from './NearbyTransactions';
 import PurchaseSearchLinks from './PurchaseSearchLinks';
 import RuleBuilder from './RuleBuilder';
 import SimilarTransactions from './SimilarTransactions';
 import { PaidBack, SplitParts } from './SplitDetails';
 import SplitEditor from './SplitEditor';
 import TransactionFlags from './TransactionFlags';
+import TransferMatch from './TransferMatch';
 import useRulePreview from '../hooks/useRulePreview';
 import { getCategoryDisplay } from '../../../utils/formatters';
 import { formatLedgerDate, formatMoney, parseLedgerDate, toIsoDate } from '../utils/ledgerFormat';
@@ -82,10 +84,12 @@ export default function TransactionPanel({
   onSave,                   // async (payload, { rule }) => void; throws on failure
   onAddHoliday,             // async (expense, holiday) => void; throws on failure
   onAnswerFlag,             // async (flag, fine) => void; throws on failure
+  onFileTransfer,           // async (fileId, categoryId) => void; throws on failure
   onMoveCategory,           // async (expense, categoryId) => void; throws on failure
   startWithRule = false,
   onOpenTransaction,        // open another transaction (from "More like this")
   onOpenLinked,             // (id) => open the transaction at the other end of a payback
+  back = null,              // { label, onClick }: return to the transaction this was opened from
   onSeeAll,                 // (searchTerm) => show all matches on the Transactions page    // open the edit form with "Make a rule" already ticked
   onDelete,                 // async (id) => void
   savedMessage = '',
@@ -278,6 +282,9 @@ export default function TransactionPanel({
 
         {!editing && expense && (
           <div className="tx-panel__body">
+            {back && (
+              <button type="button" className="tx-link-btn tx-panel__back" onClick={back.onClick}>← Back to {back.label}</button>
+            )}
             <section className="tx-hero">
               <h2 className="tx-hero__title">{expense.description}</h2>
               <div className={`tx-hero__amount${expense.is_income ? ' tx-hero__amount--income' : ''}`}>
@@ -299,6 +306,8 @@ export default function TransactionPanel({
               onAnswer={onAnswerFlag}
               onMove={onMoveCategory}
             />
+
+            <TransferMatch key={`transfer-${expense.id}`} expense={expense} onOpen={onOpenLinked} onFile={onFileTransfer} />
 
             <dl className="tx-facts">
               {partCount > 0 && <SplitParts expense={expense} onOpen={onOpenLinked} />}
@@ -361,6 +370,8 @@ export default function TransactionPanel({
             <PurchaseSearchLinks expense={expense} />
 
             <SimilarTransactions expense={expense} onOpen={onOpenTransaction} onSeeAll={onSeeAll} />
+
+            <NearbyTransactions key={`nearby-${expense.id}`} expense={expense} accountNameMap={accountNameMap} onOpen={onOpenTransaction} />
 
             <footer className="tx-panel__footer">
               {confirm === 'delete' ? (
@@ -492,6 +503,9 @@ export default function TransactionPanel({
               <label className="tx-field__label" htmlFor={fid('notes')}>Notes</label>
               <textarea id={fid('notes')} rows={3} value={form.notes} onChange={e => set('notes')(e.target.value)} placeholder="Optional" />
             </div>
+
+            {/* To read while choosing a category; opening one here would lose the edit. */}
+            {mode === 'edit' && expense && <NearbyTransactions expense={expense} accountNameMap={accountNameMap} />}
 
             {error && <p className="tx-field__error" role="alert">{error}</p>}
 

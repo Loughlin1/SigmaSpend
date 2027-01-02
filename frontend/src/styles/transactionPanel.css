@@ -439,7 +439,7 @@
 
 .tx-rule__examples li {
   display: grid;
-  grid-template-columns: 5.2rem minmax(0, 1fr) auto;
+  grid-template-columns: 7.5rem minmax(0, 1fr) auto; /* fits "Wed 30 Sept 2026" */
   gap: 0.5rem;
   align-items: baseline;
   padding: 0.3rem 0;
@@ -502,7 +502,7 @@
 
 .tx-similar__item {
   display: grid;
-  grid-template-columns: 5.4rem minmax(0, 1fr) auto;
+  grid-template-columns: 7.6rem minmax(0, 1fr) auto; /* fits "Wed 30 Sept 2026" */
   gap: 0.5rem;
   align-items: baseline;
   width: 100%;
@@ -533,6 +533,36 @@
 }
 
 .tx-similar__all:hover { text-decoration: underline; }
+
+/* Around this date */
+.tx-nearby__day + .tx-nearby__day { margin-top: 0.5rem; }
+.tx-nearby__date { margin: 0; padding: 0 0.35rem; font-size: 0.78rem; font-weight: 600; color: #718096; }
+
+.tx-nearby__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.1rem 0.75rem;
+  padding: 0.35rem;
+  font-size: 0.84rem;
+  color: #2d3748;
+}
+
+.tx-nearby__item--current { border-radius: 6px; background: #ebf8ff; font-weight: 600; }
+.tx-nearby__desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tx-nearby__meta { grid-column: 1 / -1; font-size: 0.78rem; font-weight: 400; color: #718096; }
+.tx-nearby__meta,
+.tx-payback__meta { display: flex; flex-wrap: wrap; gap: 0.1rem 0.4rem; }
+.tx-nearby__more { margin-top: 0.5rem; font-size: 0.84rem; }
+.tx-panel__back { flex: none; align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.84rem; }
+
+/* A purchase of the same amount as a payback, or twice it */
+.tx-match {
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: #c6f6d5;
+  font-weight: 600;
+  color: #22543d;
+}
 
 /* Splits and paybacks: the editor */
 .tx-split__start { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; font-size: 0.84rem; }
@@ -635,6 +665,7 @@
   cursor: pointer;
 }
 
+.tx-payback__item--match { background: #f0fff4; }
 .tx-payback__item:hover { background: #ebf8ff; }
 .tx-payback .tx-payback__item:focus-visible { outline-offset: -2px; }
 .tx-payback__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -650,6 +681,26 @@
 .tx-parts .tx-link-btn { display: inline; text-align: left; }
 .tx-parts__amount { flex: none; min-width: 4.5rem; font-variant-numeric: tabular-nums; }
 .tx-parts__link { display: block; font-size: 0.84rem; color: #718096; }
+
+/* A transfer's other side */
+.tx-transfer {
+  flex: none;
+  padding: 0.7rem 1rem;
+  border: 1px solid #bee3f8;
+  border-radius: 8px;
+  background: #ebf8ff;
+  font-size: 0.86rem;
+  color: #2d3748;
+}
+
+.tx-transfer--open { border-color: #f6ad55; background: #fffaf0; }
+.tx-transfer p { margin: 0; }
+.tx-transfer ul { margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.tx-transfer li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.3rem 0; }
+.tx-transfer li > span { min-width: 0; overflow-wrap: anywhere; }
+.tx-transfer li > .inlineButton { flex: none; }
+.tx-transfer .tx-link-btn { text-align: left; }
+.tx-transfer__meta { display: block; font-size: 0.78rem; color: #718096; }
 
 /* What the checks found worth a look */
 .tx-flags {

@@ -13,6 +13,7 @@ from app.services.payslip import PayslipService
 from app.services.split import SplitService, lines, load_options
 from app.services.suggestion import SuggestionService
 from app.services.check import CheckService
+from app.services.transfer import TransferService, id_in
 from app.services.utilities import parse_uk_date
 from app.exceptions import BadRequestError, ExpenseNotFoundError
 
@@ -76,6 +77,7 @@ class ExpenseService:
         import_batch: Optional[str] = None,
         suggested: bool = False,
         flagged: bool = False,
+        unmatched_transfers: bool = False,
     ):
         """The expenses matching the ledger's filters, as an unordered query. Shared by the
         paged list and the totals so both always describe the same set of rows."""
@@ -111,6 +113,8 @@ class ExpenseService:
             query = query.filter(*SuggestionService.open_filter())
         if flagged:
             query = query.filter(*CheckService.flagged_filter())
+        if unmatched_transfers:
+            query = query.filter(id_in(ExpenseModel.id, TransferService.load(db).unmatched))
 
         return query
 
@@ -129,22 +133,34 @@ class ExpenseService:
         import_batch: Optional[str] = None,
         suggested: bool = False,
         flagged: bool = False,
+        unmatched_transfers: bool = False,
     ) -> dict:
         """Money in and out across every row matching the filters (not just one page). With a
-        category or holiday filter, only the matching parts of a split transaction count."""
+        category or holiday filter, only the matching parts of a split transaction count. Matched
+        transfers between your accounts are left out, and counted separately."""
         matching = ExpenseService._filtered_query(
             db, category, account_id, is_income, start_date, end_date,
-            q, min_amount, max_amount, holiday_id, import_batch, suggested, flagged,
+            q, min_amount, max_amount, holiday_id, import_batch, suggested, flagged, unmatched_transfers,
         ).with_entities(ExpenseModel.id)
+        pairs = TransferService.load(db).pairs
+        shown = {id_ for (id_,) in matching.filter(id_in(ExpenseModel.id, pairs))} if pairs else set()
+        # Count each transfer once, whether one or both of its sides match the filters.
+        once = {min(id_, pairs[id_]) for id_ in shown}
+        moved = db.query(func.sum(ExpenseModel.amount)).filter(id_in(ExpenseModel.id, once)).scalar() if once else 0
+
         line = lines()
         income, expenses = db.query(
             func.coalesce(func.sum(case((line.c.is_income.is_(True), line.c.amount), else_=0.0)), 0.0),
             func.coalesce(func.sum(case((line.c.is_income.is_(True), 0.0), else_=line.c.amount)), 0.0),
         ).filter(
             line.c.expense_id.in_(matching.scalar_subquery()),
+            ~id_in(line.c.expense_id, shown),
             *ExpenseService._line_filters(db, line, category, holiday_id),
         ).one()
-        return {"total_income": round(float(income), 2), "total_expenses": round(float(expenses), 2)}
+        return {
+            "total_income": round(float(income), 2), "total_expenses": round(float(expenses), 2),
+            "transfers_left_out": len(once), "transfers_amount": round(float(moved or 0), 2),
+        }
 
     @staticmethod
     def get_filtered_expenses_with_count(
@@ -164,10 +180,11 @@ class ExpenseService:
         import_batch: Optional[str] = None,
         suggested: bool = False,
         flagged: bool = False,
+        unmatched_transfers: bool = False,
     ) -> Tuple[List[ExpenseModel], int]:
         query = ExpenseService._filtered_query(
             db, category, account_id, is_income, start_date, end_date,
-            q, min_amount, max_amount, holiday_id, import_batch, suggested, flagged,
+            q, min_amount, max_amount, holiday_id, import_batch, suggested, flagged, unmatched_transfers,
         )
         total_count = query.count()
         query = query.options(

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import LedgerSection from './LedgerSection';
-import { checksApi, expenseApi, rulesApi, suggestionsApi } from '../../../api/client';
+import { checksApi, expenseApi, rulesApi, suggestionsApi, transfersApi } from '../../../api/client';
 
 
 // The rule preview waits 300ms after typing; allow for a busy test run.
@@ -14,7 +14,9 @@ vi.mock('../../../api/client', () => ({
     create: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
+    bulkClassify: vi.fn(),
   },
+  transfersApi: { summary: vi.fn(), match: vi.fn() },
   rulesApi: { create: vi.fn(), preview: vi.fn() },
   suggestionsApi: { summary: vi.fn(), refresh: vi.fn(), accept: vi.fn(), reject: vi.fn(), restore: vi.fn() },
   checksApi: { summary: vi.fn(), run: vi.fn(), dismiss: vi.fn(), reopen: vi.fn() },
@@ -48,6 +50,8 @@ describe('LedgerSection', () => {
     expenseApi.getAll.mockResolvedValue(EMPTY_ENVELOPE);
     suggestionsApi.summary.mockResolvedValue({ pending: 0, confident: 0, uncategorised: 0, confident_from: 0.8 });
     checksApi.summary.mockResolvedValue({ flagged: 0 });
+    transfersApi.summary.mockResolvedValue({ unmatched: 0, likely: 0 });
+    transfersApi.match.mockResolvedValue({ status: null, other: null, options: [] });
   });
 
   describe('suggested categories', () => {
@@ -268,6 +272,35 @@ describe('LedgerSection', () => {
         </MemoryRouter>,
       );
     }
+
+    it('matches an uncategorised transaction with a transfer', async () => {
+      transfersApi.summary.mockResolvedValue({ unmatched: 3, likely: 1 });
+      const option = { id: 9, date: '30/09/2026', description: 'Card payment', amount: 40, account_name: 'Current', category_name: 'Transfers', file_id: 1, category_id: 12 };
+      transfersApi.match.mockResolvedValue({ status: null, other: null, options: [option] });
+      expenseApi.getAll.mockResolvedValue({ items: ROWS, total_count: 2 });
+      expenseApi.bulkClassify.mockResolvedValue({ updated: 1 });
+      expenseApi.getById.mockResolvedValue({ ...ROWS[0], category_id: 12, category_metadata: { name: 'Transfers', full_path: 'Transfers' } });
+      renderLedger();
+      expect(await screen.findByText('3 transfers are missing the other side')).toBeInTheDocument();
+      fireEvent.click(screen.getByText('Tesco'));
+      fireEvent.click(await screen.findByRole('button', { name: 'Match with Card payment' }));
+      await waitFor(() => expect(expenseApi.bulkClassify).toHaveBeenCalledWith([1], 12));
+      await waitFor(() => expect(transfersApi.match.mock.calls.length).toBeGreaterThan(1)); // looks again
+    });
+
+    it('opens a nearby transaction and goes back to the one you were on', async () => {
+      const nearby = { ...ROWS[1], id: 3, description: 'Hidden by the filter' };
+      expenseApi.getAll.mockImplementation(async (params) => (
+        params.start_date && !params.q ? { items: [ROWS[0], nearby], total_count: 2 } : { items: ROWS, total_count: 2 }));
+      renderLedger('/transactions?category=Uncategorized');
+      fireEvent.click(await screen.findByText('Tesco'));
+      fireEvent.click(await screen.findByRole('button', { name: /^Hidden by the filter/ }));
+      expect(await screen.findByRole('heading', { name: 'Hidden by the filter' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: '← Back to Tesco' }));
+      expect(await screen.findByRole('heading', { name: 'Tesco' })).toBeInTheDocument();
+      expect(screen.getByText('1 of 2')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Back to/ })).not.toBeInTheDocument();
+    });
 
     it('opens a row in the panel and steps to the next one', async () => {
       renderWithRows();

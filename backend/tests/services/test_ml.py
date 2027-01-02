@@ -10,12 +10,14 @@ import pytest
 from app.models.bank_account import BankAccount
 from app.models.category import Category
 from app.models.category_rules import CategoryRule
+from app.models.category_suggestion import ACCEPTED, PENDING, REJECTED, CategorySuggestion
 from app.models.expense import Expense
 from app.models.expense_split import ExpenseSplit
 from app.services.ml import report
 from app.services.ml.classifier import (CategoryClassifier, NotEnoughDataError, _Calibration, split_by_date)
 from app.services.ml.dataset import Example, load_examples, merchant_key
 from app.services.ml.evaluation import Evaluation, Score, evaluate
+from app.services.ml.usage import Usage, load_usage
 
 FOOD, TRAVEL, PUB = 1, 2, 3
 MERCHANTS = {FOOD: ["TESCO STORES", "SAINSBURYS S/MKT", "ALDI"], TRAVEL: ["TFL TRAVEL", "TRAINLINE", "UBER TRIP"],
@@ -207,6 +209,54 @@ class TestReport:
         names = {FOOD: "Groceries", TRAVEL: "Trains", PUB: "Pubs"}
         assert "Groceries" not in report.render(result)
         assert "Groceries" in report.render(result, names)
+
+
+class TestUsage:
+    @pytest.fixture
+    def suggested(self, db_session):
+        account = BankAccount(account_name="Test", bank_name="Test Bank", mappings={})
+        food, travel = Category(name="Food"), Category(name="Travel")
+        db_session.add_all([account, food, travel])
+        db_session.flush()
+
+        def add(status, confidence, now=None, split=False):
+            """Food was suggested; `now` is the category the transaction has today."""
+            category_id = {"food": food.id, "travel": travel.id, None: None}[now]
+            e = Expense(account_id=account.id, date=datetime.date(2026, 1, 1), amount=10, description="SECRET SHOP",
+                        category_id=category_id, transaction_hash=f"u{db_session.query(Expense).count()}")
+            if split:
+                e.splits = [ExpenseSplit(position=i, amount=5, category_id=food.id) for i in range(2)]
+            db_session.add(e)
+            db_session.flush()
+            db_session.add(CategorySuggestion(expense_id=e.id, category_id=food.id, confidence=confidence, status=status))
+            db_session.commit()
+        return add
+
+    def test_judges_by_the_category_it_has_now(self, suggested, db_session):
+        suggested(ACCEPTED, 0.95, "food")
+        suggested(ACCEPTED, 0.85, "travel")  # accepted, then corrected
+        suggested(REJECTED, 0.6)
+        suggested(REJECTED, 0.6, "food")  # turned down, then filed there after all
+        suggested(PENDING, 0.8, "food")  # answered by choosing a category, not yet tidied up
+        suggested(PENDING, 0.9)  # still waiting
+        suggested(ACCEPTED, 0.9, "food", split=True)
+        usage = load_usage(db_session)
+        assert (usage.decided, usage.right, usage.changed_later, usage.waiting) == (5, 3, 1, 1)
+        assert (usage.confident, usage.confident_right) == (3, 2)
+        assert [(b.low, b.count, b.right) for b in usage.bands] == [(0.5, 2, 0.5), (0.8, 2, 0.5), (0.9, 1, 1.0)]
+
+    def test_shown_in_the_report(self, suggested, db_session, evaluated):
+        suggested(ACCEPTED, 0.95, "food")
+        text = report.render(evaluated, usage=load_usage(db_session))
+        assert "How it's done in real use" in text
+        assert "Treat these as rough" in text
+        assert "SECRET" not in text
+
+    def test_nothing_decided(self, db_session):
+        assert "haven't accepted or rejected any" in report.render_usage(load_usage(db_session))
+
+    def test_enough_decisions_are_not_called_rough(self):
+        assert "rough" not in report.render_usage(Usage(decided=100, right=90))
 
 
 def test_the_app_starts_without_loading_scikit_learn():

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  newPart, paybackChoices, partsPayload, splitProblem, startSplit, withAmount, withNewPart, withPartAmount,
+  amountMatch, likeliestFirst, newPart, paybackChoices, partsPayload, splitProblem, startSplit, withAmount, withNewPart, withPartAmount,
   withParts, withPayback, withType,
 } from './splits';
 import { formatMoney } from './ledgerFormat';
@@ -75,5 +75,34 @@ describe('paybacks', () => {
       { id: 5, amount: 60, category_id: 3, category_path: 'Groceries' }, { id: 6, amount: 40, category_id: 4, category_path: 'Travel' },
     ] }]);
     expect([a.leftPence, a.category_id, b.leftPence, b.category_id]).toEqual([6000, '3', 4000, '4']);
+  });
+});
+
+describe('amountMatch', () => {
+  it('spots exactly the same amount and exactly twice it', () => {
+    expect(amountMatch(3010, 3010)).toBe('same');
+    expect(amountMatch(6020, 3010)).toBe('double');
+    expect(amountMatch(6021, 3010)).toBeNull();
+    expect(amountMatch(0, 0)).toBeNull();
+  });
+
+  it('needs enough left to pay back', () => {
+    expect(amountMatch(6020, 3010, 3010)).toBe('double');
+    expect(amountMatch(3010, 3010, 1000)).toBeNull();
+  });
+
+  it('sorts matches first, then the nearest date', () => {
+    const c = (id, date, match = null) => ({ id, match, purchase: { date } });
+    const sorted = likeliestFirst([
+      c('far', '01/09/2026'), c('after', '03/10/2026'), c('double', '01/10/2026', 'double'), c('same', '01/08/2026', 'same'),
+    ], '2026-10-02');
+    expect(sorted.map(x => x.id)).toEqual(['same', 'double', 'after', 'far']);
+  });
+
+  it('ranks a match from long ago by its date alone', () => {
+    const c = (id, date, match = null) => ({ id, match, purchase: { date } });
+    const sorted = likeliestFirst([c('old', '01/10/2025', 'same'), c('near', '01/09/2026')], '2026-10-02');
+    expect(sorted.map(x => x.id)).toEqual(['near', 'old']);
+    expect(likeliestFirst(sorted, '')).toEqual(sorted);
   });
 });

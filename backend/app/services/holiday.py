@@ -8,6 +8,7 @@ from app.models.expense import Expense as ExpenseModel
 from app.models.expense_split import ExpenseSplit
 from app.schemas.holiday import HolidayCreate, HolidayUpdate, HolidayResponse
 from app.services.split import lines
+from app.services.transfer import TransferService, id_in
 from app.exceptions import HolidayNotFoundError
 
 logger = logging.getLogger("sigmaspend")
@@ -21,7 +22,9 @@ class HolidayService:
             func.count(distinct(case((line.is_income.is_(False), line.expense_id)))),
             func.sum(case((line.is_income.is_(False), line.amount), else_=0.0)),
             func.sum(case((line.is_income.is_(True), line.amount), else_=0.0)),
-        ).filter(line.holiday_id == holiday_id).one()
+        ).filter(
+            line.holiday_id == holiday_id, ~id_in(line.expense_id, TransferService.load(db).pairs),
+        ).one()
         # Net spend: expenses minus any income (e.g. reimbursements) logged against the holiday.
         total_spend = round(float(expenses or 0.0) - float(income or 0.0), 2)
         return int(count or 0), total_spend

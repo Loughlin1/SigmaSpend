@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { expenseApi, suggestionsApi } from '../../../../api/client';
 import BulkActionsPanel, { BULK_UNCATEGORIZED } from './BulkActionsPanel';
 import LedgerRowRead from './LedgerRowRead';
+import ChecksBar from './ChecksBar';
 import SuggestionsBar from './SuggestionsBar';
 import ConfirmationModal from '../../../../components/ui/ConfirmationModal';
 import CustomModal from '../../../../components/ui/CustomModal';
@@ -58,6 +59,11 @@ export default function LedgerTable({
   onFindSuggestions,
   showingSuggested = false,
   onToggleSuggested,
+  checks = null, // { flagged }
+  checking = false,
+  onRunChecks,
+  showingFlagged = false,
+  onToggleFlagged,
 }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkCategory, setBulkCategory] = useState("");
@@ -350,6 +356,16 @@ export default function LedgerTable({
     }
   };
 
+  const handleRunChecks = async () => {
+    try {
+      const { flagged, categories_checked: categoriesChecked } = await onRunChecks();
+      showToast((flagged ? `Found ${plural(flagged)} worth checking.` : 'Nothing looks out of place in the last year.')
+        + (categoriesChecked ? '' : ' There’s too little categorised yet to check categories.'));
+    } catch {
+      showToast('Couldn’t check your transactions. Check the backend is running.', 'danger');
+    }
+  };
+
   const handleConfirmDelete = async () => {
     if (deleteTargetId && typeof onDelete === 'function') {
       await onDelete(deleteTargetId);
@@ -457,6 +473,13 @@ export default function LedgerTable({
         onFind={handleFindSuggestions}
         onToggleShow={onToggleSuggested}
         onAcceptConfident={handleAcceptConfident}
+      />
+      <ChecksBar
+        summary={checks}
+        checking={checking}
+        showingOnly={showingFlagged}
+        onRun={handleRunChecks}
+        onToggleShow={onToggleFlagged}
       />
 
       {paginationStrip(true)}

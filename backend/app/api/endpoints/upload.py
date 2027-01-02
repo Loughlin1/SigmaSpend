@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import get_db
+from app.services.check import CheckService
 from app.services.ingestion import UploadService
 from app.services.suggestion import SuggestionService
 
@@ -35,6 +36,10 @@ async def upload_bank_statement(
     summary["suggested"] = (
         await run_in_threadpool(SuggestionService.after_import, db, summary["import_batch"])
         if summary["import_batch"] and summary["uncategorized"] else 0
+    )
+    summary["flagged"] = (
+        await run_in_threadpool(CheckService.after_import, db, summary["import_batch"])
+        if summary["import_batch"] else 0
     )
 
     logger.info(

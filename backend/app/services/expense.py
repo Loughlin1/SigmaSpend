@@ -3,7 +3,7 @@ import hashlib
 import logging
 from typing import Optional, List, Tuple
 from sqlalchemy import case, func, or_, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.expense import CATEGORY_FROM_RULE, CATEGORY_FROM_USER, Expense as ExpenseModel
 from app.models.category import Category as CategoryModel
@@ -12,6 +12,7 @@ from app.schemas.expense import ExpenseCreate, ExpenseUpdate
 from app.services.payslip import PayslipService
 from app.services.split import SplitService, lines, load_options
 from app.services.suggestion import SuggestionService
+from app.services.check import CheckService
 from app.services.utilities import parse_uk_date
 from app.exceptions import BadRequestError, ExpenseNotFoundError
 
@@ -74,6 +75,7 @@ class ExpenseService:
         holiday_id: Optional[int] = None,
         import_batch: Optional[str] = None,
         suggested: bool = False,
+        flagged: bool = False,
     ):
         """The expenses matching the ledger's filters, as an unordered query. Shared by the
         paged list and the totals so both always describe the same set of rows."""
@@ -107,6 +109,8 @@ class ExpenseService:
             query = query.filter(ExpenseModel.import_batch == import_batch)
         if suggested:
             query = query.filter(*SuggestionService.open_filter())
+        if flagged:
+            query = query.filter(*CheckService.flagged_filter())
 
         return query
 
@@ -124,12 +128,13 @@ class ExpenseService:
         holiday_id: Optional[int] = None,
         import_batch: Optional[str] = None,
         suggested: bool = False,
+        flagged: bool = False,
     ) -> dict:
         """Money in and out across every row matching the filters (not just one page). With a
         category or holiday filter, only the matching parts of a split transaction count."""
         matching = ExpenseService._filtered_query(
             db, category, account_id, is_income, start_date, end_date,
-            q, min_amount, max_amount, holiday_id, import_batch, suggested,
+            q, min_amount, max_amount, holiday_id, import_batch, suggested, flagged,
         ).with_entities(ExpenseModel.id)
         line = lines()
         income, expenses = db.query(
@@ -158,16 +163,18 @@ class ExpenseService:
         holiday_id: Optional[int] = None,
         import_batch: Optional[str] = None,
         suggested: bool = False,
+        flagged: bool = False,
     ) -> Tuple[List[ExpenseModel], int]:
         query = ExpenseService._filtered_query(
             db, category, account_id, is_income, start_date, end_date,
-            q, min_amount, max_amount, holiday_id, import_batch, suggested,
+            q, min_amount, max_amount, holiday_id, import_batch, suggested, flagged,
         )
         total_count = query.count()
         query = query.options(
             joinedload(ExpenseModel.category_rel).joinedload(CategoryModel.parent),
             joinedload(ExpenseModel.holiday_rel),
             joinedload(ExpenseModel.pending_suggestion),
+            selectinload(ExpenseModel.open_flags),
             *load_options(),
         )
         date_order = ExpenseModel.date.asc() if sort_date == "asc" else ExpenseModel.date.desc()
@@ -180,6 +187,7 @@ class ExpenseService:
             joinedload(ExpenseModel.category_rel).joinedload(CategoryModel.parent),
             joinedload(ExpenseModel.holiday_rel),
             joinedload(ExpenseModel.pending_suggestion),
+            selectinload(ExpenseModel.open_flags),
             *load_options(),
         ).filter(ExpenseModel.id == expense_id).first()
         if not expense:
@@ -246,6 +254,7 @@ class ExpenseService:
         SplitService.before_delete(db, [expense_id])
         PayslipService.before_transactions_deleted(db, [expense_id])
         SuggestionService.before_transactions_deleted(db, [expense_id])
+        CheckService.before_transactions_deleted(db, [expense_id])
         db.delete(expense)
         db.commit()
         logger.info(f"Permanently deleted expense ID {expense_id}")
@@ -280,6 +289,7 @@ class ExpenseService:
         SplitService.before_delete(db, expense_ids)
         PayslipService.before_transactions_deleted(db, expense_ids)
         SuggestionService.before_transactions_deleted(db, expense_ids)
+        CheckService.before_transactions_deleted(db, expense_ids)
         deleted = db.query(ExpenseModel).filter(ExpenseModel.id.in_(expense_ids)).delete(
             synchronize_session=False
         )

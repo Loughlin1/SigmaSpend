@@ -36,16 +36,17 @@ def read_expenses(
     holiday_id: Optional[str] = Query(None),
     import_batch: Optional[str] = Query(None, max_length=64),
     suggested: bool = Query(False, description="Only uncategorised transactions with a suggested category"),
+    flagged: bool = Query(False, description="Only transactions with something worth checking"),
 ):
     logger.info(f"Fetching expenses (skip={skip}, limit={limit})")
     parsed_holiday_id = None if holiday_id is None else (-1 if holiday_id == "none" else int(holiday_id))
     items, total_count = ExpenseService.get_filtered_expenses_with_count(
         db, skip, limit, category, account_id, is_income, start_date, end_date,
-        q, min_amount, max_amount, sort_date, parsed_holiday_id, import_batch, suggested,
+        q, min_amount, max_amount, sort_date, parsed_holiday_id, import_batch, suggested, flagged,
     )
     totals = ExpenseService.get_filtered_totals(
         db, category, account_id, is_income, start_date, end_date,
-        q, min_amount, max_amount, parsed_holiday_id, import_batch, suggested,
+        q, min_amount, max_amount, parsed_holiday_id, import_batch, suggested, flagged,
     )
     return {
         "items": items,

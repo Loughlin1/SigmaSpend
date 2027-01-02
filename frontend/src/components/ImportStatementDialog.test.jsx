@@ -52,7 +52,7 @@ describe('ImportStatementDialog', () => {
 
   it('uploads, shows the results and links to the imported transactions', async () => {
     ingestionApi.uploadStatement.mockResolvedValueOnce({
-      summary: { added: 12, skipped: 3, categorized: 9, uncategorized: 3, errors: 0, suggested: 2, import_batch: 'abc123' },
+      summary: { added: 12, skipped: 3, categorized: 9, uncategorized: 3, errors: 0, suggested: 2, flagged: 1, import_batch: 'abc123' },
     });
     const { onImported } = renderDialog();
     chooseAccount();
@@ -65,6 +65,7 @@ describe('ImportStatementDialog', () => {
     expect(screen.getByText(/into/)).toHaveTextContent('Imported 1 file into Current Account.');
     expect(screen.getByText('Added').nextSibling).toHaveTextContent('12');
     expect(screen.getByText('With a suggested category').nextSibling).toHaveTextContent('2');
+    expect(screen.getByText('Worth checking').nextSibling).toHaveTextContent('1');
 
     // Links open only the rows this import added, not the whole account.
     expect(screen.getByRole('link', { name: 'View 12 imported transactions' }))

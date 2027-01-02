@@ -18,6 +18,7 @@ export const INITIAL_FILTERS = {
   max_amount: '',
   import_batch: '',
   suggested: '',
+  flagged: '',
   sort_date: 'desc',
 };
 
@@ -37,6 +38,7 @@ export function parseFilters(params) {
   else if (filters.is_income === 'false') filters.is_income = false;
   else filters.is_income = '';
   if (filters.suggested !== 'true') filters.suggested = '';
+  if (filters.flagged !== 'true') filters.flagged = '';
   if (filters.sort_date !== 'asc') filters.sort_date = 'desc';
   return filters;
 }

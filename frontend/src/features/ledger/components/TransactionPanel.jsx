@@ -13,6 +13,7 @@ import RuleBuilder from './RuleBuilder';
 import SimilarTransactions from './SimilarTransactions';
 import { PaidBack, SplitParts } from './SplitDetails';
 import SplitEditor from './SplitEditor';
+import TransactionFlags from './TransactionFlags';
 import useRulePreview from '../hooks/useRulePreview';
 import { getCategoryDisplay } from '../../../utils/formatters';
 import { formatLedgerDate, formatMoney, parseLedgerDate, toIsoDate } from '../utils/ledgerFormat';
@@ -80,6 +81,8 @@ export default function TransactionPanel({
   onClose,
   onSave,                   // async (payload, { rule }) => void; throws on failure
   onAddHoliday,             // async (expense, holiday) => void; throws on failure
+  onAnswerFlag,             // async (flag, fine) => void; throws on failure
+  onMoveCategory,           // async (expense, categoryId) => void; throws on failure
   startWithRule = false,
   onOpenTransaction,        // open another transaction (from "More like this")
   onOpenLinked,             // (id) => open the transaction at the other end of a payback
@@ -287,6 +290,15 @@ export default function TransactionPanel({
               </div>
               {savedMessage && <p className="tx-hero__saved" role="status">✓ {savedMessage}</p>}
             </section>
+
+            <TransactionFlags
+              key={expense.id}
+              expense={expense}
+              suggestedName={(id) => getCategoryDisplay(id, categories).name}
+              onOpenLinked={onOpenLinked}
+              onAnswer={onAnswerFlag}
+              onMove={onMoveCategory}
+            />
 
             <dl className="tx-facts">
               {partCount > 0 && <SplitParts expense={expense} onOpen={onOpenLinked} />}

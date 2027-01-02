@@ -13,6 +13,7 @@ export const FILTER_DEFAULTS = {
   max_amount: '',
   import_batch: '',
   suggested: '',
+  flagged: '',
 };
 
 export function isFilterActive(filters, key) {

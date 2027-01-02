@@ -478,6 +478,8 @@
   cursor: pointer;
 }
 
+.ledger-tag--check { background: #fffaf0; color: #9c4221; border: 1px solid #f6ad55; }
+
 .ledger-tag--suggested:hover:not(:disabled) { background: #fefcbf; border-style: solid; }
 .ledger-tag--suggested:disabled { cursor: default; }
 .ledger-tag--suggested:focus-visible { outline: 2px solid #63b3ed; outline-offset: 1px; }
@@ -587,6 +589,8 @@
   background: #faf5ff;
 }
 
+.ledger-suggestions--checks { background: #fffaf0; }
+.ledger-suggestions--quiet { background: none; }
 .ledger-suggestions__text { margin: 0; font-size: 0.85rem; color: #2d3748; }
 .ledger-suggestions__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 

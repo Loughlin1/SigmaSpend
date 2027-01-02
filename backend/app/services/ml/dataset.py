@@ -35,6 +35,7 @@ class Example:
     date: datetime.date
     category_id: Optional[int] = None  # None: not categorised, so only good for predicting
     source: Optional[str] = None
+    id: Optional[int] = None  # the transaction's
     covered_by_rule: bool = False  # one of today's rules would file it, so it needs no suggestion
 
     @property
@@ -74,7 +75,7 @@ def load_examples(db: Session) -> List[Example]:
         examples.append(Example(
             description=e.description, amount=e.amount, is_income=bool(e.is_income),
             account_id=e.account_id, date=e.date, category_id=e.category_id,
-            source=source, covered_by_rule=rule_category_id is not None,
+            source=source, id=e.id, covered_by_rule=rule_category_id is not None,
         ))
     return examples
 

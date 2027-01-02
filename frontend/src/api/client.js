@@ -41,6 +41,14 @@ export const suggestionsApi = {
   restore: (picks) => apiClient.post('/suggestions/restore', { items: picks }).then(res => res.data),
 };
 
+// Possible duplicates, unusual amounts and likely wrong categories.
+export const checksApi = {
+  summary: () => apiClient.get('/checks/').then(res => res.data),
+  run: () => apiClient.post('/checks/run').then(res => res.data),
+  dismiss: (flagIds) => apiClient.post('/checks/dismiss', { flag_ids: flagIds }).then(res => res.data),
+  reopen: (flagIds) => apiClient.post('/checks/reopen', { flag_ids: flagIds }).then(res => res.data),
+};
+
 export const ingestionApi = {
   uploadStatement: (files, accountId) => {
     const formData = new FormData();

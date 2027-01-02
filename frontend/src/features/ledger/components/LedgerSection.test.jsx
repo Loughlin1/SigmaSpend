@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import LedgerSection from './LedgerSection';
-import { expenseApi, rulesApi, suggestionsApi } from '../../../api/client';
+import { checksApi, expenseApi, rulesApi, suggestionsApi } from '../../../api/client';
 
 
 // The rule preview waits 300ms after typing; allow for a busy test run.
@@ -10,12 +10,14 @@ const PREVIEW_WAIT = { timeout: 4000 };
 vi.mock('../../../api/client', () => ({
   expenseApi: {
     getAll: vi.fn(),
+    getById: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
   },
   rulesApi: { create: vi.fn(), preview: vi.fn() },
   suggestionsApi: { summary: vi.fn(), refresh: vi.fn(), accept: vi.fn(), reject: vi.fn(), restore: vi.fn() },
+  checksApi: { summary: vi.fn(), run: vi.fn(), dismiss: vi.fn(), reopen: vi.fn() },
 }));
 
 const HOLIDAYS = [
@@ -45,6 +47,7 @@ describe('LedgerSection', () => {
     vi.clearAllMocks();
     expenseApi.getAll.mockResolvedValue(EMPTY_ENVELOPE);
     suggestionsApi.summary.mockResolvedValue({ pending: 0, confident: 0, uncategorised: 0, confident_from: 0.8 });
+    checksApi.summary.mockResolvedValue({ flagged: 0 });
   });
 
   describe('suggested categories', () => {
@@ -88,6 +91,85 @@ describe('LedgerSection', () => {
       expect(await screen.findByText('No transactions found')).toBeInTheDocument();
       expect(screen.queryByRole('region', { name: 'Suggested categories' })).not.toBeInTheDocument();
       quiet.mockRestore();
+    });
+  });
+
+  describe('transactions worth checking', () => {
+    const FLAGGED = {
+      id: 1, date: '01/09/2026', description: 'ALDI', amount: 84, is_income: false, account_id: 1, category_id: 2,
+      flags: [
+        { id: 7, kind: 'amount', reason: '£84.00, when about £12.00 is usual for this one' },
+        { id: 8, kind: 'category', reason: 'Filed as Travel, but looks like Food', suggested_category_id: 3 },
+        { id: 9, kind: 'duplicate', reason: 'Looks the same as “ALDI STORES” on 31 Aug 2026', other_id: 5 },
+      ],
+    };
+    const openFlagged = async () => {
+      expenseApi.getAll.mockResolvedValue({ items: [FLAGGED], total_count: 1 });
+      checksApi.summary.mockResolvedValue({ flagged: 1 });
+      renderLedger();
+      fireEvent.click(await screen.findByText('Unusual amount'));
+      return within(await screen.findByRole('region', { name: 'Worth checking' }));
+    };
+
+    it('shows only those, and all transactions again', async () => {
+      checksApi.summary.mockResolvedValue({ flagged: 3 });
+      renderLedger('/transactions?q=tesco');
+      expect(await screen.findByText('3 transactions worth checking')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Show only these' }));
+      await waitFor(() => expect(lastFetch().flagged).toBe('true'));
+      expect(lastFetch().q).toBeUndefined();
+      fireEvent.click(screen.getByRole('button', { name: 'Show all transactions' }));
+      await waitFor(() => expect(lastFetch().flagged).toBeUndefined());
+    });
+
+    it('checks on request, saying when categories couldn’t be', async () => {
+      checksApi.run.mockResolvedValue({ flagged: 1, categories_checked: false });
+      renderLedger();
+      fireEvent.click(await screen.findByRole('button', { name: 'Check transactions' }));
+      expect(await screen.findByText(/^Found 1 transaction worth checking\. There’s too little/)).toBeInTheDocument();
+      expect(screen.getByText('1 transaction worth checking')).toBeInTheDocument();
+    });
+
+    it('says when checking fails', async () => {
+      checksApi.run.mockRejectedValue(new Error('down'));
+      renderLedger();
+      fireEvent.click(await screen.findByRole('button', { name: 'Check transactions' }));
+      expect(await screen.findByText(/Couldn’t check your transactions/)).toBeInTheDocument();
+    });
+
+    it('explains each flag, and one can be marked as fine and undone', async () => {
+      const flags = await openFlagged();
+      expect(flags.getByText(/£84.00, when about £12.00 is usual/)).toBeInTheDocument();
+      checksApi.dismiss.mockResolvedValue({ updated: 1 });
+      checksApi.reopen.mockResolvedValue({ updated: 1 });
+      fireEvent.click(flags.getByRole('button', { name: 'Unusual amount: looks fine' }));
+      fireEvent.click(await flags.findByRole('button', { name: 'Undo' }));
+      expect(checksApi.dismiss).toHaveBeenCalledWith([7]);
+      expect(await flags.findByText(/£84.00, when about £12.00 is usual/)).toBeInTheDocument();
+      expect(checksApi.reopen).toHaveBeenCalledWith([7]);
+    });
+
+    it('keeps the flag and says so when marking it fine fails', async () => {
+      const flags = await openFlagged();
+      checksApi.dismiss.mockRejectedValue(new Error('down'));
+      fireEvent.click(flags.getByRole('button', { name: 'Unusual amount: looks fine' }));
+      expect(await flags.findByRole('alert')).toHaveTextContent('Couldn’t save that');
+      expect(flags.getByText(/£84.00/)).toBeInTheDocument();
+    });
+
+    it('moves it to the likelier category', async () => {
+      const flags = await openFlagged();
+      expenseApi.update.mockResolvedValue({ ...FLAGGED, category_id: 3, flags: [] });
+      fireEvent.click(flags.getByRole('button', { name: /^Move to/ }));
+      await waitFor(() => expect(expenseApi.update).toHaveBeenCalledWith(1, expect.objectContaining({ category_id: 3 })));
+      expect(await screen.findByText(/Moved to/)).toBeInTheDocument();
+    });
+
+    it('opens the transaction it looks the same as', async () => {
+      const flags = await openFlagged();
+      expenseApi.getById.mockResolvedValue({ ...FLAGGED, id: 5, description: 'ALDI STORES', flags: [] });
+      fireEvent.click(flags.getByRole('button', { name: 'See the other one' }));
+      expect(await screen.findByRole('heading', { name: 'ALDI STORES' })).toBeInTheDocument();
     });
   });
 

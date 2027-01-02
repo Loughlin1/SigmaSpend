@@ -4,6 +4,7 @@ import CategoryPicker from '../../../../components/ui/CategoryPicker/CategoryPic
 import { formatLedgerDate, formatMoney, parseLedgerDate, toIsoDate } from '../../utils/ledgerFormat';
 import { categoryLabel, paidBackPence, toPence } from '../../utils/splits';
 import { confidencePercent } from '../../utils/suggestions';
+import { flagLabel } from '../../utils/flags';
 
 export default function LedgerRowRead({
   expense,
@@ -107,6 +108,11 @@ export default function LedgerRowRead({
               )}
             </span>
           )}
+          {expense.flags?.map(flag => (
+            <span key={flag.id} className="ledger-tag ledger-tag--check" title={`${flag.reason}. Click for more`}>
+              {flagLabel(flag.kind)}
+            </span>
+          ))}
           {paidBack > 0 && (
             <span className="ledger-tag ledger-tag--paid-back">
               {paidBack >= toPence(expense.amount) ? 'Paid back' : `${formatMoney(paidBack / 100)} paid back`}

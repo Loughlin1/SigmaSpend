@@ -100,6 +100,9 @@ export default function LedgerFilters({ filters, onFilterChange, accountNameMap 
   if (isActive(filters, 'suggested')) {
     chips.push({ key: 'suggested', label: 'Has a suggested category', clear: () => onFilterChange('suggested', '') });
   }
+  if (isActive(filters, 'flagged')) {
+    chips.push({ key: 'flagged', label: 'Worth checking', clear: () => onFilterChange('flagged', '') });
+  }
   if (isActive(filters, 'is_income')) {
     chips.push({ key: 'is_income', label: `Type: ${String(filters.is_income) === 'true' ? 'Income' : 'Expense'}`, clear: () => onFilterChange('is_income', '') });
   }

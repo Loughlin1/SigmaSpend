@@ -239,7 +239,7 @@ class TestImport:
 
     def test_a_failure_does_not_break_the_import_or_log_its_text(self, client, ledger, test_bank_account,
                                                                  monkeypatch, caplog):
-        def fail(db, batch):
+        def fail(*args):
             raise ValueError("ALDI SHOP")
         monkeypatch.setattr(CheckService, "run", staticmethod(fail))
         with caplog.at_level(logging.DEBUG):

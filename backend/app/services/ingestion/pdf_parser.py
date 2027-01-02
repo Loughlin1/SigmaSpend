@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.models.expense import CATEGORY_FROM_RULE, Expense
 from app.models.category_rules import CategoryRule
 from app.services.ingestion.parser import StatementParserService
+from app.services.progress import Report, no_report
 
 import logging
 logger = logging.getLogger("sigmaspend")
@@ -35,7 +36,7 @@ class PDFStatementParser:
     @classmethod
     def parse_and_ingest(
         cls, file_stream: io.BytesIO, db: Session, account_id: int, logger: logging.Logger,
-        import_batch: Optional[str] = None,
+        import_batch: Optional[str] = None, report: Report = no_report,
     ) -> dict:
         if account_id is None:
             logger.warning("[PDF] Aborting: no account_id provided.")
@@ -61,6 +62,7 @@ class PDFStatementParser:
 
         with pdfplumber.open(file_stream) as pdf:
             for page_idx, page in enumerate(pdf.pages, start=1):
+                report((page_idx - 1) / len(pdf.pages))
                 words = page.extract_words(horizontal_ltr=True, y_tolerance=3, x_tolerance=1)
                 if not words:
                     continue

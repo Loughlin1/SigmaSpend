@@ -9,7 +9,7 @@ A modern local personal finance tracker.
 ## Features
 
 - **Overview** — the month at a glance: spent, income, saved, net and uncategorised count, a 12-month spending chart, where the money went, budgets and the latest transactions; every figure links through to the matching transactions. Spending is counted net per category: paybacks filed in the same category lower it, and transfers between your accounts aren't counted (see *Transfers* below). Money moved into a category in the Savings bucket is shown as saved, never as spending or income, whether or not you import the savings account, and money you take back out comes off it; a budget on one is a target to reach. *Export summary* saves a month, a year, 12 months or any dates as a PDF to share or a CSV for a spreadsheet: totals, categories and month-by-month figures, without account names, notes or individual transactions
-- **Import** — import CSV/PDF bank statements from any page via the sidebar's *Import statement* button. When it finishes, the pop-up links straight to just the transactions that import added (or just its uncategorised ones), ready to categorise
+- **Import** — import CSV/PDF bank statements from any page via the sidebar's *Import statement* button. While it runs, a bar for each stage shows how far it has got: reading the statements, suggesting categories and checking for anything unusual. When it finishes, the pop-up links straight to just the transactions that import added (or just its uncategorised ones), ready to categorise
 - **Transactions** — search (press `/`), filter and sort, with quick date ranges including any whole year you have transactions for, and with filters, page and rows per page kept in the URL so views survive a reload and can be bookmarked and shared; money in / out / net totals for everything matching the filters; change a category straight from its chip, or add a transaction to a suggested holiday with one click and take it out again with the × on its tag (all with Undo); bulk categorise, delete, export to CSV, re-run rules or assign a holiday
 - **Suggested categories** — uncategorised transactions get a suggested category with how sure it is, such as *Groceries? 92%*. Click to accept, × to reject (it won't be suggested for that transaction again) or ▾ to choose another; accept all the surest ones on the page (80% or more) at once, or show only the transactions with a suggestion. All can be undone, and nothing is filed until you accept it. Suggestions are made after each statement import, or when you press *Suggest categories* or *Look again*. They are learnt from the transactions you've already categorised, entirely on your computer, and guesses less than 50% sure aren't shown
 - **Transactions worth checking** — press *Check transactions* to look through the last year for possible duplicates (the same amount and a similar description within a few days), amounts far above what's usual for that merchant or category, and transactions that look filed under the wrong category. Each statement import is checked too. Flagged transactions get a tag, and opening one says why: see the other transaction, move it to the likelier category, or press *Looks fine* (with Undo) so it isn't raised again. It all runs on your computer, and nothing is changed for you
@@ -66,6 +66,7 @@ To recapture them, run the dev app (`make dev`) with the sample data, then `node
 
 <p>
   <img src="docs/screenshots/00-import.png" width="49%" alt="Import bank statement dialog" />
+  <img src="docs/screenshots/00-import-progress.png" width="49%" alt="A statement importing into the Current Account: reading is done, suggesting categories is at 62%, and checking for anything unusual is waiting" />
   <img src="docs/screenshots/07-settings-rules.png" width="49%" alt="Settings: the Rules tab, with a search box and a table of keywords, where each looks and the category it files into" />
   <img src="docs/screenshots/20-delete-category.png" width="49%" alt="Deleting the Groceries category: its two subcategories go too, a choice of where to move its 23 transactions and 5 rules, and a scrolling list of those transactions" />
 </p>
@@ -198,6 +199,7 @@ sigmaspend/
     │       ├── pay_period.py         # Pay history: set pay from a month, find the pay in effect
     │       ├── payslip.py            # Payslips: duplicates, adding up, bank matching, tax-year totals, pension contributions
     │       ├── payslip_reader.py     # Reads the figures from a payslip PDF, locally and without AI
+    │       ├── progress.py           # How far each stage of a running import has got
     │       ├── rule.py               # Automation rule logic
     │       ├── split.py              # Split transactions and payback links; the per-part amounts every total is built from
     │       ├── suggestion.py         # Suggested categories: make, accept, reject, undo
@@ -603,7 +605,8 @@ No transaction from a statement is written to the log; only file names, row coun
 
 | Method | Path | Description |
 |---|---|---|
-| `POST` | `/upload/statement?account_id=N` | Upload CSV or PDF statement; the summary's `import_batch` identifies the rows it added, `suggested` counts those given a suggested category and `flagged` those worth checking |
+| `POST` | `/upload/statement?account_id=N` | Upload CSV or PDF statement; the summary's `import_batch` identifies the rows it added, `suggested` counts those given a suggested category and `flagged` those worth checking. Send any `progress_id` you make up to follow it while it runs |
+| `GET` | `/upload/progress/{progress_id}` | How far each stage (`read`, `suggest`, `check`) of a running import has got, as a status and a percentage; no stages before it starts or once it ends |
 
 ---
 
@@ -703,7 +706,7 @@ It runs on this machine, only reads the database, and prints counts and percenta
 
 ## Testing
 
-### Backend (pytest) — 686 tests
+### Backend (pytest) — 695 tests
 
 ```bash
 cd backend
@@ -737,6 +740,7 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_log_privacy.py` | Nothing from an uploaded statement reaches the log; only JSON bodies are logged, with sensitive fields hidden at any depth |
 | `test_rules.py` | Rule CRUD, match preview, filing uncategorised matches |
 | `test_upload.py` | CSV/PDF statement upload |
+| `test_import_progress.py` | Progress of each import stage, skipped stages, and the server still answering while it reads |
 | `test_category_source.py` | Whether a rule or you chose each category, for every way of setting one |
 | `test_suggestions.py` | Suggested categories: making, accepting, rejecting, undoing, after an import, clean-up on delete |
 | `test_transfers.py` | Matching transfers between accounts, leaving them out of totals and trips, finding a missing side, checking the whole history and linking the rest |
@@ -747,7 +751,7 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_expense_service.py` | Core business logic |
 | `test_utilities.py` | Date parsing |
 
-### Frontend (Vitest + React Testing Library) — 840 tests
+### Frontend (Vitest + React Testing Library) — 842 tests
 
 ```bash
 cd frontend

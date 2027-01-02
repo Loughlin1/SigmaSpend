@@ -1,15 +1,19 @@
 // src/components/ImportStatementDialog.jsx
 //
 // "Import statement" pop-up, available from every page. Step 1 uploads one or more
-// statement files to an account; step 2 shows what was imported and links straight to
-// the transactions to review.
+// statement files to an account, with a bar for each stage while it runs; step 2 shows what
+// was imported and links straight to the transactions to review.
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ingestionApi } from '../api/client';
 import { transactionsUrl } from '../app/navigation';
+import ImportProgress from './ImportProgress';
 import { isBackdropPress } from './ui/backdrop';
 import '../styles/forms.css';
 import '../styles/importDialog.css';
+
+// Names one import so its progress can be followed. It only has to differ from any other running.
+const newImportId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -17,7 +21,8 @@ export default function ImportStatementDialog({ isOpen, onClose, accounts = [], 
   const [files, setFiles] = useState([]);
   const [inputKey, setInputKey] = useState(0);
   const [accountId, setAccountId] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [importId, setImportId] = useState(null); // set while an import runs
+  const loading = importId !== null;
   const [error, setError] = useState('');
   const [touched, setTouched] = useState(false);
   const [result, setResult] = useState(null); // { metrics, accountId, fileCount, importBatch }
@@ -65,9 +70,10 @@ export default function ImportStatementDialog({ isOpen, onClose, accounts = [], 
     if (files.length === 0 || !accountId) return;
 
     setError('');
-    setLoading(true);
+    const id = newImportId();
+    setImportId(id);
     try {
-      const response = await ingestionApi.uploadStatement(files, accountId);
+      const response = await ingestionApi.uploadStatement(files, accountId, id);
       const m = response?.summary || response?.data || response || {};
       setResult({
         accountId,
@@ -89,14 +95,14 @@ export default function ImportStatementDialog({ isOpen, onClose, accounts = [], 
       const detail = err.response?.data?.detail || err.response?.data?.message || err.message || 'Failed to upload statement.';
       setError(typeof detail === 'string' ? detail : JSON.stringify(detail));
     } finally {
-      setLoading(false);
+      setImportId(null);
     }
   };
 
   const accountName = (id) => accounts.find(a => String(a.id) === String(id))?.account_name || 'this account';
 
   const renderForm = () => (
-    <form onSubmit={handleUpload} className="import-dialog__form" noValidate>
+    <form onSubmit={handleUpload} className="import-dialog__form" noValidate hidden={loading}>
       <label className="import-dialog__field">
         <span className="import-dialog__label">Account</span>
         <select
@@ -138,7 +144,7 @@ export default function ImportStatementDialog({ isOpen, onClose, accounts = [], 
       <div className="import-dialog__actions">
         <button type="button" className="inlineButton" onClick={close} disabled={loading}>Cancel</button>
         <button type="submit" className="button" disabled={loading}>
-          {loading ? 'Importing…' : `Import${files.length > 1 ? ` ${files.length} files` : ''}`}
+          {`Import${files.length > 1 ? ` ${files.length} files` : ''}`}
         </button>
       </div>
     </form>
@@ -197,14 +203,20 @@ export default function ImportStatementDialog({ isOpen, onClose, accounts = [], 
     );
   };
 
+  let title = 'Import bank statement';
+  if (loading) title = `Importing into ${accountName(accountId)}`;
+  else if (result) title = 'Import complete';
+
   return (
     <div className="import-dialog__backdrop" onMouseDown={(e) => { if (isBackdropPress(e)) close(); }}>
       <div className="import-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <div className="import-dialog__header">
-          <h2 id={titleId} className="import-dialog__title">{result ? 'Import complete' : 'Import bank statement'}</h2>
+          <h2 id={titleId} className="import-dialog__title">{title}</h2>
           <button type="button" className="import-dialog__close" aria-label="Close" onClick={close} disabled={loading}>×</button>
         </div>
+        {/* The form is only hidden while importing, so the chosen files are still there if it fails. */}
         {result ? renderResult() : renderForm()}
+        {loading && <ImportProgress importId={importId} fileCount={files.length} />}
       </div>
     </div>
   );

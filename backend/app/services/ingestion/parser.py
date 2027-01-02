@@ -13,6 +13,7 @@ from app.models.bank_account import BankAccount
 from app.services.ingestion.classifier import match_rule_based_category, classify_description_with_ai
 from app.models.category_rules import CategoryRule
 from app.models.category import Category
+from app.services.progress import Report, no_report
 
 import logging
 logger = logging.getLogger("sigmaspend")
@@ -143,7 +144,8 @@ class StatementParserService:
 
     @classmethod
     def process_csv(
-        cls, file_contents: str, db: Session, account_id: int, import_batch: Optional[str] = None
+        cls, file_contents: str, db: Session, account_id: int, import_batch: Optional[str] = None,
+        report: Report = no_report,
     ) -> dict:
         if account_id is None:
             logger.warning("[parser] Aborting CSV processing: No account_id provided to execution thread.")
@@ -176,7 +178,9 @@ class StatementParserService:
         categorized_count = 0
         uncategorized_count = 0
 
+        line_count = max(file_contents.count("\n"), 1)
         for row_num, row in enumerate(reader, start=1):
+            report(row_num / line_count)
             try:
                 # Row Filter Clause Guard
                 if "filter_column" in bank_config and "filter_value" in bank_config:

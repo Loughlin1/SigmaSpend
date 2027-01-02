@@ -1,0 +1,71 @@
+/* src/styles/importProgress.css */
+
+.import-progress:focus { outline: none; }
+
+.import-progress__stages {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import-progress__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.4rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #2d3748;
+}
+
+.import-progress__status {
+  flex-shrink: 0;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: #4a5568;
+}
+
+.import-progress__track {
+  height: 8px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.import-progress__bar {
+  height: 100%;
+  border-radius: inherit;
+  background: #3182ce;
+  transition: width 0.4s ease-out;
+}
+
+/* Learning goes in a few big steps, so the track pulses to show it's still working between them. */
+.import-progress__stage--running .import-progress__track {
+  animation: import-progress-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes import-progress-pulse {
+  50% { background: #bee3f8; }
+}
+
+.import-progress__stage--done .import-progress__bar { background: #38a169; }
+.import-progress__stage--done .import-progress__status { color: #276749; }
+
+.import-progress__stage--waiting .import-progress__head,
+.import-progress__stage--skipped .import-progress__head,
+.import-progress__stage--waiting .import-progress__status,
+.import-progress__stage--skipped .import-progress__status { color: #718096; }
+
+.import-progress__note {
+  margin: 1.25rem 0 0;
+  font-size: 0.8rem;
+  color: #718096;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .import-progress__bar { transition: none; }
+  .import-progress__stage--running .import-progress__track { animation: none; }
+}

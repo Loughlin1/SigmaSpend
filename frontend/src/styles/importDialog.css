@@ -65,6 +65,8 @@
   gap: 1rem;
 }
 
+.import-dialog__form[hidden] { display: none; }
+
 .import-dialog__field {
   display: flex;
   flex-direction: column;

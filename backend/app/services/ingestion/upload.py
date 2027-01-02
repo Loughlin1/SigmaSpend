@@ -1,20 +1,31 @@
 import io
 import logging
 import uuid
+from threading import Lock
 from typing import List
 
 from fastapi import UploadFile
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
 from app.models.bank_account import BankAccount
 from app.exceptions import AccountNotFoundError, AccountInactiveError, InvalidFileFormatError
 from app.services.ingestion.parser import StatementParserService
 from app.services.ingestion.pdf_parser import PDFStatementParser
+from app.services.progress import Report, no_report, part_of
 
 logger = logging.getLogger("sigmaspend")
 
 SUPPORTED_EXTENSIONS = (".csv", ".pdf")
+
+# One file at a time, so the same statement imported twice at once still can't add a row twice.
+_reading = Lock()
+
+
+def _read_file(parse, *args, **kwargs) -> dict:
+    with _reading:
+        return parse(*args, **kwargs)
 
 
 class UploadService:
@@ -43,14 +54,17 @@ class UploadService:
         return account
 
     @staticmethod
-    async def process_files(files: List[UploadFile], db: Session, account_id: int) -> dict:
+    async def process_files(files: List[UploadFile], db: Session, account_id: int,
+                            report: Report = no_report) -> dict:
         # One id for every row this upload adds, so the import can be opened as a set afterwards.
         import_batch = uuid.uuid4().hex
         totals = {"added": 0, "skipped": 0, "categorized": 0, "uncategorized": 0, "errors": 0}
 
-        for file in files:
+        for index, file in enumerate(files):
             if not file.filename:
                 continue
+            # Reading is done off the main thread, so the app still answers while it runs.
+            report_file = part_of(report, index / len(files), (index + 1) / len(files))
 
             logger.info(f"Processing file contents for statement: '{file.filename}'")
             filename_lower = file.filename.lower()
@@ -61,8 +75,10 @@ class UploadService:
                     raise InvalidFileFormatError(
                         f"File '{file.filename}' exceeds the maximum allowed size of {settings.MAX_UPLOAD_BYTES // (1024 * 1024)} MB."
                     )
-                result = StatementParserService.process_csv(
-                    contents.decode("utf-8"), db, account_id=account_id, import_batch=import_batch
+                result = await run_in_threadpool(
+                    _read_file, StatementParserService.process_csv,
+                    contents.decode("utf-8"), db, account_id=account_id, import_batch=import_batch,
+                    report=report_file,
                 )
             elif filename_lower.endswith(".pdf"):
                 file_bytes = await file.read(settings.MAX_UPLOAD_BYTES + 1)
@@ -70,9 +86,10 @@ class UploadService:
                     raise InvalidFileFormatError(
                         f"File '{file.filename}' exceeds the maximum allowed size of {settings.MAX_UPLOAD_BYTES // (1024 * 1024)} MB."
                     )
-                result = PDFStatementParser.parse_and_ingest(
+                result = await run_in_threadpool(
+                    _read_file, PDFStatementParser.parse_and_ingest,
                     io.BytesIO(file_bytes), db, account_id=account_id, logger=logger,
-                    import_batch=import_batch,
+                    import_batch=import_batch, report=report_file,
                 )
             else:
                 raise InvalidFileFormatError(f"File extension not supported: '{file.filename}'")

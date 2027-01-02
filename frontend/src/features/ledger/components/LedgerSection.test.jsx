@@ -269,6 +269,20 @@ describe('LedgerSection', () => {
       );
     }
 
+    it('opens a nearby transaction and goes back to the one you were on', async () => {
+      const nearby = { ...ROWS[1], id: 3, description: 'Hidden by the filter' };
+      expenseApi.getAll.mockImplementation(async (params) => (
+        params.start_date && !params.q ? { items: [ROWS[0], nearby], total_count: 2 } : { items: ROWS, total_count: 2 }));
+      renderLedger('/transactions?category=Uncategorized');
+      fireEvent.click(await screen.findByText('Tesco'));
+      fireEvent.click(await screen.findByRole('button', { name: /^Hidden by the filter/ }));
+      expect(await screen.findByRole('heading', { name: 'Hidden by the filter' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: '← Back to Tesco' }));
+      expect(await screen.findByRole('heading', { name: 'Tesco' })).toBeInTheDocument();
+      expect(screen.getByText('1 of 2')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Back to/ })).not.toBeInTheDocument();
+    });
+
     it('opens a row in the panel and steps to the next one', async () => {
       renderWithRows();
       fireEvent.click(await screen.findByText('Tesco'));

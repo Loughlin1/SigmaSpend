@@ -534,6 +534,27 @@
 
 .tx-similar__all:hover { text-decoration: underline; }
 
+/* Around this date */
+.tx-nearby__day + .tx-nearby__day { margin-top: 0.5rem; }
+.tx-nearby__date { margin: 0; padding: 0 0.35rem; font-size: 0.78rem; font-weight: 600; color: #718096; }
+
+.tx-nearby__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.1rem 0.75rem;
+  padding: 0.35rem;
+  font-size: 0.84rem;
+  color: #2d3748;
+}
+
+.tx-nearby__item--current { border-radius: 6px; background: #ebf8ff; font-weight: 600; }
+.tx-nearby__desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tx-nearby__meta { grid-column: 1 / -1; font-size: 0.78rem; font-weight: 400; color: #718096; }
+.tx-nearby__meta,
+.tx-payback__meta { display: flex; flex-wrap: wrap; gap: 0.1rem 0.4rem; }
+.tx-nearby__more { margin-top: 0.5rem; font-size: 0.84rem; }
+.tx-panel__back { flex: none; align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.84rem; }
+
 /* A purchase of the same amount as a payback, or twice it */
 .tx-match {
   padding: 0 0.45rem;

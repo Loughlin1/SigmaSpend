@@ -40,7 +40,7 @@ export default function LedgerSection({
   const { summary: checks, checking, reload: reloadChecks, run: runChecks } = useChecks();
   // The transaction panel: which transaction, and whether we're viewing, editing or adding.
   // `snapshot` keeps a transaction showing if it drops off the current page (e.g. a new one).
-  const [panel, setPanel] = useState(null); // { mode, id, snapshot, saved }
+  const [panel, setPanel] = useState(null); // { mode, id, snapshot, saved, from }
 
   const hasActiveFilters = countActiveFilters(filters) > 0 || Boolean(filters.q);
 
@@ -72,6 +72,20 @@ export default function LedgerSection({
   const openPanel = useCallback((expense, mode = 'view') => {
     setPanel({ mode, id: expense.id, snapshot: expense, saved: '' });
   }, []);
+  // Open another transaction from inside the panel, remembering the first one so you can go
+  // back to it and carry on stepping through the page.
+  const openFromPanel = (expense) => {
+    const from = panel?.from ?? panelExpense;
+    openPanel(expense);
+    if (from && from.id !== expense.id) setPanel(p => ({ ...p, from }));
+  };
+  const openById = async (id) => {
+    try {
+      openFromPanel(expenses.find(e => e.id === id) ?? await expenseApi.getById(id));
+    } catch (err) {
+      console.error('Failed opening linked transaction', err);
+    }
+  };
   const closePanel = () => setPanel(null);
   const stepPanel = (delta) => {
     const next = expenses[panelIndex + delta];
@@ -99,7 +113,7 @@ export default function LedgerSection({
     }
 
     await handleLocalRefresh();
-    setPanel({ mode: 'view', id: saved.id, snapshot: saved, saved: message });
+    setPanel(p => ({ mode: 'view', id: saved.id, snapshot: saved, saved: message, from: p?.from }));
   };
 
   // Add a transaction to its suggested holiday from the view panel, without the edit form.
@@ -244,14 +258,9 @@ export default function LedgerSection({
           onMoveCategory={handleMoveCategory}
           savedMessage={panel.saved}
           startWithRule={!!panel.withRule}
-          onOpenTransaction={(e) => openPanel(e)}
-          onOpenLinked={async (id) => {
-            try {
-              openPanel(expenses.find(e => e.id === id) ?? await expenseApi.getById(id));
-            } catch (err) {
-              console.error('Failed opening linked transaction', err);
-            }
-          }}
+          onOpenTransaction={openFromPanel}
+          back={panel.from ? { label: panel.from.description, onClick: () => openById(panel.from.id) } : null}
+          onOpenLinked={openById}
           onSeeAll={(term) => {
             setPanel(null);
             updateFilter('reset', null);

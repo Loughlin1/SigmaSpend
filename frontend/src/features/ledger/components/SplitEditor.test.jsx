@@ -82,15 +82,48 @@ describe('linking a payback', () => {
     expect(savedSplits(onSave)).toEqual([{ amount: 100, category_id: 7, holiday_id: null, repays_id: 1 }]);
   });
 
+  it('puts exact and double amounts first, including purchases dated after the payback', async () => {
+    const buy = (id, date, description, amount) => ({ ...DINNER, id, date, description, amount });
+    const near = buy(3, '02/10/2026', 'Coffee', 4);
+    const later = buy(4, '04/10/2026', 'Late taxi', 100);
+    const double = buy(5, '20/08/2026', 'Hotel', 200);
+    expenseApi.getAll.mockImplementation((params) => Promise.resolve({ items: params.is_income !== false ? []
+      : params.min_amount > 150 ? [double] : params.min_amount ? [later]
+        : params.start_date ? [later] : [near, DINNER] }));
+    renderPanel({ mode: 'edit', expense: FROM_SAM });
+    fireEvent.click(button('Link to what it pays back'));
+    const list = await screen.findByRole('list', { name: 'Purchases' });
+    const names = within(list).getAllByRole('button').map(b => b.textContent);
+    expect(names.map(n => n.match(/^(Late taxi|Hotel|Coffee|Dinner)/)[0])).toEqual(['Late taxi', 'Hotel', 'Coffee', 'Dinner']);
+    expect(names[0]).toContain('Same amount');
+    expect(names[1]).toContain('Twice the amount');
+    expect(expenseApi.getAll).toHaveBeenCalledWith(expect.objectContaining({ start_date: '2026-10-03', end_date: '2026-10-09' }));
+  });
+
+  it('lists search results nearest the payback first', async () => {
+    const buy = (id, date, description) => ({ ...DINNER, id, date, description, amount: 7 });
+    expenseApi.getAll.mockImplementation(async (params) => ({ items: !params.q ? [DINNER]
+      : params.min_amount ? [] : params.start_date ? [buy(3, '05/10/2026', 'Train B'), buy(4, '20/12/2026', 'Train D')]
+        : [buy(5, '01/10/2026', 'Train A'), buy(6, '01/09/2026', 'Train C')] }));
+    renderPanel({ mode: 'edit', expense: FROM_SAM });
+    fireEvent.click(button('Link to what it pays back'));
+    fireEvent.change(screen.getByLabelText('Which purchase is this for?'), { target: { value: 'train' } });
+    await screen.findByRole('button', { name: /Train A/ });
+    const names = within(screen.getByRole('list', { name: 'Purchases' })).getAllByRole('button').map(b => b.textContent.slice(0, 7));
+    expect(names).toEqual(['Train A', 'Train B', 'Train C', 'Train D']);
+  });
+
   it('searches all spending, and Escape closes only the search', async () => {
     const { onClose, onCancelEdit } = renderPanel({ mode: 'edit', expense: FROM_SAM });
     fireEvent.click(button('Link to what it pays back'));
     expect(await screen.findByRole('button', { name: /Dinner/ })).toBeInTheDocument();
-    expect(expenseApi.getAll).toHaveBeenLastCalledWith(expect.objectContaining({ is_income: false, end_date: '2026-10-02' }));
+    expect(expenseApi.getAll).toHaveBeenCalledWith(expect.objectContaining({ is_income: false, end_date: '2026-10-02' }));
     const search = screen.getByLabelText('Which purchase is this for?');
     fireEvent.change(search, { target: { value: 'train' } });
     await waitFor(() => expect(expenseApi.getAll).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'train' })));
-    expect(expenseApi.getAll.mock.lastCall[0]).not.toHaveProperty('end_date');
+    const searches = expenseApi.getAll.mock.calls.map(([p]) => p).filter(p => p.q === 'train');
+    expect(searches.some(p => p.end_date === '2026-10-02' && !p.start_date)).toBe(true); // all before
+    expect(searches.some(p => p.start_date === '2026-10-03' && !p.end_date)).toBe(true); // all after
     fireEvent.keyDown(search, { key: 'Escape' });
     expect(screen.queryByLabelText('Which purchase is this for?')).not.toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();

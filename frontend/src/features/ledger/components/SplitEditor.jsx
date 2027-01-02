@@ -25,6 +25,7 @@ export default function SplitEditor({ form, onChange, categories, holidays, expe
   const picker = (key) => (
     <PurchasePicker
       date={form.date}
+      amount={key === null ? form.amount : parts.find(p => p.key === key)?.amount}
       expenseId={expenseId}
       parts={parts}
       partKey={key}

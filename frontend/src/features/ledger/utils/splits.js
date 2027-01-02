@@ -5,6 +5,7 @@
 // `repays` is the purchase a part pays back ({ id, description, date, amount }) or null; a
 // linked part takes its category and holiday from that purchase.
 // Sums are in whole pence so 0.1 + 0.2 adds up.
+import { parseLedgerDate } from './ledgerFormat';
 
 export const toPence = (value) => Math.round((Number(value) || 0) * 100);
 const fromPence = (pence) => (pence / 100).toFixed(2).replace(/\.00$/, '');
@@ -135,6 +136,38 @@ export function paybackChoices(purchases, { expenseId = null, parts = [], key = 
       categoryPath: e.category_metadata?.full_path ?? '',
     }];
   });
+}
+
+export const MATCH_LABELS = { same: 'Same amount', double: 'Twice the amount' };
+
+/**
+ * Whether a purchase looks like what a payback is for: 'same' when it cost exactly that, or
+ * 'double' when it cost exactly twice that (a bill split in two). Otherwise null, as it is
+ * when there is less left to pay back than the payback.
+ */
+export function amountMatch(purchasePence, paybackPence, leftPence = purchasePence) {
+  if (paybackPence <= 0 || leftPence < paybackPence) return null;
+  if (purchasePence === paybackPence) return 'same';
+  return purchasePence === paybackPence * 2 ? 'double' : null;
+}
+
+/** Each payback choice with its `match`, for a payback of this many pence. */
+export const withMatches = (choices, paybackPence) => choices.map(c => (
+  { ...c, match: amountMatch(toPence(c.amount), paybackPence, c.leftPence) }
+));
+
+export const MATCH_DAYS = 90; // further apart than this, an equal amount is more likely chance
+
+/**
+ * Matching amounts within MATCH_DAYS first (the same, then twice), then everything else. The
+ * nearest in date comes first within each.
+ */
+export function likeliestFirst(choices, date) {
+  const day = parseLedgerDate(date);
+  if (!day) return choices;
+  const gap = (c) => Math.round(Math.abs(parseLedgerDate(c.purchase.date) - day) / 86400000);
+  const rank = (c) => (gap(c) <= MATCH_DAYS ? { same: 0, double: 1 }[c.match] ?? 2 : 2);
+  return [...choices].sort((a, b) => rank(a) - rank(b) || gap(a) - gap(b));
 }
 
 export const paidBackPence = (expense) => (expense?.paid_back_by ?? []).reduce((sum, b) => sum + toPence(b.amount), 0);

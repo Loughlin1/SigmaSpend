@@ -534,6 +534,15 @@
 
 .tx-similar__all:hover { text-decoration: underline; }
 
+/* A purchase of the same amount as a payback, or twice it */
+.tx-match {
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: #c6f6d5;
+  font-weight: 600;
+  color: #22543d;
+}
+
 /* Splits and paybacks: the editor */
 .tx-split__start { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; font-size: 0.84rem; }
 
@@ -635,6 +644,7 @@
   cursor: pointer;
 }
 
+.tx-payback__item--match { background: #f0fff4; }
 .tx-payback__item:hover { background: #ebf8ff; }
 .tx-payback .tx-payback__item:focus-visible { outline-offset: -2px; }
 .tx-payback__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

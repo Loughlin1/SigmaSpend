@@ -104,6 +104,19 @@ const withChecks = async (page) => {
   });
 };
 
+// The sample payback is already split and linked. This shot shows it as one unlinked £92.50
+// transfer in the browser instead (half of the £185 flights), so nothing is saved.
+const withUnlinkedPayback = (page) => page.route("**/api/v1/expenses/?*", async (route) => {
+  const response = await route.fetch();
+  const json = await response.json();
+  for (const e of json.items) {
+    e.paid_back_by = [];
+    if (!e.description.startsWith("Sam Murphy")) continue;
+    Object.assign(e, { description: "Sam Murphy", amount: 92.5, splits: [], category_id: null, category_metadata: {} });
+  }
+  await route.fulfill({ response, json });
+});
+
 const SHOTS = [
   {
     name: "00-import",
@@ -252,6 +265,18 @@ const SHOTS = [
     act: async (page) => {
       await page.getByText("Sam Murphy - dinner & flights").first().click();
       await page.getByText("Split into", { exact: true }).waitFor();
+    },
+  },
+  {
+    // Opens the search for the purchase a payback is for; nothing is linked or saved.
+    name: "28-link-payback",
+    path: "/transactions?start_date=2026-09-01&end_date=2026-09-30",
+    before: withUnlinkedPayback,
+    act: async (page) => {
+      await page.getByText("Sam Murphy", { exact: true }).first().click();
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await page.getByRole("button", { name: "Link to what it pays back" }).click();
+      await page.getByText("Twice the amount").first().waitFor();
     },
   },
 ];

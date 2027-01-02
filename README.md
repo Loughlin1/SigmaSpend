@@ -205,6 +205,7 @@ sigmaspend/
     │       │   ├── classifier.py     # Suggests a category with a checked confidence
     │       │   ├── misfiled.py       # Finds transactions that look filed under the wrong category
     │       │   ├── evaluation.py     # Learns from older transactions, tests on newer ones
+    │       │   ├── usage.py          # How suggestions did in real use: accepted, rejected, changed later
     │       │   └── report.py         # Prints the accuracy report
     │       └── ingestion/            # Statement upload pipeline
     │           ├── upload.py         # UploadService — orchestrates file ingestion
@@ -674,6 +675,8 @@ curl -X POST http://localhost:8100/api/v1/backup/trigger
 
 Category suggestions come from a classifier that learns from the transactions you've already categorised. This report shows how good it is on yours: it learns from your older transactions, tests itself on the newer ones, and compares the result with simply reusing each merchant's last category.
 
+It also shows how suggestions have done in real use: of those you've accepted or rejected, how many were right, overall and by how sure it was. A suggestion is right if the transaction has that category today, so one you accepted and later corrected counts as wrong. Ones still waiting, and transactions that got no suggestion, aren't counted, so read it alongside the test above.
+
 To run it on your real transactions, from `backend/`:
 
 ```bash
@@ -686,7 +689,7 @@ It runs on this machine, only reads the database, and prints counts and percenta
 
 ## Testing
 
-### Backend (pytest) — 640 tests
+### Backend (pytest) — 644 tests
 
 ```bash
 cd backend
@@ -723,7 +726,7 @@ source .venv/bin/activate && pytest --tb=short -q
 | `test_category_source.py` | Whether a rule or you chose each category, for every way of setting one |
 | `test_suggestions.py` | Suggested categories: making, accepting, rejecting, undoing, after an import, clean-up on delete |
 | `test_checks.py` | Transactions worth checking: duplicates, unusual amounts, wrong categories, marking as fine, after an import, clean-up on delete |
-| `test_ml.py` | Category classifier: learning, honest confidence, testing on newer transactions, a report that shows no transactions |
+| `test_ml.py` | Category classifier: learning, honest confidence, testing on newer transactions, how suggestions did in real use, a report that shows no transactions |
 | `test_analytics.py` | Aggregation queries |
 | `test_savings.py` | Money put in to and taken out of savings, transfers between accounts, the savings account setting |
 | `test_expense_service.py` | Core business logic |

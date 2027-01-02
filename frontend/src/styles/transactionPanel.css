@@ -439,7 +439,7 @@
 
 .tx-rule__examples li {
   display: grid;
-  grid-template-columns: 5.2rem minmax(0, 1fr) auto;
+  grid-template-columns: 7.5rem minmax(0, 1fr) auto; /* fits "Wed 30 Sept 2026" */
   gap: 0.5rem;
   align-items: baseline;
   padding: 0.3rem 0;
@@ -502,7 +502,7 @@
 
 .tx-similar__item {
   display: grid;
-  grid-template-columns: 5.4rem minmax(0, 1fr) auto;
+  grid-template-columns: 7.6rem minmax(0, 1fr) auto; /* fits "Wed 30 Sept 2026" */
   gap: 0.5rem;
   align-items: baseline;
   width: 100%;

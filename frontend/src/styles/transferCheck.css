@@ -1,0 +1,56 @@
+/* src/styles/transferCheck.css — Transfer check on the Transactions page */
+.tc { color: #2d3748; }
+.tc h2, .tc h3, .tc h4 { margin: 0; color: #1a202c; }
+.tc h2 { font-size: 1.2rem; }
+.tc h2:focus { outline: none; }
+.tc h3 { font-size: 1rem; }
+.tc h4 { font-size: 0.85rem; }
+.tc ul { margin: 0; padding: 0; list-style: none; }
+
+.tc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.tc-head .inlineButton { flex: none; }
+.tc-hint { margin: 0.25rem 0 0; font-size: 0.85rem; color: #718096; }
+.tc-clear { margin: 1.5rem 0 0.5rem; }
+.tc-section { margin-top: 1.75rem; }
+
+.tc-count {
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: #edf2f7;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #4a5568;
+}
+
+.tc-pairs { border-top: 1px solid #edf2f7; }
+.tc .tc-pairs { margin-top: 0.6rem; }
+.tc-pairs > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.35rem 1rem;
+  align-items: center;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #edf2f7;
+}
+.tc-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 1rem; align-items: center; }
+.tc-arrow { color: #a0aec0; }
+.tc-action { grid-column: 2; grid-row: 1; min-width: 6.5rem; text-align: right; }
+.tc-why { grid-column: 1; margin: 0; font-size: 0.82rem; color: #975a16; }
+.tc-why .tc-side { margin-top: 0.3rem; color: #2d3748; }
+
+.tc-side { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.1rem 0.75rem; font-size: 0.88rem; }
+.tc-side .tx-link-btn { overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.tc-side__amount { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tc-side__meta { grid-column: 1 / -1; font-size: 0.78rem; color: #718096; }
+
+.tc-account { margin-top: 0.6rem; border: 1px solid #e2e8f0; border-radius: 8px; }
+.tc-account summary { padding: 0.65rem 0.9rem; font-weight: 600; cursor: pointer; }
+.tc-month { padding: 0.6rem 0.9rem; border-top: 1px solid #edf2f7; }
+.tc-month li { padding: 0.35rem 0; }
+
+@media (max-width: 700px) {
+  .tc-pairs > li { grid-template-columns: minmax(0, 1fr); }
+  .tc-pair { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
+  .tc-arrow { display: none; }
+  .tc-action { grid-column: 1; grid-row: auto; text-align: left; }
+}

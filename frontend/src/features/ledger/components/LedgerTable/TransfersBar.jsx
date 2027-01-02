@@ -2,7 +2,7 @@
 
 /** Transfers missing their other side. Some never have one (an account that isn't imported), so
     it only speaks up when one may be waiting uncategorised, or when you're looking at transfers. */
-export default function TransfersBar({ summary, viewingTransfers = false, showingOnly = false, onToggleShow }) {
+export default function TransfersBar({ summary, viewingTransfers = false, showingOnly = false, onToggleShow, onCheck }) {
   const { unmatched = 0, likely = 0 } = summary ?? {};
   if (!showingOnly && !likely && !(viewingTransfers && unmatched)) return null;
 
@@ -21,6 +21,7 @@ export default function TransfersBar({ summary, viewingTransfers = false, showin
         <button type="button" className="inlineButton" onClick={onToggleShow}>
           {showingOnly ? 'Show all transactions' : 'Show only these'}
         </button>
+        {unmatched > 0 && onCheck && <button type="button" className="inlineButton" onClick={onCheck}>See why</button>}
       </div>
     </div>
   );

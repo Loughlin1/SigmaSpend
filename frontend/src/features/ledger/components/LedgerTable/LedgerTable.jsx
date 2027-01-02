@@ -4,6 +4,7 @@ import { expenseApi, suggestionsApi } from '../../../../api/client';
 import BulkActionsPanel, { BULK_UNCATEGORIZED } from './BulkActionsPanel';
 import LedgerRowRead from './LedgerRowRead';
 import ChecksBar from './ChecksBar';
+import TransfersBar from './TransfersBar';
 import SuggestionsBar from './SuggestionsBar';
 import ConfirmationModal from '../../../../components/ui/ConfirmationModal';
 import CustomModal from '../../../../components/ui/CustomModal';
@@ -64,6 +65,10 @@ export default function LedgerTable({
   onRunChecks,
   showingFlagged = false,
   onToggleFlagged,
+  transfers = null, // { unmatched, likely }
+  viewingTransfers = false,
+  showingUnmatched = false,
+  onToggleUnmatched,
 }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkCategory, setBulkCategory] = useState("");
@@ -460,6 +465,7 @@ export default function LedgerTable({
           </div>
           <p className="ledger-summary__note">
             Across all {plural(totalCount)}{hasActiveFilters ? ' matching your filters' : ''}
+            {totals.transfers > 0 && `, leaving out ${totals.transfers.toLocaleString('en-GB')} ${totals.transfers === 1 ? 'transfer' : 'transfers'} between your accounts (${formatMoney(totals.transfersAmount)})`}
           </p>
         </dl>
       )}
@@ -480,6 +486,12 @@ export default function LedgerTable({
         showingOnly={showingFlagged}
         onRun={handleRunChecks}
         onToggleShow={onToggleFlagged}
+      />
+      <TransfersBar
+        summary={transfers}
+        viewingTransfers={viewingTransfers}
+        showingOnly={showingUnmatched}
+        onToggleShow={onToggleUnmatched}
       />
 
       {paginationStrip(true)}

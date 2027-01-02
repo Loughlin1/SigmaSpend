@@ -18,7 +18,7 @@ from app.middleware import register_middleware
 from app.api.deps import require_api_key
 from app.database.session import SessionLocal, engine, Base
 from app.database.seeder import seed_database_if_empty
-from app.api.endpoints import upload, expenses, categories, rules, accounts, banks, logs, budgets, income, bucket_budgets, holidays, backup, pay_periods, investments, payslips, tax, property, suggestions, checks
+from app.api.endpoints import upload, expenses, categories, rules, accounts, banks, logs, budgets, income, bucket_budgets, holidays, backup, pay_periods, investments, payslips, tax, property, suggestions, transfers, checks
 from app.services.backup import backup_on_shutdown
 # Import models to ensure they're registered with Base.metadata
 from app.models.bank_account import BankAccount
@@ -134,6 +134,7 @@ app.include_router(accounts.router, prefix=f"{settings.API_V1_STR}/accounts", ta
 app.include_router(expenses.router, prefix=f"{settings.API_V1_STR}/expenses", tags=["Expenses Module"], **_auth)
 app.include_router(checks.router, prefix=f"{settings.API_V1_STR}/checks", tags=["Transaction checks"], **_auth)
 app.include_router(suggestions.router, prefix=f"{settings.API_V1_STR}/suggestions", tags=["Category suggestions"], **_auth)
+app.include_router(transfers.router, prefix=f"{settings.API_V1_STR}/transfers", tags=["Transfers"], **_auth)
 app.include_router(categories.router, prefix=f"{settings.API_V1_STR}/categories", tags=["categories"], **_auth)
 app.include_router(rules.router, prefix=f"{settings.API_V1_STR}/rules", tags=["Rules Engine"], **_auth)
 app.include_router(banks.router, prefix=f"{settings.API_V1_STR}/banks", tags=["Banks"], **_auth)

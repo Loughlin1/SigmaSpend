@@ -6,6 +6,7 @@ import { expenseApi } from '../../../api/client';
 
 vi.mock('../../../api/client', () => ({
   rulesApi: { preview: vi.fn() },
+  transfersApi: { match: vi.fn().mockResolvedValue({ status: null, other: null, options: [] }) },
   expenseApi: { getAll: vi.fn() },
 }));
 

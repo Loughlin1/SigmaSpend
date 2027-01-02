@@ -15,6 +15,7 @@ import SimilarTransactions from './SimilarTransactions';
 import { PaidBack, SplitParts } from './SplitDetails';
 import SplitEditor from './SplitEditor';
 import TransactionFlags from './TransactionFlags';
+import TransferMatch from './TransferMatch';
 import useRulePreview from '../hooks/useRulePreview';
 import { getCategoryDisplay } from '../../../utils/formatters';
 import { formatLedgerDate, formatMoney, parseLedgerDate, toIsoDate } from '../utils/ledgerFormat';
@@ -83,6 +84,7 @@ export default function TransactionPanel({
   onSave,                   // async (payload, { rule }) => void; throws on failure
   onAddHoliday,             // async (expense, holiday) => void; throws on failure
   onAnswerFlag,             // async (flag, fine) => void; throws on failure
+  onFileTransfer,           // async (fileId, categoryId) => void; throws on failure
   onMoveCategory,           // async (expense, categoryId) => void; throws on failure
   startWithRule = false,
   onOpenTransaction,        // open another transaction (from "More like this")
@@ -304,6 +306,8 @@ export default function TransactionPanel({
               onAnswer={onAnswerFlag}
               onMove={onMoveCategory}
             />
+
+            <TransferMatch key={`transfer-${expense.id}`} expense={expense} onOpen={onOpenLinked} onFile={onFileTransfer} />
 
             <dl className="tx-facts">
               {partCount > 0 && <SplitParts expense={expense} onOpen={onOpenLinked} />}

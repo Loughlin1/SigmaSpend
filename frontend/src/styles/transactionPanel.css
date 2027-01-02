@@ -682,6 +682,26 @@
 .tx-parts__amount { flex: none; min-width: 4.5rem; font-variant-numeric: tabular-nums; }
 .tx-parts__link { display: block; font-size: 0.84rem; color: #718096; }
 
+/* A transfer's other side */
+.tx-transfer {
+  flex: none;
+  padding: 0.7rem 1rem;
+  border: 1px solid #bee3f8;
+  border-radius: 8px;
+  background: #ebf8ff;
+  font-size: 0.86rem;
+  color: #2d3748;
+}
+
+.tx-transfer--open { border-color: #f6ad55; background: #fffaf0; }
+.tx-transfer p { margin: 0; }
+.tx-transfer ul { margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.tx-transfer li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.3rem 0; }
+.tx-transfer li > span { min-width: 0; overflow-wrap: anywhere; }
+.tx-transfer li > .inlineButton { flex: none; }
+.tx-transfer .tx-link-btn { text-align: left; }
+.tx-transfer__meta { display: block; font-size: 0.78rem; color: #718096; }
+
 /* What the checks found worth a look */
 .tx-flags {
   display: grid;

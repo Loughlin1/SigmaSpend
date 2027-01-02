@@ -14,6 +14,7 @@ export const FILTER_DEFAULTS = {
   import_batch: '',
   suggested: '',
   flagged: '',
+  unmatched_transfers: '',
 };
 
 export function isFilterActive(filters, key) {

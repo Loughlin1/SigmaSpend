@@ -8,6 +8,7 @@ import { rulesApi } from '../../../api/client';
 const PREVIEW_WAIT = { timeout: 4000 };
 vi.mock('../../../api/client', () => ({
   rulesApi: { preview: vi.fn() },
+  transfersApi: { match: vi.fn().mockResolvedValue({ status: null, other: null, options: [] }) },
   expenseApi: { getAll: vi.fn().mockResolvedValue({ items: [], total_count: 0 }) },
 }));
 

@@ -117,6 +117,40 @@ const withUnlinkedPayback = (page) => page.route("**/api/v1/expenses/?*", async 
   await route.fulfill({ response, json });
 });
 
+// The sample data has no transfers outside savings, so this shot turns one into a card payment in
+// the browser, with a made-up other side. Nothing is saved.
+const withTransfer = async (page) => {
+  await page.route("**/api/v1/transfers/", (route) => route.fulfill({ json: { unmatched: 1, likely: 1 } }));
+  await page.route(/\/api\/v1\/transfers\/\d+$/, (route) => route.fulfill({
+    json: {
+      status: "unmatched", other: null,
+      options: [{
+        id: 0, file_id: 0, category_id: 0, date: "01/10/2026", description: "Payment received, thank you",
+        amount: 300, account_name: "Credit Card", category_name: null,
+      }],
+    },
+  }));
+  await page.route("**/api/v1/expenses/?*", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    for (const e of json.items) {
+      if (e.description !== "Investment Transfer September") continue;
+      e.description = "Credit card payment";
+      e.category_metadata = { name: "Transfers", parent_name: "Transfers", full_path: "Transfers" };
+    }
+    await route.fulfill({ response, json });
+  });
+  // Its category chip comes from the category list, so point that category's name at Transfers.
+  await page.route("**/api/v1/categories/", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    for (const c of json) {
+      for (const sub of c.subcategories ?? []) if (sub.name === "Investments") Object.assign(sub, { name: "Transfers", icon: "🔁" });
+    }
+    await route.fulfill({ response, json });
+  });
+};
+
 const SHOTS = [
   {
     name: "00-import",
@@ -265,6 +299,16 @@ const SHOTS = [
     act: async (page) => {
       await page.getByText("Sam Murphy - dinner & flights").first().click();
       await page.getByText("Split into", { exact: true }).waitFor();
+    },
+  },
+  {
+    // Opens a transfer missing its other side; nothing is matched or saved.
+    name: "29-transfer-match",
+    path: "/transactions",
+    before: withTransfer,
+    act: async (page) => {
+      await page.getByText("Credit card payment", { exact: true }).first().click();
+      await page.getByRole("button", { name: /^Match with/ }).waitFor();
     },
   },
   {
